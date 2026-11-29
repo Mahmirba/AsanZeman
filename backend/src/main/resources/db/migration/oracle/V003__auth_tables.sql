@@ -3,9 +3,9 @@
 -- forward-fix only (D20).
 
 -------------------------------------------------------------------------------
--- AZS_AUTH.app_user - bank users, filled from personnelInfo at every login (D33)
+-- AZS.app_user - bank users, filled from personnelInfo at every login (D33)
 -------------------------------------------------------------------------------
-CREATE TABLE azs_auth.app_user (
+CREATE TABLE azs.app_user (
     id                 RAW(16)            DEFAULT SYS_GUID() NOT NULL,
     account_name       VARCHAR2(100 CHAR) NOT NULL,
     prsn_code          VARCHAR2(50 CHAR),
@@ -26,11 +26,11 @@ CREATE TABLE azs_auth.app_user (
 );
 
 -------------------------------------------------------------------------------
--- AZS_AUTH.refresh_tokens - only a SHA-256 hash of each token is stored; one family per login (6, D7)
+-- AZS.refresh_tokens - only a SHA-256 hash of each token is stored; one family per login (6, D7)
 -- subject_id is the bank user's or the agency's id; role and branch_code are the session's snapshot, so the
 -- branch stays fixed for the whole session (D33). expires_at is the end of the session and does not move on rotation.
 -------------------------------------------------------------------------------
-CREATE TABLE azs_auth.refresh_tokens (
+CREATE TABLE azs.refresh_tokens (
     id           RAW(16)            DEFAULT SYS_GUID() NOT NULL,
     family_id    RAW(16)            NOT NULL,
     subject_id   RAW(16)            NOT NULL,
@@ -45,17 +45,17 @@ CREATE TABLE azs_auth.refresh_tokens (
     CONSTRAINT pk_refresh_tokens PRIMARY KEY (id),
     CONSTRAINT ux_refresh_tokens_hash UNIQUE (token_hash)
 );
-CREATE INDEX azs_auth.ix_refresh_tokens_family ON azs_auth.refresh_tokens (family_id);
-CREATE INDEX azs_auth.ix_refresh_tokens_expires ON azs_auth.refresh_tokens (expires_at);
+CREATE INDEX azs.ix_refresh_tokens_family ON azs.refresh_tokens (family_id);
+CREATE INDEX azs.ix_refresh_tokens_expires ON azs.refresh_tokens (expires_at);
 
 -------------------------------------------------------------------------------
--- AZS_AUTH.jwt_blacklist - access tokens revoked before they expire (logout); rows are only needed until expires_at
+-- AZS.jwt_blacklist - access tokens revoked before they expire (logout); rows are only needed until expires_at
 -------------------------------------------------------------------------------
-CREATE TABLE azs_auth.jwt_blacklist (
+CREATE TABLE azs.jwt_blacklist (
     jti        VARCHAR2(64 CHAR) NOT NULL,
     expires_at TIMESTAMP(6)      NOT NULL,
     revoked_at TIMESTAMP(6)      DEFAULT SYSTIMESTAMP NOT NULL,
     reason     VARCHAR2(50 CHAR),
     CONSTRAINT pk_jwt_blacklist PRIMARY KEY (jti)
 );
-CREATE INDEX azs_auth.ix_jwt_blacklist_expires ON azs_auth.jwt_blacklist (expires_at);
+CREATE INDEX azs.ix_jwt_blacklist_expires ON azs.jwt_blacklist (expires_at);

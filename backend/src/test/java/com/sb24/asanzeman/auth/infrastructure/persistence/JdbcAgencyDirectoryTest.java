@@ -16,7 +16,7 @@ class JdbcAgencyDirectoryTest {
 
     private UUID insert(String cif, int active) {
         UUID id = UUID.randomUUID();
-        jdbc.sql("INSERT INTO azs_business.agency (id, cif, code, name, active) VALUES (:id, :cif, :cif, 'Sky', :a)")
+        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active) VALUES (:id, :cif, :cif, 'Sky', :a)")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("cif", cif).param("a", active).update();
         return id;
     }

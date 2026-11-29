@@ -46,7 +46,7 @@ public class RequestStatusMetrics implements MeterBinder {
         long now = System.nanoTime();
         if (readAt == Long.MIN_VALUE || now - readAt >= CACHE.toNanos()) {
             Map<String, Long> read = new HashMap<>();
-            jdbc.sql("SELECT request_type, status, COUNT(*) AS n FROM azs_business.request GROUP BY request_type, status")
+            jdbc.sql("SELECT request_type, status, COUNT(*) AS n FROM azs.request GROUP BY request_type, status")
                     .query((rs, row) -> read.put(rs.getString("request_type") + "/" + rs.getString("status"),
                             rs.getLong("n")))
                     .list();

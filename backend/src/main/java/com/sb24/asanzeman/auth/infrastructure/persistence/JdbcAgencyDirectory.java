@@ -9,11 +9,11 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** {@code AZS_BUSINESS.agency} read through plain JDBC; the login only looks agencies up by {@code cif}. */
+/** {@code AZS.agency} read through plain JDBC; the login only looks agencies up by {@code cif}. */
 @Component
 public class JdbcAgencyDirectory implements AgencyDirectoryPort {
 
-    static final String SELECT = "SELECT id, cif, name, active FROM azs_business.agency WHERE cif = :cif";
+    static final String SELECT = "SELECT id, cif, name, active FROM azs.agency WHERE cif = :cif";
 
     private final JdbcClient jdbc;
 
@@ -23,7 +23,7 @@ public class JdbcAgencyDirectory implements AgencyDirectoryPort {
 
     @Override
     public Optional<Agency> findById(UUID id) {
-        return jdbc.sql("SELECT id, cif, name, active FROM azs_business.agency WHERE id = :id")
+        return jdbc.sql("SELECT id, cif, name, active FROM azs.agency WHERE id = :id")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY)
                 .query((rs, row) -> new Agency(RawUuid.fromBytes(rs.getBytes("id")), rs.getString("cif"),
                         rs.getString("name"), rs.getInt("active") == 1))

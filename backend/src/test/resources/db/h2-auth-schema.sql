@@ -1,8 +1,8 @@
 -- H2 stand-in for migration V003 (Oracle), used only by the JDBC adapter tests. Same tables and columns;
 -- RAW(16) becomes VARBINARY(16) and VARCHAR2(n CHAR) becomes VARCHAR(n). The real migration runs in FlywayMigrationIT.
-CREATE SCHEMA IF NOT EXISTS azs_auth;
+CREATE SCHEMA IF NOT EXISTS azs;
 
-CREATE TABLE azs_auth.app_user (
+CREATE TABLE azs.app_user (
     id                 VARBINARY(16)  NOT NULL,
     account_name       VARCHAR(100)   NOT NULL,
     prsn_code          VARCHAR(50),
@@ -22,7 +22,7 @@ CREATE TABLE azs_auth.app_user (
     -- ck_app_user_role (role IN ('BRANCH', 'ADMIN')) exists in V003; H2 cannot evaluate a CHECK on a column named role
 );
 
-CREATE TABLE azs_auth.refresh_tokens (
+CREATE TABLE azs.refresh_tokens (
     id           VARBINARY(16)  NOT NULL,
     family_id    VARBINARY(16)  NOT NULL,
     subject_id   VARBINARY(16)  NOT NULL,
@@ -38,9 +38,9 @@ CREATE TABLE azs_auth.refresh_tokens (
     CONSTRAINT pk_refresh_tokens PRIMARY KEY (id),
     CONSTRAINT ux_refresh_tokens_hash UNIQUE (token_hash)
 );
-CREATE INDEX ix_refresh_tokens_family ON azs_auth.refresh_tokens (family_id);
+CREATE INDEX ix_refresh_tokens_family ON azs.refresh_tokens (family_id);
 
-CREATE TABLE azs_auth.yaghut_session (
+CREATE TABLE azs.yaghut_session (
     family_id   VARBINARY(16) NOT NULL,
     jsession_id VARCHAR(200)  NOT NULL,
     expires_at  TIMESTAMP(6),
@@ -48,7 +48,7 @@ CREATE TABLE azs_auth.yaghut_session (
     CONSTRAINT pk_yaghut_session PRIMARY KEY (family_id)
 );
 
-CREATE TABLE azs_auth.otp_challenge (
+CREATE TABLE azs.otp_challenge (
     id            VARBINARY(16) NOT NULL,
     national_code VARCHAR(10)   NOT NULL,
     mobile        VARCHAR(20),
@@ -59,15 +59,15 @@ CREATE TABLE azs_auth.otp_challenge (
     CONSTRAINT pk_otp_challenge PRIMARY KEY (id)
 );
 
-CREATE TABLE azs_auth.otp_lockout (
+CREATE TABLE azs.otp_lockout (
     national_code  VARCHAR(10)  NOT NULL,
     wrong_attempts NUMBER(3)    DEFAULT 0 NOT NULL,
     locked_until   TIMESTAMP(6),
     CONSTRAINT pk_otp_lockout PRIMARY KEY (national_code)
 );
 
-CREATE SCHEMA IF NOT EXISTS azs_inquiry;
-CREATE TABLE azs_inquiry.inquiry_run (
+CREATE SCHEMA IF NOT EXISTS azs;
+CREATE TABLE azs.inquiry_run (
     id                VARBINARY(16) NOT NULL,
     request_id        VARBINARY(16) NOT NULL,
     status            VARCHAR(10)   NOT NULL,
@@ -78,7 +78,7 @@ CREATE TABLE azs_inquiry.inquiry_run (
     CONSTRAINT pk_inquiry_run PRIMARY KEY (id),
     CONSTRAINT ux_inquiry_run_active UNIQUE (active_request_id)
 );
-CREATE TABLE azs_inquiry.inquiry_result (
+CREATE TABLE azs.inquiry_result (
     run_id       VARBINARY(16) NOT NULL,
     inquiry_type VARCHAR(20)   NOT NULL,
     result       VARCHAR(10)   NOT NULL,
@@ -90,9 +90,9 @@ CREATE TABLE azs_inquiry.inquiry_result (
     CONSTRAINT pk_inquiry_result PRIMARY KEY (run_id, inquiry_type)
 );
 
--- stand-in for AZS_BUSINESS.agency (V002), only what the login reads
-CREATE SCHEMA IF NOT EXISTS azs_business;
-CREATE TABLE azs_business.agency (
+-- stand-in for AZS.agency (V002), only what the login reads
+CREATE SCHEMA IF NOT EXISTS azs;
+CREATE TABLE azs.agency (
     id     VARBINARY(16) NOT NULL,
     cif    VARCHAR(20)   NOT NULL,
     code   VARCHAR(4)     NOT NULL,
@@ -108,8 +108,8 @@ CREATE TABLE azs_business.agency (
     CONSTRAINT ux_agency_code UNIQUE (code)
 );
 
--- stand-in for AZS_BUSINESS.branch (V002), as the branch sync uses it
-CREATE TABLE azs_business.branch (
+-- stand-in for AZS.branch (V002), as the branch sync uses it
+CREATE TABLE azs.branch (
     branch_code     VARCHAR(10)   NOT NULL,
     name            VARCHAR(200)  NOT NULL,
     city            VARCHAR(100),
@@ -125,10 +125,10 @@ CREATE TABLE azs_business.branch (
     created_by      VARCHAR(100),
     updated_by      VARCHAR(100),
     CONSTRAINT pk_branch PRIMARY KEY (branch_code),
-    CONSTRAINT fk_branch_parent FOREIGN KEY (parent_branch) REFERENCES azs_business.branch (branch_code)
+    CONSTRAINT fk_branch_parent FOREIGN KEY (parent_branch) REFERENCES azs.branch (branch_code)
 );
 
-CREATE TABLE azs_auth.jwt_blacklist (
+CREATE TABLE azs.jwt_blacklist (
     jti        VARCHAR(64)  NOT NULL,
     expires_at TIMESTAMP(6) NOT NULL,
     revoked_at TIMESTAMP(6) DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -136,7 +136,7 @@ CREATE TABLE azs_auth.jwt_blacklist (
     CONSTRAINT pk_jwt_blacklist PRIMARY KEY (jti)
 );
 
-CREATE TABLE azs_business.rejection_reason (
+CREATE TABLE azs.rejection_reason (
     id         VARBINARY(16) DEFAULT RANDOM_UUID() NOT NULL,
     kind       VARCHAR(16)   NOT NULL,
     text       VARCHAR(500)  NOT NULL,
@@ -148,8 +148,8 @@ CREATE TABLE azs_business.rejection_reason (
     CONSTRAINT pk_rejection_reason PRIMARY KEY (id)
 );
 
--- stand-in for AZS_BUSINESS.request and request_companion (V005, V011): same columns, no CHECK constraints
-CREATE TABLE azs_business.request (
+-- stand-in for AZS.request and request_companion (V005, V011): same columns, no CHECK constraints
+CREATE TABLE azs.request (
     id                        VARBINARY(16)  NOT NULL,
     tracking_code             VARCHAR(20)    NOT NULL,
     request_type              VARCHAR(16)    NOT NULL,
@@ -190,10 +190,10 @@ CREATE TABLE azs_business.request (
     CONSTRAINT pk_request PRIMARY KEY (id),
     CONSTRAINT ux_request_tracking_code UNIQUE (tracking_code),
     CONSTRAINT ux_request_guarantee_number UNIQUE (guarantee_number),
-    CONSTRAINT fk_request_agency FOREIGN KEY (agency_id) REFERENCES azs_business.agency (id),
-    CONSTRAINT fk_request_branch FOREIGN KEY (branch_code) REFERENCES azs_business.branch (branch_code)
+    CONSTRAINT fk_request_agency FOREIGN KEY (agency_id) REFERENCES azs.agency (id),
+    CONSTRAINT fk_request_branch FOREIGN KEY (branch_code) REFERENCES azs.branch (branch_code)
 );
-CREATE TABLE azs_business.collateral (
+CREATE TABLE azs.collateral (
     id             VARBINARY(16) DEFAULT RANDOM_UUID() NOT NULL,
     request_id     VARBINARY(16) NOT NULL,
     deposit_number VARCHAR(30)   NOT NULL,
@@ -207,7 +207,7 @@ CREATE TABLE azs_business.collateral (
     CONSTRAINT pk_collateral PRIMARY KEY (id)
 );
 
-CREATE TABLE azs_business.request_companion (
+CREATE TABLE azs.request_companion (
     id               VARBINARY(16)  NOT NULL,
     request_id       VARBINARY(16)  NOT NULL,
     sort_order       NUMBER(2)      NOT NULL,
@@ -217,12 +217,12 @@ CREATE TABLE azs_business.request_companion (
     passport_number  VARCHAR(30)    NOT NULL,
     created_at       TIMESTAMP(6)   DEFAULT CURRENT_TIMESTAMP NOT NULL,
     CONSTRAINT pk_request_companion PRIMARY KEY (id),
-    CONSTRAINT fk_companion_request FOREIGN KEY (request_id) REFERENCES azs_business.request (id),
+    CONSTRAINT fk_companion_request FOREIGN KEY (request_id) REFERENCES azs.request (id),
     CONSTRAINT ux_companion_order UNIQUE (request_id, sort_order)
 );
 
--- stand-in for AZS_BUSINESS.tracking_counter (V002)
-CREATE TABLE azs_business.tracking_counter (
+-- stand-in for AZS.tracking_counter (V002)
+CREATE TABLE azs.tracking_counter (
     branch_code  VARCHAR(10) NOT NULL,
     agency_code  VARCHAR(4)  NOT NULL,
     day          VARCHAR(6)  NOT NULL,
@@ -230,9 +230,9 @@ CREATE TABLE azs_business.tracking_counter (
     CONSTRAINT pk_tracking_counter PRIMARY KEY (branch_code, agency_code, day)
 );
 
--- stand-in for AZS_OUTBOX.outbox_message (V006): same columns, no CHECK constraints
-CREATE SCHEMA IF NOT EXISTS azs_outbox;
-CREATE TABLE azs_outbox.outbox_message (
+-- stand-in for AZS.outbox_message (V006): same columns, no CHECK constraints
+CREATE SCHEMA IF NOT EXISTS azs;
+CREATE TABLE azs.outbox_message (
     id               VARBINARY(16)  NOT NULL,
     mobile           VARCHAR(11)    NOT NULL,
     template_code    VARCHAR(40)    NOT NULL,

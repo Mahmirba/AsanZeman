@@ -39,12 +39,12 @@ class JdbcRequestQueryTest {
         agency(agency, "9001", "0042", "Sky Travel");
         agency(other, "9002", "0043", "Other Air");
         jdbc.sql("""
-                INSERT INTO azs_business.branch (branch_code, name, parent_branch, last_synced_at)
+                INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at)
                 VALUES ('0123', 'Valiasr', '0123', CURRENT_TIMESTAMP)""").update();
     }
 
     private void agency(UUID id, String cif, String code, String name) {
-        jdbc.sql("INSERT INTO azs_business.agency (id, cif, code, name) VALUES (:id, :cif, :code, :name)")
+        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name) VALUES (:id, :cif, :code, :name)")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("cif", cif).param("code", code)
                 .param("name", name).update();
     }

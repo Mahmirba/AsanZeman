@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code AZS_BUSINESS.tracking_counter} (D12). The increment is one conditional {@code UPDATE}, which locks the row
+ * {@code AZS.tracking_counter} (D12). The increment is one conditional {@code UPDATE}, which locks the row
  * until the registration commits, so two registrations can never get the same number. The first request of a day
  * inserts the row; if two do that at once, the loser retries and increments instead.
  */
@@ -18,15 +18,15 @@ public class JdbcTrackingCounter implements TrackingCounterPort {
 
     static final int MAX = 9999;
     static final String INCREMENT = """
-            UPDATE azs_business.tracking_counter SET last_value = last_value + 1
+            UPDATE azs.tracking_counter SET last_value = last_value + 1
              WHERE branch_code = :branch AND agency_code = :agency AND day = :day AND last_value < 9999
             """;
     static final String SELECT = """
-            SELECT last_value FROM azs_business.tracking_counter
+            SELECT last_value FROM azs.tracking_counter
              WHERE branch_code = :branch AND agency_code = :agency AND day = :day
             """;
     static final String INSERT = """
-            INSERT INTO azs_business.tracking_counter (branch_code, agency_code, day, last_value)
+            INSERT INTO azs.tracking_counter (branch_code, agency_code, day, last_value)
             VALUES (:branch, :agency, :day, 1)
             """;
 

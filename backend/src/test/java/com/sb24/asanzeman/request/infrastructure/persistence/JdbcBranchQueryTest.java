@@ -37,12 +37,12 @@ class JdbcBranchQueryTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.sql("INSERT INTO azs_business.agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky Travel')")
+        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky Travel')")
                 .param("id", RawUuid.toBytes(agency), Types.VARBINARY).update();
         // 0456 replaced the closed 0123; 0999 is a stranger; 0456 and 0999 are their own parents
         for (String[] b : new String[][] {{"0456", "Saadi", "0456"}, {"0123", "Valiasr", "0456"},
                 {"0999", "Other", "0999"}}) {
-            jdbc.sql("INSERT INTO azs_business.branch (branch_code, name, parent_branch, last_synced_at) "
+            jdbc.sql("INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at) "
                     + "VALUES (:c, :n, :p, CURRENT_TIMESTAMP)").param("c", b[0]).param("n", b[1]).param("p", b[2])
                     .update();
         }
@@ -133,7 +133,7 @@ class JdbcBranchQueryTest {
         UUID issued = request(3, "0123", "1000000011", RequestStatus.UNDER_ACTION, T0.plusSeconds(2));
         reviews.save(held, RequestStatus.UNDER_REVIEW, new ReviewLock(UUID.randomUUID(), "ali.b", T0, T0), T0);
         UUID reason = UUID.randomUUID();
-        jdbc.sql("INSERT INTO azs_business.rejection_reason (id, kind, text) VALUES (:id, 'ISSUANCE', 'Incomplete')")
+        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text) VALUES (:id, 'ISSUANCE', 'Incomplete')")
                 .param("id", RawUuid.toBytes(reason), Types.VARBINARY).update();
         reviews.save(rejected, RequestStatus.REJECTED, null, T0);
         reviews.recordRejection(rejected, reason, "missing page");

@@ -26,8 +26,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class JdbcAdminReference implements AdminReferencePort {
 
-    private static final String AGENCIES = "SELECT id, cif, code, name, active, mobile FROM azs_business.agency";
-    private static final String REASONS = "SELECT id, kind, text, active, sort_order FROM azs_business.rejection_reason";
+    private static final String AGENCIES = "SELECT id, cif, code, name, active, mobile FROM azs.agency";
+    private static final String REASONS = "SELECT id, kind, text, active, sort_order FROM azs.rejection_reason";
 
     private static final RowMapper<AdminAgency> AGENCY = (rs, row) -> new AdminAgency(RawUuid.fromBytes(rs.getBytes("id")),
             new AgencyData(rs.getString("cif"), rs.getString("code"), rs.getString("name"),
@@ -57,7 +57,7 @@ public class JdbcAdminReference implements AdminReferencePort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void insertAgency(UUID id, AgencyData data, String by, Instant at) {
         try {
-            jdbc.sql("INSERT INTO azs_business.agency (id, cif, code, name, active, mobile, created_by, updated_by) "
+            jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active, mobile, created_by, updated_by) "
                     + "VALUES (:id, :cif, :code, :name, :active, :mobile, :by, :by)")
                     .param("id", RawUuid.toBytes(id), Types.VARBINARY).params(agencyParams(data))
                     .param("by", by, Types.VARCHAR).update();
@@ -70,7 +70,7 @@ public class JdbcAdminReference implements AdminReferencePort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void updateAgency(UUID id, AgencyData data, String by, Instant at) {
         try {
-            jdbc.sql("UPDATE azs_business.agency SET cif = :cif, code = :code, name = :name, active = :active, "
+            jdbc.sql("UPDATE azs.agency SET cif = :cif, code = :code, name = :name, active = :active, "
                     + "mobile = :mobile, version = version + 1, updated_at = :at, updated_by = :by WHERE id = :id")
                     .param("id", RawUuid.toBytes(id), Types.VARBINARY).params(agencyParams(data))
                     .param("by", by, Types.VARCHAR).param("at", DbTime.toDb(at), Types.TIMESTAMP).update();
@@ -103,7 +103,7 @@ public class JdbcAdminReference implements AdminReferencePort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void insertReason(UUID id, ReasonData data, String by, Instant at) {
-        jdbc.sql("INSERT INTO azs_business.rejection_reason (id, kind, text, active, sort_order, created_by, updated_by) "
+        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text, active, sort_order, created_by, updated_by) "
                 + "VALUES (:id, :kind, :text, :active, :order, :by, :by)")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("kind", data.kind(), Types.VARCHAR)
                 .param("text", data.text(), Types.VARCHAR).param("active", data.active() ? 1 : 0)
@@ -113,7 +113,7 @@ public class JdbcAdminReference implements AdminReferencePort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void updateReason(UUID id, ReasonData data, String by, Instant at) {
-        jdbc.sql("UPDATE azs_business.rejection_reason SET kind = :kind, text = :text, active = :active, "
+        jdbc.sql("UPDATE azs.rejection_reason SET kind = :kind, text = :text, active = :active, "
                 + "sort_order = :order, updated_at = :at, updated_by = :by WHERE id = :id")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("kind", data.kind(), Types.VARCHAR)
                 .param("text", data.text(), Types.VARCHAR).param("active", data.active() ? 1 : 0)

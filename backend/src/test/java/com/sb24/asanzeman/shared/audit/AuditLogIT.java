@@ -45,7 +45,7 @@ class AuditLogIT {
                 entityId, "LOCK", "PENDING_BRANCH_REVIEW", "UNDER_REVIEW", "تست", "10.0.0.1", "curl", "corr-it")));
 
         var row = jdbc.queryForMap("SELECT action, user_name, reason, new_value, correlation_id "
-                + "FROM azs_audit.audit_log WHERE entity_id = ?", (Object) toRaw(entityId));
+                + "FROM azs.audit_log WHERE entity_id = ?", (Object) toRaw(entityId));
         assertThat(row).containsEntry("ACTION", "LOCK").containsEntry("USER_NAME", "ali")
                 .containsEntry("REASON", "تست").containsEntry("CORRELATION_ID", "corr-it");
     }
@@ -59,7 +59,7 @@ class AuditLogIT {
             s.setRollbackOnly();
         });
 
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM azs_audit.audit_log WHERE entity_id = ?",
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM azs.audit_log WHERE entity_id = ?",
                 Integer.class, (Object) toRaw(entityId));
         assertThat(n).isZero();
     }

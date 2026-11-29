@@ -12,14 +12,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Plain JDBC insert into {@code AZS_AUDIT.audit_log}: the table is append-only and the application user has INSERT
+ * Plain JDBC insert into {@code AZS.audit_log}: the table is append-only and the application user has INSERT
  * only (db/dba), so there is no JPA entity to update or delete.
  */
 @Component
 public class JdbcAuditLogAdapter implements AuditLogPort {
 
     static final String INSERT = """
-            INSERT INTO azs_audit.audit_log
+            INSERT INTO azs.audit_log
                 (user_id, user_name, user_role, entity_type, entity_id, action,
                  old_value, new_value, reason, ip_address, user_agent, correlation_id)
             VALUES

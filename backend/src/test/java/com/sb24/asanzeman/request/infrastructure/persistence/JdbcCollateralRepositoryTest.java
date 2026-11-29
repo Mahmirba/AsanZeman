@@ -42,7 +42,7 @@ class JdbcCollateralRepositoryTest {
     }
 
     private long rows(UUID request) {
-        return jdbc.sql("SELECT COUNT(*) FROM azs_business.collateral WHERE request_id = :r")
+        return jdbc.sql("SELECT COUNT(*) FROM azs.collateral WHERE request_id = :r")
                 .param("r", RawUuid.toBytes(request), Types.VARBINARY).query(Long.class).single();
     }
 
@@ -62,7 +62,7 @@ class JdbcCollateralRepositoryTest {
         assertThat(rows(request)).isEqualTo(2);
         var pledge = jdbc.sql("""
                 SELECT deposit_number, kind, price_class, share_percent, factor, allocated, collateral
-                  FROM azs_business.collateral WHERE request_id = :r AND kind = 'PLEDGE'
+                  FROM azs.collateral WHERE request_id = :r AND kind = 'PLEDGE'
                 """).param("r", RawUuid.toBytes(request), Types.VARBINARY)
                 .query((rs, row) -> List.of(rs.getString("deposit_number"), rs.getString("price_class"),
                         rs.getInt("share_percent"), rs.getBigDecimal("factor"), rs.getLong("allocated"),
@@ -101,7 +101,7 @@ class JdbcCollateralRepositoryTest {
         repository.replace(request, plan(cash("NEW", 1_000_000_000L)), NOW.plusSeconds(60));
 
         assertThat(rows(request)).isEqualTo(1);
-        assertThat(jdbc.sql("SELECT deposit_number FROM azs_business.collateral WHERE request_id = :r")
+        assertThat(jdbc.sql("SELECT deposit_number FROM azs.collateral WHERE request_id = :r")
                 .param("r", RawUuid.toBytes(request), Types.VARBINARY).query(String.class).single()).isEqualTo("NEW");
         assertThat(rows(other)).isEqualTo(1);
     }

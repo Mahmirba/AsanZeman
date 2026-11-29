@@ -15,7 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code AZS_AUTH.otp_challenge} and {@code otp_lockout} through plain JDBC (6.3, D34). Every method is one statement
+ * {@code AZS.otp_challenge} and {@code otp_lockout} through plain JDBC (6.3, D34). Every method is one statement
  * or a short run of them that stays correct when two requests race: the count goes up in the database, and a code is
  * used by a conditional update.
  */
@@ -31,7 +31,7 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
     @Override
     public void save(OtpChallenge c) {
         jdbc.sql("""
-                INSERT INTO azs_auth.otp_challenge (id, national_code, mobile, otp_id, family_id, sent_at, status)
+                INSERT INTO azs.otp_challenge (id, national_code, mobile, otp_id, family_id, sent_at, status)
                 VALUES (:id, :nationalCode, :mobile, :otpId, :familyId, :sentAt, 'SENT')
                 """)
                 .param("id", RawUuid.toBytes(c.id()), Types.VARBINARY)
@@ -47,7 +47,7 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
     public Optional<OtpChallenge> find(UUID id) {
         return jdbc.sql("""
                 SELECT national_code, mobile, otp_id, family_id, sent_at, status
-                  FROM azs_auth.otp_challenge WHERE id = :id
+                  FROM azs.otp_challenge WHERE id = :id
                 """)
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY)
                 .query((rs, row) -> new OtpChallenge(id, rs.getString("national_code"), rs.getString("mobile"),
@@ -60,20 +60,20 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
 
     @Override
     public int deleteSentBefore(Instant before) {
-        return jdbc.sql("DELETE FROM azs_auth.otp_challenge WHERE sent_at < :before")
+        return jdbc.sql("DELETE FROM azs.otp_challenge WHERE sent_at < :before")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP).update();
     }
 
     @Override
     public boolean markVerified(UUID id) {
-        return jdbc.sql("UPDATE azs_auth.otp_challenge SET status = 'VERIFIED' WHERE id = :id AND status = 'SENT'")
+        return jdbc.sql("UPDATE azs.otp_challenge SET status = 'VERIFIED' WHERE id = :id AND status = 'SENT'")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).update() == 1;
     }
 
     @Override
     public boolean isLocked(String nationalCode, Instant now) {
         return jdbc.sql("""
-                SELECT COUNT(*) FROM azs_auth.otp_lockout
+                SELECT COUNT(*) FROM azs.otp_lockout
                  WHERE national_code = :nationalCode AND locked_until > :now
                 """)
                 .param("nationalCode", nationalCode, Types.VARCHAR)
@@ -85,14 +85,14 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
     public boolean recordWrong(String nationalCode, Instant now, int maxAttempts, Duration lockout) {
         if (countUp(nationalCode) == 0) {
             try {
-                jdbc.sql("INSERT INTO azs_auth.otp_lockout (national_code, wrong_attempts) VALUES (:nationalCode, 1)")
+                jdbc.sql("INSERT INTO azs.otp_lockout (national_code, wrong_attempts) VALUES (:nationalCode, 1)")
                         .param("nationalCode", nationalCode, Types.VARCHAR).update();
             } catch (DuplicateKeyException e) {
                 countUp(nationalCode); // another wrong code created the row first
             }
         }
         return jdbc.sql("""
-                UPDATE azs_auth.otp_lockout SET locked_until = :until, wrong_attempts = 0
+                UPDATE azs.otp_lockout SET locked_until = :until, wrong_attempts = 0
                  WHERE national_code = :nationalCode AND wrong_attempts >= :max
                 """)
                 .param("until", DbTime.toDb(now.plus(lockout)), Types.TIMESTAMP)
@@ -103,7 +103,7 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
 
     private int countUp(String nationalCode) {
         return jdbc.sql("""
-                UPDATE azs_auth.otp_lockout SET wrong_attempts = wrong_attempts + 1
+                UPDATE azs.otp_lockout SET wrong_attempts = wrong_attempts + 1
                  WHERE national_code = :nationalCode
                 """)
                 .param("nationalCode", nationalCode, Types.VARCHAR).update();
@@ -111,7 +111,7 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
 
     @Override
     public void clearWrong(String nationalCode) {
-        jdbc.sql("DELETE FROM azs_auth.otp_lockout WHERE national_code = :nationalCode")
+        jdbc.sql("DELETE FROM azs.otp_lockout WHERE national_code = :nationalCode")
                 .param("nationalCode", nationalCode, Types.VARCHAR).update();
     }
 }

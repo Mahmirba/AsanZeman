@@ -50,7 +50,7 @@ Two accounts, so that the application cannot change the schema or the audit log 
 
 * **The migration account** (DBA-owned) has the DDL rights and applies the Flyway scripts. It is never used by the application.
 * **`AZS_APP`**, the runtime account, has data rights only: `db/dba/03_runtime_grants.sql` gives it SELECT/INSERT/UPDATE/DELETE on
-  the tables and **INSERT only** on `AZS_AUDIT.AUDIT_LOG`, and removes the development account's `*ANY TABLE` rights.
+  the tables and **INSERT only** on `AZS.AUDIT_LOG`, and removes the development account's `*ANY TABLE` rights.
   Checked on the development database: the application ran as that account (logins, audit, tokens, the scheduled jobs) with no
   privilege error, and it cannot drop a table or read, change or delete the audit log.
 
@@ -58,7 +58,7 @@ For every release that has migrations (the scripts are `backend/src/main/resourc
 
 1. The DBA reviews the new `V*.sql` files.
 2. In the maintenance window, with the Flyway command line and the migration account: `flyway validate`, then `flyway migrate`
-   (locations as the files, schemas `AZS_BUSINESS,AZS_AUTH,AZS_INQUIRY,AZS_AUDIT,AZS_OUTBOX`, default schema `AZS_BUSINESS`).
+   (locations as the files, schema `AZS`, default schema `AZS`).
 3. Run `db/dba/03_runtime_grants.sql AZS_APP` again, so a new table gets its grants.
 4. `flyway info` shows every script as applied.
 
@@ -90,7 +90,7 @@ suit both versions.
 
 ## 7. What to watch
 
-Scrape `:8081/actuator/prometheus`. Metrics: `azs_requests{type,status}` (requests per state), `azs_inquiry_run` (UC-09 time;
+Scrape `:8081/actuator/prometheus`. Metrics: `azs_requests{type,status}` (requests per state), `azs_run` (UC-09 time;
 targets P50 8 s, P95 15 s, P99 25 s), `azs_otp_sent`, `hikaricp_connections_*`, and the HTTP metrics.
 
 Log lines that need a person (they are written at ERROR):
@@ -105,7 +105,7 @@ Log lines that need a person (they are written at ERROR):
 | `refused by the SMS centre, dead-lettered` | one SMS was rejected for good (a bad number) |
 | `could not be rejected` | the 7-day rule failed for one request; the others went on |
 
-Keep the statistics on `AZS_BUSINESS.REQUEST` fresh (`docs/performance.md`): with stale ones the same load went from a 0.05 s to a 13 s P95 and requests failed.
+Keep the statistics on `AZS.REQUEST` fresh (`docs/performance.md`): with stale ones the same load went from a 0.05 s to a 13 s P95 and requests failed.
 
 ## 8. Open points
 

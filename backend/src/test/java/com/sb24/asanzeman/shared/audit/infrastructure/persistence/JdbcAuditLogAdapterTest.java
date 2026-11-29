@@ -70,7 +70,7 @@ class JdbcAuditLogAdapterTest {
                 .containsEntry("correlationId", "corr-1");
         assertThat((byte[]) p.get("userId")).isEqualTo(JdbcAuditLogAdapter.raw(USER));
         assertThat((byte[]) p.get("entityId")).isEqualTo(JdbcAuditLogAdapter.raw(ENTITY));
-        assertThat(JdbcAuditLogAdapter.INSERT).contains("azs_audit.audit_log").doesNotContain("UPDATE", "DELETE");
+        assertThat(JdbcAuditLogAdapter.INSERT).contains("azs.audit_log").doesNotContain("UPDATE", "DELETE");
     }
 
     @Test

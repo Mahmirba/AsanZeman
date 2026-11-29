@@ -18,24 +18,24 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@code AZS_BUSINESS.branch} through plain JDBC (4.4, D32). Not cached (D45). */
+/** {@code AZS.branch} through plain JDBC (4.4, D32). Not cached (D45). */
 @Component
 public class JdbcBranchRepository implements BranchRepositoryPort {
 
-    static final String SELECT_ALL = "SELECT branch_code, active FROM azs_business.branch";
+    static final String SELECT_ALL = "SELECT branch_code, active FROM azs.branch";
     static final String INSERT = """
-            INSERT INTO azs_business.branch (branch_code, name, city, address, tel, fax, zip_code, parent_branch,
+            INSERT INTO azs.branch (branch_code, name, city, address, tel, fax, zip_code, parent_branch,
                                              active, last_synced_at)
             VALUES (:code, :name, :city, :address, :tel, :fax, :zip, :code, 1, :now)
             """;
     static final String UPDATE = """
-            UPDATE azs_business.branch
+            UPDATE azs.branch
                SET name = :name, city = :city, address = :address, tel = :tel, fax = :fax, zip_code = :zip,
                    active = 1, last_synced_at = :now, updated_at = :now
              WHERE branch_code = :code
             """;
     static final String DEACTIVATE = """
-            UPDATE azs_business.branch SET active = 0, updated_at = :now WHERE branch_code = :code
+            UPDATE azs.branch SET active = 0, updated_at = :now WHERE branch_code = :code
             """;
 
     private final JdbcClient jdbc;
@@ -80,33 +80,33 @@ public class JdbcBranchRepository implements BranchRepositoryPort {
 
     @Override
     public boolean any() {
-        return jdbc.sql("SELECT COUNT(*) FROM azs_business.branch").query(Integer.class).single() > 0;
+        return jdbc.sql("SELECT COUNT(*) FROM azs.branch").query(Integer.class).single() > 0;
     }
 
     @Override
     public List<BranchLink> links() {
-        return jdbc.sql("SELECT branch_code, active, parent_branch FROM azs_business.branch ORDER BY branch_code")
+        return jdbc.sql("SELECT branch_code, active, parent_branch FROM azs.branch ORDER BY branch_code")
                 .query((rs, row) -> new BranchLink(rs.getString("branch_code"), rs.getInt("active") == 1,
                         rs.getString("parent_branch"))).list();
     }
 
     @Override
     public boolean isOpen(String branchCode) {
-        return jdbc.sql("SELECT COUNT(*) FROM azs_business.branch WHERE branch_code = :c AND active = 1 "
+        return jdbc.sql("SELECT COUNT(*) FROM azs.branch WHERE branch_code = :c AND active = 1 "
                 + "AND parent_branch = branch_code").param("c", branchCode, Types.VARCHAR)
                 .query(Integer.class).single() > 0;
     }
 
     @Override
     public Optional<String> nameOf(String branchCode) {
-        return jdbc.sql("SELECT name FROM azs_business.branch WHERE branch_code = :c")
+        return jdbc.sql("SELECT name FROM azs.branch WHERE branch_code = :c")
                 .param("c", branchCode, Types.VARCHAR).query(String.class).optional();
     }
 
     @Override
     public List<BranchSummary> searchOpen(String prefix, int limit) {
         String like = escapeLike(prefix == null ? "" : prefix.trim()) + "%";
-        return jdbc.sql("SELECT branch_code, name, city FROM azs_business.branch WHERE active = 1 "
+        return jdbc.sql("SELECT branch_code, name, city FROM azs.branch WHERE active = 1 "
                 + "AND parent_branch = branch_code AND (name LIKE :p ESCAPE '!' OR branch_code LIKE :p ESCAPE '!') "
                 + "ORDER BY name, branch_code FETCH FIRST " + limit + " ROWS ONLY")
                 .param("p", like, Types.VARCHAR)

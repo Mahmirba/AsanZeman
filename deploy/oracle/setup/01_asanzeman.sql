@@ -1,14 +1,10 @@
 -- Runs once as SYSDBA, after the database is created (first start only).
 ALTER SESSION SET CONTAINER = FREEPDB1;
 
--- The five schemas that own the tables (nobody logs in as these).
-CREATE USER azs_business IDENTIFIED BY "243648" DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
-CREATE USER azs_auth     IDENTIFIED BY "243648" DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
-CREATE USER azs_inquiry  IDENTIFIED BY "243648" DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
-CREATE USER azs_audit    IDENTIFIED BY "243648" DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
-CREATE USER azs_outbox   IDENTIFIED BY "243648" DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
+-- The one schema that owns the tables (nobody logs in as it).
+CREATE USER azs IDENTIFIED BY "243648" DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
 
--- The application user: connects here, Flyway creates objects in the five schemas through it.
+-- The application user: connects here, Flyway creates objects in schema AZS through it.
 CREATE USER ASANZEMAN IDENTIFIED BY "243648"
     DEFAULT TABLESPACE users QUOTA UNLIMITED ON users;
 

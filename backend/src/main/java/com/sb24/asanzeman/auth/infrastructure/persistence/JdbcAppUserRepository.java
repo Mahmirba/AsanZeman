@@ -15,21 +15,21 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code AZS_AUTH.app_user} through plain JDBC. The first login inserts the user; every later login updates the
+ * {@code AZS.app_user} through plain JDBC. The first login inserts the user; every later login updates the
  * details, branch and role from personnelInfo (D33). Two first logins of the same user at once are safe: the second
  * insert hits the unique account name and falls back to the update.
  */
 @Component
 public class JdbcAppUserRepository implements AppUserRepositoryPort {
 
-    static final String SELECT_ID = "SELECT id FROM azs_auth.app_user WHERE account_name = :name";
+    static final String SELECT_ID = "SELECT id FROM azs.app_user WHERE account_name = :name";
     static final String INSERT = """
-            INSERT INTO azs_auth.app_user (id, account_name, prsn_code, personel_user_name, branch_code, branch_name,
+            INSERT INTO azs.app_user (id, account_name, prsn_code, personel_user_name, branch_code, branch_name,
                                            job_position, job, role, last_login_at)
             VALUES (:id, :name, :prsnCode, :personelUserName, :branchCode, :branchName, :position, :job, :role, :now)
             """;
     static final String UPDATE = """
-            UPDATE azs_auth.app_user
+            UPDATE azs.app_user
                SET prsn_code = :prsnCode, personel_user_name = :personelUserName, branch_code = :branchCode,
                    branch_name = :branchName, job_position = :position, job = :job, role = :role,
                    last_login_at = :now, updated_at = :now

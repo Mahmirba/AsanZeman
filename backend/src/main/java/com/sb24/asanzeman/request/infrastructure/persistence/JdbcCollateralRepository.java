@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code AZS_BUSINESS.collateral} through plain JDBC (4.3). A new choice replaces the old one in one transaction, so a
+ * {@code AZS.collateral} through plain JDBC (4.3). A new choice replaces the old one in one transaction, so a
  * request never holds half of two choices.
  */
 @Component
@@ -33,11 +33,11 @@ public class JdbcCollateralRepository implements CollateralRepositoryPort {
     @Transactional
     public void replace(UUID requestId, CollateralPlan plan, Instant at) {
         byte[] request = RawUuid.toBytes(requestId);
-        jdbc.sql("DELETE FROM azs_business.collateral WHERE request_id = :request")
+        jdbc.sql("DELETE FROM azs.collateral WHERE request_id = :request")
                 .param("request", request, Types.VARBINARY).update();
         for (CollateralAllocation a : plan.allocations()) {
             jdbc.sql("""
-                    INSERT INTO azs_business.collateral (request_id, deposit_number, kind, price_class, share_percent,
+                    INSERT INTO azs.collateral (request_id, deposit_number, kind, price_class, share_percent,
                                                          factor, allocated, collateral, created_at)
                     VALUES (:request, :deposit, :kind, :priceClass, :share, :factor, :allocated, :collateral, :at)
                     """)
@@ -57,7 +57,7 @@ public class JdbcCollateralRepository implements CollateralRepositoryPort {
     public List<CollateralAllocation> find(UUID requestId) {
         return jdbc.sql("""
                 SELECT deposit_number, kind, price_class, share_percent, factor, allocated, collateral
-                  FROM azs_business.collateral WHERE request_id = :request ORDER BY kind, created_at, deposit_number
+                  FROM azs.collateral WHERE request_id = :request ORDER BY kind, created_at, deposit_number
                 """)
                 .param("request", RawUuid.toBytes(requestId), Types.VARBINARY)
                 .query((rs, row) -> new CollateralAllocation(rs.getString("deposit_number"),
@@ -70,7 +70,7 @@ public class JdbcCollateralRepository implements CollateralRepositoryPort {
 
     @Override
     public boolean exists(UUID requestId) {
-        return jdbc.sql("SELECT COUNT(*) FROM azs_business.collateral WHERE request_id = :request")
+        return jdbc.sql("SELECT COUNT(*) FROM azs.collateral WHERE request_id = :request")
                 .param("request", RawUuid.toBytes(requestId), Types.VARBINARY).query(Long.class).single() > 0;
     }
 }
