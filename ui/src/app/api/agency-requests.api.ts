@@ -69,3 +69,21 @@ export class AgencyRequestsApi {
     return this.http.get(this.api + '/agency/requests/export', { params: toParams(filters), responseType: 'blob' });
   }
 }
+
+export type RequestDetails = components['schemas']['RequestDetails'];
+export type CancelResult = components['schemas']['CancelResult'];
+
+@Injectable({ providedIn: 'root' })
+export class AgencyRequestDetailsApi {
+  private readonly http = inject(HttpClient);
+  private readonly api = inject(API_URL);
+
+  details(id: string): Observable<RequestDetails> {
+    return this.http.get<RequestDetails>(`${this.api}/agency/requests/${encodeURIComponent(id)}`);
+  }
+
+  /** Cancel before the branch acts, or ask for a revocation after (D11); the server decides which. */
+  cancel(id: string): Observable<CancelResult> {
+    return this.http.post<CancelResult>(`${this.api}/agency/requests/${encodeURIComponent(id)}/cancel`, {});
+  }
+}

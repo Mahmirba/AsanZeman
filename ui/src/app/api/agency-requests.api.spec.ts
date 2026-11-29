@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { AgencyRequestsApi, emptyFilters, filterError, toParams } from './agency-requests.api';
+import { AgencyRequestDetailsApi, AgencyRequestsApi, emptyFilters, filterError, toParams } from './agency-requests.api';
 
 describe('toParams', () => {
   it('drops blank filters and keeps only the paging', () => {
@@ -73,6 +73,36 @@ describe('AgencyRequestsApi', () => {
     expect(request.request.params.getAll('type')).toEqual(['ISSUANCE']);
     request.flush(new Blob(['x']));
     expect(blob).toBeInstanceOf(Blob);
+    backend.verify();
+  });
+});
+
+describe('AgencyRequestDetailsApi', () => {
+  function setup() {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { api: TestBed.inject(AgencyRequestDetailsApi), backend: TestBed.inject(HttpTestingController) };
+  }
+
+  it('reads one request', () => {
+    const { api, backend } = setup();
+    let details: unknown;
+    api.details('a/b').subscribe((value) => (details = value));
+    const request = backend.expectOne('/api/agency/requests/a%2Fb');
+    expect(request.request.method).toBe('GET');
+    request.flush({ request: { id: 'x' }, companions: [] });
+    expect(details).toEqual({ request: { id: 'x' }, companions: [] });
+    backend.verify();
+  });
+
+  it('cancels (or revokes) a request with an empty body', () => {
+    const { api, backend } = setup();
+    let result: unknown;
+    api.cancel('r1').subscribe((value) => (result = value));
+    const request = backend.expectOne('/api/agency/requests/r1/cancel');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({});
+    request.flush({ requestId: 'r1', outcome: 'CANCELLED', status: 'CANCELLED' });
+    expect(result).toEqual({ requestId: 'r1', outcome: 'CANCELLED', status: 'CANCELLED' });
     backend.verify();
   });
 });
