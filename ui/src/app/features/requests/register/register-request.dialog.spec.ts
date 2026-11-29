@@ -233,3 +233,35 @@ describe('RegisterRequestDialog submit', () => {
     expect(branches).toHaveBeenCalledWith('ولی');
   });
 });
+
+describe('RegisterRequestDialog calendar', () => {
+  it('scrolls an open calendar into view after a click', async () => {
+    vi.useFakeTimers();
+    try {
+      TestBed.configureTestingModule({ providers: [{ provide: AgencyRegistrationApi, useValue: {} }] });
+      const fixture = TestBed.createComponent(RegisterRequestDialog);
+      const calendar = document.createElement('div');
+      calendar.className = 'calendar';
+      const scrollIntoView = vi.fn();
+      calendar.scrollIntoView = scrollIntoView;
+      (fixture.nativeElement as HTMLElement).appendChild(calendar);
+      fixture.componentInstance.revealCalendar();
+      await vi.runAllTimersAsync();
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does nothing when no calendar is open', async () => {
+    vi.useFakeTimers();
+    try {
+      TestBed.configureTestingModule({ providers: [{ provide: AgencyRegistrationApi, useValue: {} }] });
+      const fixture = TestBed.createComponent(RegisterRequestDialog);
+      fixture.componentInstance.revealCalendar();
+      await expect(vi.runAllTimersAsync()).resolves.not.toThrow();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

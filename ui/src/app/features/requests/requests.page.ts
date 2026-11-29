@@ -34,7 +34,7 @@ export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
   },
   { id: 'branch', header: 'شعبه', value: (row) => row.branchName ?? row.branchCode ?? '', width: '9rem' },
   { id: 'dueDate', header: 'تاریخ سررسید', value: (row) => row.dueDate ?? '', width: '9rem' },
-  { id: 'registeredAt', header: 'تاریخ ثبت', value: (row) => row.registeredAtJalali ?? '', width: '11rem' },
+  { id: 'registeredAt', header: 'تاریخ ثبت', value: (row) => (row.registeredAtJalali ?? '').split(' ')[0], width: '9rem' },
 ];
 
 export const typeOptions: readonly SelectOption<string>[] = [

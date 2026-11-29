@@ -218,9 +218,12 @@ main {
 /* Dialog layout used by modal forms (same blocks as the sbui master-data template). */
 .modal-dialog {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
   gap: var(--sbui-space-6);
   min-inline-size: 0;
   min-block-size: 0;
+  /* the modal surface is as tall as the window and clips; keep header and buttons in view and scroll the body */
+  max-block-size: calc(100dvh - 7rem);
 }
 
 .modal-dialog h2,
@@ -242,7 +245,9 @@ main {
 
 .modal-dialog__body {
   min-inline-size: 0;
+  min-block-size: 0;
   padding: var(--sbui-space-1);
+  overflow-y: auto;
 }
 
 .modal-dialog__actions {
@@ -287,4 +292,34 @@ main {
 .problem {
   margin: 0;
   color: var(--sbui-text-danger);
+}
+
+/* The grid lays its filter slot out as a flex item that shrinks to its content; let the filter block take the whole row. */
+[sbuiMyGridFilters] {
+  flex: 1 1 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* Grid cells hold identifiers and numbers: never break them across lines; a wide table scrolls in the grid's own scroller. */
+.sbui-table th,
+.sbui-table td {
+  white-space: nowrap;
+}
+
+/* The filter fields open dropdowns (calendar, select): the card must not clip them, and it sits above the table below it. */
+.sbui-my-grid__filter-card {
+  position: relative;
+  z-index: 5;
+}
+
+/* doubled class names: the library scopes its card styles with an attribute selector, which would otherwise win */
+.sbui-my-grid__filter-card .pattern-card.pattern-card,
+.sbui-my-grid__filter-card .pattern-content.pattern-content {
+  overflow: visible;
+}
+
+/* A date picker opened inside a modal: leave room below it, so its calendar can scroll fully into view. */
+.modal-dialog__body:has(sbui-date-picker .calendar) {
+  padding-block-end: 26rem;
 }

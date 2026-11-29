@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AutocompleteComponent, DatePickerComponent, FormFieldComponent, InputComponent } from '@sbui/forms';
 import { BadgeComponent, ButtonComponent, IconComponent, ModalComponent } from '@sbui/ui';
@@ -55,12 +55,14 @@ export function fieldError(control: { touched: boolean; errors: Record<string, u
     '.customer-card { display: grid; gap: var(--sbui-space-1); padding: var(--sbui-space-4); border: 1px solid var(--sbui-color-gray-200); border-radius: var(--sbui-radius-lg); }',
     '.lookup-row { display: grid; gap: var(--sbui-space-4); grid-template-columns: minmax(0, 1fr) auto; align-items: end; }',
     '.section-title { margin: 0; font-size: var(--sbui-font-size-md); }',
+    '.companion .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RegisterRequestDialog {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(AgencyRegistrationApi);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
 
   readonly open = input(false);
   readonly closed = output<void>();
@@ -156,6 +158,11 @@ export class RegisterRequestDialog {
         this.submitting.set(false);
       },
     });
+  }
+
+  /** A date picker was clicked: once its calendar is open, scroll the dialog so the whole calendar is visible. */
+  revealCalendar(): void {
+    setTimeout(() => this.host?.nativeElement.querySelector('.calendar')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
   }
 
   /** Back to an empty form (after a registration, or when the dialog is left). */

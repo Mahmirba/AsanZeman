@@ -123,7 +123,7 @@ describe('requestColumns', () => {
   it('shows every field of a request', () => {
     expect(values(row)).toEqual([
       '012300420509080001', 'صدور', 'صادر شده', 'علی', '1000000011',
-      new Intl.NumberFormat('fa-IR').format(100000000), 'ولیعصر', '1405/10/15', '1405/09/08 10:00:00',
+      new Intl.NumberFormat('fa-IR').format(100000000), 'ولیعصر', '1405/10/15', '1405/09/08',
     ]);
   });
 
