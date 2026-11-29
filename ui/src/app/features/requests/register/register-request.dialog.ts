@@ -4,12 +4,15 @@ import { AutocompleteComponent, DatePickerComponent, FormFieldComponent, InputCo
 import { BadgeComponent, ButtonComponent, IconComponent, ModalComponent } from '@sbui/ui';
 import { AgencyRegistrationApi, LookupCustomer, RegisteredRequest } from '../../../api/agency-registration.api';
 import { normalizeDigits } from '../../../shared/jalali';
+import { ThousandsDirective } from '../../../shared/thousands.directive';
 import { problemDetail } from '../../../shared/problem';
 import {
   CompanionValue,
   MAX_COMPANIONS,
   RegistrationValue,
+  PickedDayValue,
   amountValidator,
+  dayRequired,
   nationalCodeValidator,
   notAfter,
   notBefore,
@@ -20,7 +23,7 @@ import {
 const messages = {
   required: 'این فیلد الزامی است.',
   nationalCode: 'کد ملی معتبر نیست.',
-  amount: 'مبلغ را به ریال و به صورت عدد صحیح (حداکثر ۱۶ رقم) وارد کنید.',
+  amount: 'مبلغ را به ریال و به صورت عدد صحیح و حداکثر ۹٬۰۰۷٬۱۹۹٬۲۵۴٬۷۴۰٬۹۹۱ وارد کنید.',
   past: 'تاریخ نباید گذشته باشد.',
   future: 'تاریخ نباید در آینده باشد.',
   maxlength: 'متن طولانی‌تر از حد مجاز است.',
@@ -29,7 +32,7 @@ const messages = {
 type CompanionForm = FormGroup<{
   fullName: FormControl<string>;
   nationalCode: FormControl<string>;
-  birthDate: FormControl<string>;
+  birthDate: FormControl<PickedDayValue>;
   passportNumber: FormControl<string>;
 }>;
 
@@ -48,7 +51,7 @@ export function fieldError(control: { touched: boolean; errors: Record<string, u
 @Component({
   selector: 'app-register-request-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, FormFieldComponent, InputComponent, AutocompleteComponent, DatePickerComponent, ButtonComponent, BadgeComponent, IconComponent, ModalComponent],
+  imports: [ReactiveFormsModule, FormFieldComponent, InputComponent, AutocompleteComponent, DatePickerComponent, ButtonComponent, BadgeComponent, IconComponent, ModalComponent, ThousandsDirective],
   templateUrl: './register-request.dialog.html',
   styles: [
     '.companion { display: grid; gap: var(--sbui-space-4); padding: var(--sbui-space-4); border: 1px solid var(--sbui-color-gray-200); border-radius: var(--sbui-radius-lg); margin: 0; }',
@@ -77,7 +80,7 @@ export class RegisterRequestDialog {
     nationalCode: ['', [Validators.required, nationalCodeValidator]],
     branchCode: ['', [Validators.required]],
     amount: ['', [Validators.required, amountValidator]],
-    dueDate: ['', [Validators.required, notBefore(() => this.today)]],
+    dueDate: this.fb.control<PickedDayValue>('', [dayRequired, notBefore(() => this.today)]),
     companions: this.companions as FormArray<CompanionForm>,
   });
 
@@ -105,7 +108,7 @@ export class RegisterRequestDialog {
       this.fb.group({
         fullName: ['', [Validators.required, Validators.maxLength(100)]],
         nationalCode: ['', [Validators.required, nationalCodeValidator]],
-        birthDate: ['', [Validators.required, notAfter(() => this.today)]],
+        birthDate: this.fb.control<PickedDayValue>('', [dayRequired, notAfter(() => this.today)]),
         passportNumber: ['', [Validators.required, Validators.maxLength(30)]],
       }),
     );

@@ -60,6 +60,16 @@ describe('RequestsPage', () => {
     expect(page.draft()).toMatchObject({ name: '', type: '' });
   });
 
+  it('stores a picked day as an iso string, and a cleared picker as blank', () => {
+    const page = setup({});
+    page.setDate('registeredFrom', { iso: '2026-11-26', display: 'x' });
+    page.setDate('registeredTo', '2026-11-29');
+    expect(page.draft()).toMatchObject({ registeredFrom: '2026-11-26', registeredTo: '2026-11-29' });
+    page.setDate('registeredFrom', { iso: '', display: '' });
+    page.setDate('registeredTo', null);
+    expect(page.draft()).toMatchObject({ registeredFrom: '', registeredTo: '' });
+  });
+
   it('opens the registration dialog from the toolbar and closes it again', () => {
     const page = setup({});
     page.toolbarActions[0].handler?.();

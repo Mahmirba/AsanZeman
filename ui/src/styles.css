@@ -323,3 +323,28 @@ main {
 .modal-dialog__body:has(sbui-date-picker .calendar) {
   padding-block-end: 26rem;
 }
+
+/*
+ * Grids: the operations column (the last one, with the row actions) stays pinned at the inline end while the other
+ * columns scroll sideways inside the grid's own scroller. Cells keep a solid background so scrolled columns never
+ * show through, and a thin border marks the pinned edge.
+ */
+.sbui-my-grid .sbui-table__scroller {
+  overflow-x: auto;
+}
+
+.sbui-my-grid .sbui-table th:last-child,
+.sbui-my-grid .sbui-table td:last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 2;
+  border-inline-start: 1px solid var(--sbui-color-gray-200);
+}
+
+.sbui-my-grid .sbui-table td:last-child {
+  background-color: var(--sbui-color-white);
+}
+
+.sbui-my-grid .sbui-table th:last-child {
+  background-color: var(--sbui-color-gray-50);
+}

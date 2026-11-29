@@ -1,15 +1,19 @@
 import { AbstractControl, ValidationErrors, ValidatorFn } from '@angular/forms';
 import type { RegisterBody } from '../../../api/agency-registration.api';
+import { amountDigits, parseAmount } from '../../../shared/amount';
+import { pickedDay } from '../../../shared/day';
 import { isoToJalali, normalizeDigits } from '../../../shared/jalali';
 import { isIranianNationalCode } from '../../../shared/national-code';
 
 export const MAX_COMPANIONS = 5;
-const MAX_AMOUNT_DIGITS = 16;
+
+/** What a date picker control holds: the picker's own `{ iso, display }`, or a plain `yyyy-MM-dd` day. */
+export type PickedDayValue = string | { readonly iso: string; readonly display?: string } | null;
 
 export interface CompanionValue {
   fullName: string;
   nationalCode: string;
-  birthDate: string;
+  birthDate: PickedDayValue;
   passportNumber: string;
 }
 
@@ -17,7 +21,7 @@ export interface RegistrationValue {
   nationalCode: string;
   branchCode: string;
   amount: string;
-  dueDate: string;
+  dueDate: PickedDayValue;
   companions: CompanionValue[];
 }
 
@@ -27,28 +31,29 @@ export const nationalCodeValidator: ValidatorFn = (control: AbstractControl): Va
   return !value || isIranianNationalCode(value) ? null : { nationalCode: true };
 };
 
-/** A whole number of rials, 1 to 16 digits, in any digit script; empty is left to `required`. */
+/** A whole number of rials above zero and within what the API can carry; separators and any digit script are fine. Empty is left to `required`. */
 export const amountValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
-  const value = normalizeDigits(String(control.value ?? '').trim());
-  if (!value) return null;
-  return /^\d+$/u.test(value) && Number(value) > 0 && value.replace(/^0+/u, '').length <= MAX_AMOUNT_DIGITS
-    ? null
-    : { amount: true };
+  const text = String(control.value ?? '');
+  return !amountDigits(text) || parseAmount(text) !== null ? null : { amount: true };
 };
 
-/** A day (`yyyy-MM-dd`) that is not before `todayIso`; empty is left to `required`. */
+/** A date picker must hold a day. (`Validators.required` would accept the picker's empty `{ iso: '' }`.) */
+export const dayRequired: ValidatorFn = (control: AbstractControl): ValidationErrors | null =>
+  pickedDay(control.value) ? null : { required: true };
+
+/** A picked day that is not before `todayIso`; empty is left to `dayRequired`. */
 export function notBefore(todayIso: () => string): ValidatorFn {
   return (control) => {
-    const value = String(control.value ?? '');
-    return !value || value >= todayIso() ? null : { past: true };
+    const day = pickedDay(control.value);
+    return !day || day >= todayIso() ? null : { past: true };
   };
 }
 
-/** A day (`yyyy-MM-dd`) that is not after `todayIso`; empty is left to `required`. */
+/** A picked day that is not after `todayIso`; empty is left to `dayRequired`. */
 export function notAfter(todayIso: () => string): ValidatorFn {
   return (control) => {
-    const value = String(control.value ?? '');
-    return !value || value <= todayIso() ? null : { future: true };
+    const day = pickedDay(control.value);
+    return !day || day <= todayIso() ? null : { future: true };
   };
 }
 
@@ -63,14 +68,14 @@ export function toRegisterBody(value: RegistrationValue): RegisterBody {
   const companions = value.companions.map((companion) => ({
     fullName: companion.fullName.trim(),
     nationalCode: normalizeDigits(companion.nationalCode.trim()),
-    birthDate: isoToJalali(companion.birthDate) ?? '',
+    birthDate: isoToJalali(pickedDay(companion.birthDate)) ?? '',
     passportNumber: companion.passportNumber.trim(),
   }));
   return {
     nationalCode: normalizeDigits(value.nationalCode.trim()),
     branchCode: value.branchCode.trim(),
-    amount: Number(normalizeDigits(value.amount.trim())),
-    dueDate: isoToJalali(value.dueDate) ?? '',
+    amount: parseAmount(value.amount) ?? 0,
+    dueDate: isoToJalali(pickedDay(value.dueDate)) ?? '',
     ...(companions.length ? { companions } : {}),
   };
 }

@@ -265,3 +265,34 @@ describe('RegisterRequestDialog calendar', () => {
     }
   });
 });
+
+describe('RegisterRequestDialog with the real date picker values', () => {
+  const picked = (iso: string) => ({ iso, display: 'x' });
+
+  it('registers when the pickers hold { iso, display } objects', () => {
+    const register = vi.fn().mockReturnValue(of({ trackingCode: 'T' }));
+    const page = setup({ register, lookupCustomer: () => of(customer) });
+    page.form.patchValue({ nationalCode: '1000000011', branchCode: '0123', amount: '100000000', dueDate: picked('2099-01-01') });
+    page.lookup();
+    page.addCompanion();
+    page.companions.at(0).setValue({ fullName: 'Sara', nationalCode: '1000000028', birthDate: picked('2001-03-21'), passportNumber: 'P1' });
+    page.submit();
+    expect(page.form.valid).toBe(true);
+    const body = register.mock.calls[0][0];
+    expect(body.dueDate).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
+    expect(body.companions[0].birthDate).toMatch(/^\d{4}\/\d{2}\/\d{2}$/);
+  });
+
+  it('refuses a birth date in the future and an empty picker', () => {
+    const register = vi.fn();
+    const page = setup({ register, lookupCustomer: () => of(customer) });
+    page.form.patchValue({ nationalCode: '1000000011', branchCode: '0123', amount: '1', dueDate: picked('') });
+    page.lookup();
+    page.addCompanion();
+    page.companions.at(0).setValue({ fullName: 'Sara', nationalCode: '1000000028', birthDate: picked('2099-01-01'), passportNumber: 'P1' });
+    page.submit();
+    expect(page.form.controls.dueDate.errors).toEqual({ required: true });
+    expect(page.companions.at(0).controls.birthDate.errors).toEqual({ future: true });
+    expect(register).not.toHaveBeenCalled();
+  });
+});

@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../features/authentication/current-user.store';
+import { pickedDay } from '../shared/day';
 import { isoToJalali, normalizeDigits } from '../shared/jalali';
 import type { components } from './schema';
 
@@ -35,7 +36,8 @@ const dateFilters = ['registeredFrom', 'registeredTo'] as const;
 
 /** A Persian message when the date range is backwards, or null when the filters are fine. Dates are picker days (`yyyy-MM-dd`). */
 export function filterError(filters: AgencyRequestFilters): string | null {
-  const { registeredFrom, registeredTo } = filters;
+  const registeredFrom = pickedDay(filters.registeredFrom);
+  const registeredTo = pickedDay(filters.registeredTo);
   return registeredFrom && registeredTo && registeredFrom > registeredTo
     ? 'تاریخ شروع نباید بعد از تاریخ پایان باشد.'
     : null;
@@ -49,7 +51,7 @@ export function toParams(filters: AgencyRequestFilters, paging?: { page: number;
     if (value) params = params.set(key, value);
   }
   for (const key of dateFilters) {
-    const jalali = isoToJalali(filters[key]);
+    const jalali = isoToJalali(pickedDay(filters[key]));
     if (jalali) params = params.set(key, jalali);
   }
   if (filters.type) params = params.append('type', filters.type);

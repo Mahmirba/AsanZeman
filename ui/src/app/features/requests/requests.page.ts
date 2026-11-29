@@ -13,11 +13,12 @@ import {
   emptyFilters,
   filterError,
 } from '../../api/agency-requests.api';
+import { formatRials } from '../../shared/amount';
+import { pickedDay } from '../../shared/day';
 import { FileSaver } from '../../shared/download';
 import { RequestDetailsDialog } from './details/request-details.dialog';
 import { RegisterRequestDialog } from './register/register-request.dialog';
 
-const rials = new Intl.NumberFormat('fa-IR');
 
 export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
   { id: 'trackingCode', header: 'کد رهگیری', value: (row) => row.trackingCode ?? '', width: '13rem' },
@@ -28,7 +29,7 @@ export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
   {
     id: 'amount',
     header: 'مبلغ (ریال)',
-    value: (row) => (row.amount === undefined ? '' : rials.format(row.amount)),
+    value: (row) => formatRials(row.amount),
     align: 'end',
     width: '11rem',
   },
@@ -141,6 +142,11 @@ export class RequestsPage {
     fileName: 'درخواست‌ها.csv',
     handler: ({ query, fileName }) => this.exportFile(query.filters, fileName),
   };
+
+  /** A date picker changed: the day is stored as `yyyy-MM-dd`, or '' when the picker was cleared. */
+  setDate(key: 'registeredFrom' | 'registeredTo', value: unknown): void {
+    this.setFilter(key, pickedDay(value));
+  }
 
   /** One filter field changed; the empty value of a cleared control is stored as ''. */
   setFilter<K extends keyof AgencyRequestFilters>(key: K, value: AgencyRequestFilters[K] | null | undefined): void {

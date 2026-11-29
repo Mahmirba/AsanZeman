@@ -1,6 +1,6 @@
 import { FormControl } from '@angular/forms';
 import { isoToJalali } from '../../../shared/jalali';
-import { amountValidator, nationalCodeValidator, notAfter, notBefore, toRegisterBody, todayIso } from './registration.model';
+import { amountValidator, dayRequired, nationalCodeValidator, notAfter, notBefore, toRegisterBody, todayIso } from './registration.model';
 
 const isoJalali = (iso: string): string => isoToJalali(iso) ?? 'invalid';
 
@@ -22,12 +22,13 @@ describe('amountValidator', () => {
   it('accepts whole rials in any digit script, up to 16 digits', () => {
     expect(amountValidator(control('100000000'))).toBeNull();
     expect(amountValidator(control('۱۰۰۰۰۰۰۰۰'))).toBeNull();
-    expect(amountValidator(control('9999999999999999'))).toBeNull();
+    expect(amountValidator(control('9007199254740991'))).toBeNull();
+    expect(amountValidator(control('۱٬۲۳۴٬۵۶۷'))).toBeNull();
     expect(amountValidator(control(''))).toBeNull();
   });
 
   it('rejects zero, decimals, text and 17 digits', () => {
-    for (const bad of ['0', '12.5', '-5', 'abc', '10000000000000000']) {
+    for (const bad of ['0', '12.5', '-5', 'abc', '9007199254740992', '10000000000000000']) {
       expect(amountValidator(control(bad))).toEqual({ amount: true });
     }
   });
@@ -59,7 +60,7 @@ describe('todayIso', () => {
 });
 
 describe('toRegisterBody', () => {
-  const base = { nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', branchCode: ' 0123 ', amount: '۱۰۰٬۰۰۰'.replace('٬', ''), dueDate: '2026-12-10', companions: [] };
+  const base = { nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', branchCode: ' 0123 ', amount: '۱۰۰٬۰۰۰', dueDate: '2026-12-10', companions: [] };
 
   it('normalises digits, trims and writes Jalali dates', () => {
     expect(toRegisterBody(base)).toEqual({
@@ -85,3 +86,40 @@ describe('toRegisterBody', () => {
   });
 });
 
+
+describe('date pickers that report { iso, display } (the sbui picker)', () => {
+  const picked = (iso: string) => ({ iso, display: '۱۴۰۵-۰۹-۰۵' });
+  const today = () => '2026-11-29';
+
+  it('dayRequired wants a day, and treats an empty picker as empty', () => {
+    expect(dayRequired(control(picked('2026-11-26')))).toBeNull();
+    expect(dayRequired(control('2026-11-26'))).toBeNull();
+    expect(dayRequired(control(picked('')))).toEqual({ required: true });
+    expect(dayRequired(control(''))).toEqual({ required: true });
+    expect(dayRequired(control(null))).toEqual({ required: true });
+  });
+
+  it('notAfter and notBefore compare the iso day, not the object', () => {
+    expect(notAfter(today)(control(picked('2026-11-26')))).toBeNull();
+    expect(notAfter(today)(control(picked('2026-12-01')))).toEqual({ future: true });
+    expect(notBefore(today)(control(picked('2026-12-01')))).toBeNull();
+    expect(notBefore(today)(control(picked('2026-11-01')))).toEqual({ past: true });
+    expect(notBefore(today)(control(picked('')))).toBeNull();
+  });
+
+  it('toRegisterBody turns picker days into Jalali dates', () => {
+    const body = toRegisterBody({
+      nationalCode: '1000000011',
+      branchCode: '0123',
+      amount: '1000',
+      dueDate: picked('2026-11-29'),
+      companions: [{ fullName: 'Sara', nationalCode: '1000000028', birthDate: picked('2026-11-26'), passportNumber: 'P1' }],
+    });
+    expect(body.dueDate).toBe('1405/09/08');
+    expect(body.companions?.[0].birthDate).toBe('1405/09/05');
+  });
+
+  it('toRegisterBody leaves an empty picker blank', () => {
+    expect(toRegisterBody({ nationalCode: '1', branchCode: '1', amount: '1', dueDate: null, companions: [] }).dueDate).toBe('');
+  });
+});

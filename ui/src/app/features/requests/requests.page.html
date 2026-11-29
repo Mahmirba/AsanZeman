@@ -42,10 +42,10 @@
           <sbui-select id="flt-type" placeholder="همه" [options]="typeOptions" [ngModel]="draft().type || null" (ngModelChange)="setFilter('type', $event)" />
         </sbui-form-field>
         <sbui-form-field controlId="flt-from" label="ثبت از تاریخ">
-          <sbui-date-picker id="flt-from" label="ثبت از تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setFilter('registeredFrom', $event)" />
+          <sbui-date-picker id="flt-from" label="ثبت از تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setDate('registeredFrom', $event)" />
         </sbui-form-field>
         <sbui-form-field controlId="flt-to" label="ثبت تا تاریخ">
-          <sbui-date-picker id="flt-to" label="ثبت تا تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredTo" (ngModelChange)="setFilter('registeredTo', $event)" />
+          <sbui-date-picker id="flt-to" label="ثبت تا تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredTo" (ngModelChange)="setDate('registeredTo', $event)" />
         </sbui-form-field>
       </div>
       @if (filterProblem()) {

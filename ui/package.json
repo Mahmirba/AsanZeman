@@ -24,6 +24,7 @@
         "@angular/cli": "22.0.4",
         "@angular/compiler-cli": "22.0.4",
         "jsdom": "^31.0.1",
+        "puppeteer-core": "^25.19.0",
         "typescript": "~6.0.0",
         "vitest": "^4.1.12"
     },
@@ -33,7 +34,8 @@
         "build": "ng build",
         "start": "ng serve",
         "test": "ng test --watch=false",
-        "api:types": "npx --yes openapi-typescript@7 ../docs/api/openapi.yaml -o src/app/api/schema.ts"
+        "api:types": "npx --yes openapi-typescript@7 ../docs/api/openapi.yaml -o src/app/api/schema.ts",
+        "e2e": "node e2e/agency-flow.mjs && node e2e/agency-extras.mjs"
     },
     "version": "0.1.0"
 }

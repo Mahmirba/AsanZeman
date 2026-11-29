@@ -2,12 +2,12 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, input, output, inject, signal, untracked } from '@angular/core';
 import { AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { AgencyRequestDetailsApi, CancelResult, RequestDetails } from '../../../api/agency-requests.api';
+import { formatRials } from '../../../shared/amount';
 import { problemDetail } from '../../../shared/problem';
 import { actionTexts, requestAction, statusVariant } from './request-details.model';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
-const rials = new Intl.NumberFormat('fa-IR');
 
 /**
  * One request of the agency in a dialog over the list, with its companions and the cancel / revoke action
@@ -61,10 +61,7 @@ export class RequestDetailsDialog {
     return action ? actionTexts[action] : null;
   });
   readonly variant = computed(() => statusVariant(this.request()?.status));
-  readonly amount = computed(() => {
-    const amount = this.request()?.amount;
-    return amount === undefined ? '' : rials.format(amount);
-  });
+  readonly amount = computed(() => formatRials(this.request()?.amount));
 
   constructor() {
     // Show whichever request the list asks for; a different id (for example the new revocation) starts from scratch.

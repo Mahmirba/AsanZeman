@@ -67,7 +67,7 @@
             />
           </sbui-form-field>
           <sbui-form-field controlId="reg-amount" label="مبلغ ضمانت‌نامه (ریال)" [required]="true" [error]="fieldError(form.controls.amount)">
-            <sbui-input id="reg-amount" formControlName="amount" inputmode="numeric" autocomplete="off" [required]="true" [invalid]="!!fieldError(form.controls.amount)" />
+            <sbui-input id="reg-amount" appThousands formControlName="amount" inputmode="numeric" autocomplete="off" [required]="true" [invalid]="!!fieldError(form.controls.amount)" />
           </sbui-form-field>
           <sbui-form-field controlId="reg-due-date" label="تاریخ سررسید" [required]="true" [error]="fieldError(form.controls.dueDate)">
             <sbui-date-picker id="reg-due-date" label="تاریخ سررسید" [hideLabel]="true" formControlName="dueDate" calendar="persian" locale="fa" [min]="today" [invalid]="!!fieldError(form.controls.dueDate)" />
