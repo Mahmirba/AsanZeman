@@ -1,9 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { AgencyRegistrationApi } from '../../api/agency-registration.api';
 import { AgencyRequestDetailsApi, AgencyRequestsApi } from '../../api/agency-requests.api';
-import { RequestDetailsPage } from './details/request-details.page';
+import { RequestDetailsDialog } from './details/request-details.dialog';
 import { RegisterRequestDialog } from './register/register-request.dialog';
 import { RequestsPage } from './requests.page';
 
@@ -82,6 +82,14 @@ describe('requests list page (rendered)', () => {
     expect(visibleLatinWords(html)).toEqual([]);
   });
 
+  it('opens the details dialog over the list from a row', async () => {
+    const fixture = render();
+    await settle(fixture);
+    fixture.componentInstance.detailsId.set('r1');
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).querySelector('app-request-details-dialog sbui-modal .modal-dialog')).not.toBeNull();
+  });
+
   it('opens the registration dialog over the list', async () => {
     const fixture = render();
     await settle(fixture);
@@ -120,31 +128,33 @@ describe('registration dialog (rendered)', () => {
   });
 });
 
-describe('request details page (rendered)', () => {
+describe('request details dialog (rendered)', () => {
   function render(status: string) {
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
-        { provide: ActivatedRoute, useValue: { paramMap: of(convertToParamMap({ id: 'r1' })) } },
         {
           provide: AgencyRequestDetailsApi,
           useValue: {
             details: () =>
-              of({ request: { ...row, type: 'ISSUANCE', status }, companions: [{ fullName: 'سارا رضایی', nationalCode: '1000000028', birthDate: '1380/01/01', passportNumber: 'P1' }] }),
+              of({
+                request: { ...row, type: 'ISSUANCE', status },
+                companions: [{ fullName: 'سارا رضایی', nationalCode: '1000000028', birthDate: '1380/01/01', passportNumber: 'P1' }],
+              }),
           },
         },
       ],
     });
-    return TestBed.createComponent(RequestDetailsPage);
+    const fixture = TestBed.createComponent(RequestDetailsDialog);
+    fixture.componentRef.setInput('requestId', 'r1');
+    return fixture;
   }
 
-  it('uses the page container and header, with the facts and the companions', async () => {
+  it('is a modal with a heading, the facts and the companions', async () => {
     const fixture = render('ISSUED');
     await settle(fixture);
     const html = fixture.nativeElement as HTMLElement;
-    expect(html.querySelector('main.page')).not.toBeNull();
-    expect(html.querySelectorAll('h1')).toHaveLength(1);
-    expect(html.querySelector('sbui-page-header')?.textContent).toContain('012300420509080001');
+    expect(html.querySelector('sbui-modal .modal-dialog')).not.toBeNull();
+    expect(html.querySelector('h2#details-title')?.textContent).toContain('012300420509080001');
     expect(html.textContent).toContain('مشخصات درخواست');
     expect(html.textContent).toContain('سارا رضایی');
     expect(html.textContent).toContain('ثبت درخواست ابطال');
@@ -157,6 +167,13 @@ describe('request details page (rendered)', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).not.toContain('ثبت درخواست ابطال');
     expect(text).not.toContain('لغو درخواست');
-    expect(text).toContain('بازگشت به فهرست');
+    expect(text).toContain('بستن');
+  });
+
+  it('shows nothing while no request is chosen', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: AgencyRequestDetailsApi, useValue: { details: () => of({}) } }] });
+    const fixture = TestBed.createComponent(RequestDetailsDialog);
+    await settle(fixture);
+    expect((fixture.nativeElement as HTMLElement).querySelector('.modal-dialog')).toBeNull();
   });
 });

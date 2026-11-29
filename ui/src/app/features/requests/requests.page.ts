@@ -1,7 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
 import { DatePickerComponent, FormFieldComponent, InputComponent, SelectComponent, type SelectOption } from '@sbui/forms';
 import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
 import { MyGridComponent } from '@sbui/patterns';
@@ -15,6 +14,7 @@ import {
   filterError,
 } from '../../api/agency-requests.api';
 import { FileSaver } from '../../shared/download';
+import { RequestDetailsDialog } from './details/request-details.dialog';
 import { RegisterRequestDialog } from './register/register-request.dialog';
 
 const rials = new Intl.NumberFormat('fa-IR');
@@ -90,6 +90,7 @@ export const gridLabels: Partial<MyGridLabels> = {
     SelectComponent,
     DatePickerComponent,
     RegisterRequestDialog,
+    RequestDetailsDialog,
   ],
   templateUrl: './requests.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,7 +98,6 @@ export const gridLabels: Partial<MyGridLabels> = {
 export class RequestsPage {
   private readonly api = inject(AgencyRequestsApi);
   private readonly files = inject(FileSaver);
-  private readonly router = inject(Router);
 
   readonly grid = viewChild(MyGridComponent);
 
@@ -117,7 +117,7 @@ export class RequestsPage {
       icon: 'eye',
       variant: 'ghost',
       ariaLabel: (row) => `مشاهده درخواست ${row.trackingCode ?? ''}`,
-      handler: (row) => void this.router.navigateByUrl('/requests/' + row.id),
+      handler: (row) => this.detailsId.set(row.id ?? null),
     },
   ];
 
@@ -128,6 +128,8 @@ export class RequestsPage {
   readonly exportProblem = signal('');
   readonly exporting = signal(false);
   readonly registerOpen = signal(false);
+  /** The request shown in the details dialog; null while it is closed. */
+  readonly detailsId = signal<string | null>(null);
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.api
@@ -161,7 +163,16 @@ export class RequestsPage {
     this.registerOpen.set(false);
   }
 
-  /** A request was registered in the dialog: show it in the list. */
+  closeDetails(): void {
+    this.detailsId.set(null);
+  }
+
+  /** The details dialog switches to another request (a new revocation). */
+  showRequest(id: string): void {
+    this.detailsId.set(id);
+  }
+
+  /** A request was registered, cancelled or revoked in a dialog: show the current state in the list. */
   registered(): void {
     this.grid()?.reload();
   }

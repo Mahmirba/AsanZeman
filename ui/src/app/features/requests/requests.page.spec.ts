@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
 import { NEVER, firstValueFrom, of, throwError } from 'rxjs';
 import { AgencyRequestsApi, emptyFilters } from '../../api/agency-requests.api';
 import { FileSaver } from '../../shared/download';
@@ -18,6 +17,7 @@ function setup(api: Partial<AgencyRequestsApi>) {
   return TestBed.runInInjectionContext(() => new RequestsPage());
 }
 
+const fresh = () => setup({});
 const query = { page: 2, pageSize: 10, sort: null, search: '', filters: emptyFilters };
 const exportContext = { rows: [], columns: [], query, fileName: 'درخواست‌ها.csv', selectedOnly: false };
 
@@ -50,7 +50,47 @@ describe('RequestsPage', () => {
     expect(page.applied()).toEqual(emptyFilters);
   });
 
-it('stores a changed filter field, and an empty value as blank', () => {    const page = setup({});    page.setFilter('name', 'علی');    page.setFilter('type', 'REVOCATION');    expect(page.draft()).toMatchObject({ name: 'علی', type: 'REVOCATION' });    page.setFilter('type', null);    page.setFilter('name', undefined);    expect(page.draft()).toMatchObject({ name: '', type: '' });  });  it('opens the registration dialog from the toolbar and closes it again', () => {    const page = setup({});    page.toolbarActions[0].handler?.();    expect(page.registerOpen()).toBe(true);    page.closeRegister();    expect(page.registerOpen()).toBe(false);  });  it('does not fail when a request is registered before the grid exists', () => {    expect(() => setup({}).registered()).not.toThrow();  });  it('opens a request from its row action', () => {    const page = setup({});    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);    page.rowActions[0].handler?.({ id: 'r7', trackingCode: 'T' });    expect(navigate).toHaveBeenCalledWith('/requests/r7');    expect(page.rowActions[0].ariaLabel).toBeTruthy();  });
+  it('stores a changed filter field, and an empty value as blank', () => {
+    const page = setup({});
+    page.setFilter('name', 'علی');
+    page.setFilter('type', 'REVOCATION');
+    expect(page.draft()).toMatchObject({ name: 'علی', type: 'REVOCATION' });
+    page.setFilter('type', null);
+    page.setFilter('name', undefined);
+    expect(page.draft()).toMatchObject({ name: '', type: '' });
+  });
+
+  it('opens the registration dialog from the toolbar and closes it again', () => {
+    const page = setup({});
+    page.toolbarActions[0].handler?.();
+    expect(page.registerOpen()).toBe(true);
+    page.closeRegister();
+    expect(page.registerOpen()).toBe(false);
+  });
+
+  it('does not fail when a request changes before the grid exists', () => {
+    expect(() => setup({}).registered()).not.toThrow();
+  });
+
+  it('opens the details dialog from a row action, and closes it again', () => {
+    const page = setup({});
+    expect(page.detailsId()).toBeNull();
+    page.rowActions[0].handler?.({ id: 'r7', trackingCode: 'T' });
+    expect(page.detailsId()).toBe('r7');
+    page.closeDetails();
+    expect(page.detailsId()).toBeNull();
+  });
+
+  it('gives the row action a Persian accessible name, with the tracking code', () => {
+    const label = fresh().rowActions[0].ariaLabel;
+    expect(typeof label === 'function' ? label({ trackingCode: 'T1' }) : label).toContain('T1');
+  });
+
+  it('switches the details dialog to another request', () => {
+    const p = fresh();
+    p.showRequest('rev9');
+    expect(p.detailsId()).toBe('rev9');
+  });
 
   it('resets draft, applied filters and the message', () => {
     const page = setup({});

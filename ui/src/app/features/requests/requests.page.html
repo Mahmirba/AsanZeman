@@ -62,4 +62,5 @@
   }
 
   <app-register-request-dialog [open]="registerOpen()" (closed)="closeRegister()" (registered)="registered()" />
+  <app-request-details-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="registered()" (openOther)="showRequest($event)" />
 </main>
