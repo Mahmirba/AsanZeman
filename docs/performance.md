@@ -20,7 +20,7 @@ of them open. No request failed and the Hikari pool (20 connections) never timed
 
 * **Optimizer statistics.** The app user may not gather statistics. With stale statistics Oracle chose a poor plan (a
   full scan and sort of the whole request table) and the same 40-client run went from P95 0.05 s to P95 13 s with failed
-  requests and Hikari connection timeouts. The DBA must keep statistics fresh on `AZS_BUSINESS.REQUEST` (Oracle's nightly
+  requests and Hikari connection timeouts. The DBA must keep statistics fresh on `AZS.REQUEST` (Oracle's nightly
   automatic job is normally enough; check it is enabled, and gather by hand after a large load or migration).
 * **One agency with a very large share of all requests** makes every list for it scan and sort that share. That is
   inherent to newest-first paging; a real agency has far fewer rows than the test's single-agency worst case.

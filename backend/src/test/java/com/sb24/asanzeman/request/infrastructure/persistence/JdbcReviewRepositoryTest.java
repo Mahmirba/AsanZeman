@@ -34,12 +34,12 @@ class JdbcReviewRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.sql("INSERT INTO azs_business.agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky Travel')")
+        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky Travel')")
                 .param("id", RawUuid.toBytes(agency), Types.VARBINARY).update();
         // 0123 was closed and is handled by 0456; 0456 is its own parent
-        jdbc.sql("INSERT INTO azs_business.branch (branch_code, name, parent_branch, last_synced_at) "
+        jdbc.sql("INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at) "
                 + "VALUES ('0456', 'Saadi', '0456', CURRENT_TIMESTAMP)").update();
-        jdbc.sql("INSERT INTO azs_business.branch (branch_code, name, parent_branch, last_synced_at) "
+        jdbc.sql("INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at) "
                 + "VALUES ('0123', 'Valiasr', '0456', CURRENT_TIMESTAMP)").update();
     }
 
@@ -54,7 +54,7 @@ class JdbcReviewRepositoryTest {
     }
 
     private String column(UUID id, String column) {
-        return jdbc.sql("SELECT " + column + " FROM azs_business.request WHERE id = :id")
+        return jdbc.sql("SELECT " + column + " FROM azs.request WHERE id = :id")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).query(String.class).single();
     }
 
@@ -177,7 +177,7 @@ class JdbcReviewRepositoryTest {
 
         Assertions.assertThatThrownBy(() -> reviews.recordIssue(second, "GT-001", T0))
                 .isInstanceOf(GuaranteeNumberTakenException.class);
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs_business.request WHERE id = :id AND guarantee_number IS NULL")
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs.request WHERE id = :id AND guarantee_number IS NULL")
                 .param("id", RawUuid.toBytes(second), Types.VARBINARY).query(Integer.class).single()).isEqualTo(1);
         reviews.recordIssue(second, "GT-002", T0); // another number is fine
     }
@@ -229,7 +229,7 @@ class JdbcReviewRepositoryTest {
 
     private UUID reason(String kind, int active, int order, String text) {
         UUID id = UUID.randomUUID();
-        jdbc.sql("INSERT INTO azs_business.rejection_reason (id, kind, text, active, sort_order) "
+        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text, active, sort_order) "
                 + "VALUES (:id, :kind, :text, :active, :order)")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("kind", kind).param("text", text)
                 .param("active", active).param("order", order).update();

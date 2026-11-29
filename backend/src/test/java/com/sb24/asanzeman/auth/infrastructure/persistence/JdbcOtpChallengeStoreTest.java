@@ -75,7 +75,7 @@ class JdbcOtpChallengeStoreTest {
         assertThat(store.isLocked(CODE, NOW)).isTrue();
         assertThat(store.isLocked(CODE, NOW.plus(LOCKOUT).minusSeconds(1))).isTrue();
         assertThat(store.isLocked(CODE, NOW.plus(LOCKOUT))).isFalse();
-        assertThat(jdbc.sql("SELECT wrong_attempts FROM azs_auth.otp_lockout WHERE national_code = :c")
+        assertThat(jdbc.sql("SELECT wrong_attempts FROM azs.otp_lockout WHERE national_code = :c")
                 .param("c", CODE).query(Integer.class).single()).isZero();
     }
 
@@ -84,7 +84,7 @@ class JdbcOtpChallengeStoreTest {
         store.recordWrong(CODE, NOW, 3, LOCKOUT);
         store.recordWrong("1000000028", NOW, 3, LOCKOUT);
 
-        assertThat(jdbc.sql("SELECT wrong_attempts FROM azs_auth.otp_lockout WHERE national_code = :c")
+        assertThat(jdbc.sql("SELECT wrong_attempts FROM azs.otp_lockout WHERE national_code = :c")
                 .param("c", CODE).query(Integer.class).single()).isEqualTo(1);
         assertThat(store.isLocked("1000000028", NOW)).isFalse();
     }

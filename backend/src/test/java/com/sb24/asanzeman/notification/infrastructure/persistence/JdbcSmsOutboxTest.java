@@ -31,7 +31,7 @@ class JdbcSmsOutboxTest {
     }
 
     private String column(OutboxSms sms, String column) {
-        return jdbc.sql("SELECT " + column + " FROM azs_outbox.outbox_message WHERE id = :id")
+        return jdbc.sql("SELECT " + column + " FROM azs.outbox_message WHERE id = :id")
                 .param("id", RawUuid.toBytes(sms.id()), Types.VARBINARY).query(String.class).single();
     }
 

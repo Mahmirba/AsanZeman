@@ -36,7 +36,7 @@ public class JdbcBranchQuery implements BranchQueryPort {
               r.rejection_comment, r.guarantee_number
             """;
     static final String FROM = JdbcRequestQuery.FROM + """
-              LEFT JOIN azs_business.rejection_reason rr ON rr.id = r.rejection_reason_id
+              LEFT JOIN azs.rejection_reason rr ON rr.id = r.rejection_reason_id
             """;
 
     private final JdbcClient jdbc;

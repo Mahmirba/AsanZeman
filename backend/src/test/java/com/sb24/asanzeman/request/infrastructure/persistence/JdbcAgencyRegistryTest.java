@@ -16,7 +16,7 @@ class JdbcAgencyRegistryTest {
 
     private UUID insert(String cif, String code, int active) {
         UUID id = UUID.randomUUID();
-        jdbc.sql("INSERT INTO azs_business.agency (id, cif, code, name, active) VALUES (:id, :cif, :code, 'Sky', :a)")
+        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active) VALUES (:id, :cif, :code, 'Sky', :a)")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("cif", cif).param("code", code)
                 .param("a", active).update();
         return id;
@@ -44,7 +44,7 @@ class JdbcAgencyRegistryTest {
         UUID id = insert("9005", "0046", 1);
         assertThat(registry.find(id).orElseThrow().mobile()).isNull();
 
-        jdbc.sql("UPDATE azs_business.agency SET mobile = '09129990000' WHERE id = :id")
+        jdbc.sql("UPDATE azs.agency SET mobile = '09129990000' WHERE id = :id")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).update();
 
         assertThat(registry.find(id).orElseThrow().mobile()).isEqualTo("09129990000");

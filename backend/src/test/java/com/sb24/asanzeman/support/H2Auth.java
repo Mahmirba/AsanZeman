@@ -7,7 +7,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
-/** A fresh in-memory H2 (Oracle mode) with the AZS_AUTH tables, so the JDBC adapters run real SQL without Docker. */
+/** A fresh in-memory H2 (Oracle mode) with the AZS tables, so the JDBC adapters run real SQL without Docker. */
 public final class H2Auth {
 
     private H2Auth() {

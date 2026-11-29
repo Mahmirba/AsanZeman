@@ -1,7 +1,7 @@
 sequenceDiagram
     autonumber
     participant T as Business transaction
-    participant DB as Oracle (AZS_OUTBOX)
+    participant DB as Oracle (AZS)
     participant W as Outbox worker (leader instance)
     participant N as SMS Notifier
     participant O as Ops alerting

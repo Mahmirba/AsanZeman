@@ -38,7 +38,7 @@ class JdbcAppUserRepositoryTest {
     }
 
     private Map<String, Object> row(String name) {
-        return jdbc.sql("SELECT * FROM azs_auth.app_user WHERE account_name = ?").param(name).query().singleRow();
+        return jdbc.sql("SELECT * FROM azs.app_user WHERE account_name = ?").param(name).query().singleRow();
     }
 
     @Test
@@ -64,7 +64,7 @@ class JdbcAppUserRepositoryTest {
 
         assertThat(second.id()).isEqualTo(first.id());
         assertThat(second.branchCode()).isEqualTo("0456");
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs_auth.app_user").query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs.app_user").query(Integer.class).single()).isEqualTo(1);
         assertThat(row("ali")).containsEntry("BRANCH_CODE", "0456").containsEntry("BRANCH_NAME", "Other")
                 .containsEntry("ROLE", "ADMIN");
     }
@@ -95,7 +95,7 @@ class JdbcAppUserRepositoryTest {
 
         AppUser user = racing.upsert(personnel("ali", "0456", "Other"), Role.ADMIN, T2);
 
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs_auth.app_user").query(Integer.class).single()).isEqualTo(1);
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs.app_user").query(Integer.class).single()).isEqualTo(1);
         assertThat(user.branchCode()).isEqualTo("0456");
         assertThat(row("ali")).containsEntry("BRANCH_CODE", "0456").containsEntry("ROLE", "ADMIN");
     }

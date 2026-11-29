@@ -29,14 +29,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code AZS_INQUIRY.inquiry_run} and {@code inquiry_result} through plain JDBC (5.1). The unique {@code
+ * {@code AZS.inquiry_run} and {@code inquiry_result} through plain JDBC (5.1). The unique {@code
  * active_request_id} is what keeps one running run per request; a run's end and its results are saved together.
  */
 @Component
 public class JdbcInquiryRunRepository implements InquiryRunRepositoryPort {
 
     static final String RUN_COLUMNS = "SELECT id, request_id, status, decision, started_at, finished_at"
-            + " FROM azs_inquiry.inquiry_run ";
+            + " FROM azs.inquiry_run ";
     static final String RESULT_COLUMNS = "SELECT inquiry_type, result, failure_kind, message_key, gender, birth_date";
 
     private final JdbcClient jdbc;
@@ -48,7 +48,7 @@ public class JdbcInquiryRunRepository implements InquiryRunRepositoryPort {
     @Override
     public void markStale(UUID requestId, Instant before) {
         jdbc.sql("""
-                UPDATE azs_inquiry.inquiry_run SET status = 'STALE', active_request_id = NULL
+                UPDATE azs.inquiry_run SET status = 'STALE', active_request_id = NULL
                  WHERE request_id = :request AND status = 'RUNNING' AND started_at < :before
                 """)
                 .param("request", RawUuid.toBytes(requestId), Types.VARBINARY)
@@ -59,7 +59,7 @@ public class JdbcInquiryRunRepository implements InquiryRunRepositoryPort {
     public boolean insertRunning(InquiryRun run) {
         try {
             jdbc.sql("""
-                    INSERT INTO azs_inquiry.inquiry_run (id, request_id, status, active_request_id, started_at)
+                    INSERT INTO azs.inquiry_run (id, request_id, status, active_request_id, started_at)
                     VALUES (:id, :request, 'RUNNING', :request, :startedAt)
                     """)
                     .param("id", RawUuid.toBytes(run.id()), Types.VARBINARY)
@@ -97,7 +97,7 @@ public class JdbcInquiryRunRepository implements InquiryRunRepositoryPort {
     @Transactional
     public boolean finish(UUID runId, InquiryVerdict.Decision decision, List<InquiryOutcome> outcomes, Instant at) {
         int ended = jdbc.sql("""
-                UPDATE azs_inquiry.inquiry_run
+                UPDATE azs.inquiry_run
                    SET status = 'FINISHED', decision = :decision, finished_at = :at, active_request_id = NULL
                  WHERE id = :id AND status = 'RUNNING'
                 """)
@@ -109,7 +109,7 @@ public class JdbcInquiryRunRepository implements InquiryRunRepositoryPort {
         }
         for (InquiryOutcome o : outcomes) {
             jdbc.sql("""
-                    INSERT INTO azs_inquiry.inquiry_result
+                    INSERT INTO azs.inquiry_result
                         (run_id, inquiry_type, result, failure_kind, message_key, gender, birth_date, finished_at)
                     VALUES (:run, :type, :result, :failure, :message, :gender, :birthDate, :at)
                     """)
@@ -127,7 +127,7 @@ public class JdbcInquiryRunRepository implements InquiryRunRepositoryPort {
 
     @Override
     public List<InquiryOutcome> results(UUID runId) {
-        return jdbc.sql(RESULT_COLUMNS + " FROM azs_inquiry.inquiry_result WHERE run_id = :run ORDER BY inquiry_type")
+        return jdbc.sql(RESULT_COLUMNS + " FROM azs.inquiry_result WHERE run_id = :run ORDER BY inquiry_type")
                 .param("run", RawUuid.toBytes(runId), Types.VARBINARY)
                 .query((rs, row) -> outcome(rs)).list();
     }
@@ -136,7 +136,7 @@ public class JdbcInquiryRunRepository implements InquiryRunRepositoryPort {
     public Map<InquiryType, InquiryOutcome> passedSince(UUID requestId, Instant since) {
         List<InquiryOutcome> passed = jdbc.sql("""
                 SELECT r.inquiry_type, r.result, r.failure_kind, r.message_key, r.gender, r.birth_date
-                  FROM azs_inquiry.inquiry_result r JOIN azs_inquiry.inquiry_run u ON u.id = r.run_id
+                  FROM azs.inquiry_result r JOIN azs.inquiry_run u ON u.id = r.run_id
                  WHERE u.request_id = :request AND r.result = 'PASSED' AND r.finished_at >= :since
                  ORDER BY r.finished_at
                 """)

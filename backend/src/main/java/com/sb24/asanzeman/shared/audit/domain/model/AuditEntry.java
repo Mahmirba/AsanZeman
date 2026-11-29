@@ -3,7 +3,7 @@ package com.sb24.asanzeman.shared.audit.domain.model;
 import java.util.UUID;
 
 /**
- * One row of the append-only audit log (6-5, {@code AZS_AUDIT.audit_log}). Who did what to which entity, and why.
+ * One row of the append-only audit log (6-5, {@code AZS.audit_log}). Who did what to which entity, and why.
  * Nothing is masked (D22). Field limits mirror the column sizes of migration V002.
  *
  * @param userId        acting user, or {@code null} for system actions (scheduler jobs)

@@ -15,7 +15,7 @@ flowchart TB
       SCH["Scheduler module<br/>auto-reject · lock release · BranchSyncJob"]:::box
       INT["Integration layer (ACL)<br/>AaaClient · YaghutClient · Gateway clients<br/>NotifierClient · ArcaptchaClient"]:::box
     end
-    ORA[("Oracle 19c+ · Flyway<br/>AZS_AUTH · AZS_BUSINESS · AZS_INQUIRY<br/>AZS_AUDIT · AZS_OUTBOX")]:::box
+    ORA[("Oracle 19c+ · Flyway<br/>schema AZS")]:::box
     EXT["External services<br/>AAA · Yaghut · Bank API Gateway<br/>Notifier · ARcaptcha"]:::gw
   end
   AGP & CUP --> WAF

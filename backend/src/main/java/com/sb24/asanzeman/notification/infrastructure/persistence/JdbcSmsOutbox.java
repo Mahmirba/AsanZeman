@@ -16,7 +16,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code AZS_OUTBOX.outbox_message} through plain JDBC (6.4). A message is claimed with one conditional
+ * {@code AZS.outbox_message} through plain JDBC (6.4). A message is claimed with one conditional
  * {@code UPDATE}: it moves the next attempt forward and counts the attempt, but only if the message is still pending
  * and still due. If two workers pick the same message, only one update changes a row, so only one sends it. No
  * {@code SKIP LOCKED} is needed, and no row limit combined with {@code FOR UPDATE}, which Oracle does not allow.
@@ -25,32 +25,32 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcSmsOutbox implements SmsOutboxPort {
 
     static final String INSERT = """
-            INSERT INTO azs_outbox.outbox_message (id, mobile, template_code, message_text, request_id, status,
+            INSERT INTO azs.outbox_message (id, mobile, template_code, message_text, request_id, status,
                                                    attempts, next_attempt_at)
             VALUES (:id, :mobile, :template, :text, :request, 'PENDING', 0, :now)
             """;
     static final String SELECT_DUE = """
             SELECT id, mobile, template_code, message_text, request_id, attempts
-              FROM azs_outbox.outbox_message
+              FROM azs.outbox_message
              WHERE status = 'PENDING' AND next_attempt_at <= :now
              ORDER BY next_attempt_at, created_at
              FETCH FIRST %d ROWS ONLY
             """;
     static final String CLAIM = """
-            UPDATE azs_outbox.outbox_message
+            UPDATE azs.outbox_message
                SET attempts = attempts + 1, next_attempt_at = :leaseEnd, updated_at = :now
              WHERE id = :id AND status = 'PENDING' AND next_attempt_at <= :now
             """;
     static final String SENT = """
-            UPDATE azs_outbox.outbox_message
+            UPDATE azs.outbox_message
                SET status = 'SENT', sms_id = :smsId, sent_at = :at, last_error = NULL, updated_at = :at
              WHERE id = :id
             """;
     static final String RETRY = """
-            UPDATE azs_outbox.outbox_message SET next_attempt_at = :next, last_error = :error WHERE id = :id
+            UPDATE azs.outbox_message SET next_attempt_at = :next, last_error = :error WHERE id = :id
             """;
     static final String DEAD = """
-            UPDATE azs_outbox.outbox_message
+            UPDATE azs.outbox_message
                SET status = 'DEAD', last_error = :error, updated_at = :at WHERE id = :id
             """;
 

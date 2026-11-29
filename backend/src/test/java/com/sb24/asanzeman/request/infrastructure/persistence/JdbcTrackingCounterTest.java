@@ -45,12 +45,12 @@ class JdbcTrackingCounterTest {
 
     @Test
     void theCounterNeverPassesNineThousandNineHundredNinetyNine() {
-        jdbc.sql("INSERT INTO azs_business.tracking_counter VALUES ('0123', '0042', '050830', 9998)").update();
+        jdbc.sql("INSERT INTO azs.tracking_counter VALUES ('0123', '0042', '050830', 9998)").update();
 
         assertThat(counter.next("0123", "0042", "050830")).isEqualTo(9999);
         assertThatThrownBy(() -> counter.next("0123", "0042", "050830"))
                 .isInstanceOf(TrackingCodesExhaustedException.class);
-        assertThat(jdbc.sql("SELECT last_value FROM azs_business.tracking_counter").query(Integer.class).single())
+        assertThat(jdbc.sql("SELECT last_value FROM azs.tracking_counter").query(Integer.class).single())
                 .isEqualTo(9999);
     }
 

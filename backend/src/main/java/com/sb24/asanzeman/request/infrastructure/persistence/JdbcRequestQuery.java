@@ -33,9 +33,9 @@ import org.springframework.stereotype.Component;
 public class JdbcRequestQuery implements RequestQueryPort {
 
     static final String FROM = """
-              FROM azs_business.request r
-              JOIN azs_business.agency a ON a.id = r.agency_id
-              JOIN azs_business.branch b ON b.branch_code = r.branch_code
+              FROM azs.request r
+              JOIN azs.agency a ON a.id = r.agency_id
+              JOIN azs.branch b ON b.branch_code = r.branch_code
             """;
     static final String COLUMNS = """
             SELECT r.id, r.tracking_code, r.request_type, r.status, r.customer_code, r.customer_cif,
@@ -44,7 +44,7 @@ public class JdbcRequestQuery implements RequestQueryPort {
             """;
     static final String SELECT_COMPANIONS = """
             SELECT full_name, national_code, birth_date, passport_number
-              FROM azs_business.request_companion WHERE request_id = :id ORDER BY sort_order
+              FROM azs.request_companion WHERE request_id = :id ORDER BY sort_order
             """;
 
     private final JdbcClient jdbc;

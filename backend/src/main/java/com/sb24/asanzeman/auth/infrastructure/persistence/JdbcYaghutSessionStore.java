@@ -12,12 +12,12 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** {@code AZS_AUTH.yaghut_session}: the user's own Yaghut {@code JSESSIONID}, one row per Asan Zeman session. */
+/** {@code AZS.yaghut_session}: the user's own Yaghut {@code JSESSIONID}, one row per Asan Zeman session. */
 @Component
 public class JdbcYaghutSessionStore implements YaghutSessionStorePort {
 
     static final String INSERT = """
-            INSERT INTO azs_auth.yaghut_session (family_id, jsession_id, expires_at)
+            INSERT INTO azs.yaghut_session (family_id, jsession_id, expires_at)
             VALUES (:familyId, :jsessionId, :expiresAt)
             """;
 
@@ -38,7 +38,7 @@ public class JdbcYaghutSessionStore implements YaghutSessionStorePort {
 
     @Override
     public Optional<YaghutUserSession> find(UUID familyId) {
-        return jdbc.sql("SELECT jsession_id, expires_at FROM azs_auth.yaghut_session WHERE family_id = :familyId")
+        return jdbc.sql("SELECT jsession_id, expires_at FROM azs.yaghut_session WHERE family_id = :familyId")
                 .param("familyId", RawUuid.toBytes(familyId), Types.VARBINARY)
                 .query((rs, row) -> new YaghutUserSession(rs.getString("jsession_id"),
                         DbTime.fromDb(rs.getObject("expires_at", LocalDateTime.class))))
@@ -47,13 +47,13 @@ public class JdbcYaghutSessionStore implements YaghutSessionStorePort {
 
     @Override
     public int deleteExpiredBefore(Instant before) {
-        return jdbc.sql("DELETE FROM azs_auth.yaghut_session WHERE COALESCE(expires_at, created_at) < :before")
+        return jdbc.sql("DELETE FROM azs.yaghut_session WHERE COALESCE(expires_at, created_at) < :before")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP).update();
     }
 
     @Override
     public void delete(UUID familyId) {
-        jdbc.sql("DELETE FROM azs_auth.yaghut_session WHERE family_id = :familyId")
+        jdbc.sql("DELETE FROM azs.yaghut_session WHERE family_id = :familyId")
                 .param("familyId", RawUuid.toBytes(familyId), Types.VARBINARY).update();
     }
 }

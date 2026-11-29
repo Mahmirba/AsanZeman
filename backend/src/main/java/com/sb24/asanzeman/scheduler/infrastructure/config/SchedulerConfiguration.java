@@ -12,7 +12,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * Leader election (3-3-7, D41): one instance runs each job at a time, through ShedLock on
- * {@code AZS_BUSINESS.scheduler_lock} in the single datasource. {@code azs.scheduler.enabled=false} turns every job
+ * {@code AZS.scheduler_lock} in the single datasource. {@code azs.scheduler.enabled=false} turns every job
  * off (tests, and a node that must not run jobs).
  */
 @Configuration(proxyBeanMethods = false)
@@ -25,7 +25,7 @@ public class SchedulerConfiguration {
     LockProvider lockProvider(DataSource dataSource) {
         return new JdbcTemplateLockProvider(JdbcTemplateLockProvider.Configuration.builder()
                 .withJdbcTemplate(new JdbcTemplate(dataSource))
-                .withTableName("azs_business.scheduler_lock")
+                .withTableName("azs.scheduler_lock")
                 .usingDbTime()
                 .build());
     }

@@ -24,12 +24,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@code AZS_BUSINESS.request} and {@code request_companion} through plain JDBC (D49: no JPA entity needed yet). */
+/** {@code AZS.request} and {@code request_companion} through plain JDBC (D49: no JPA entity needed yet). */
 @Component
 public class JdbcRequestRepository implements RequestRepositoryPort {
 
     static final String INSERT = """
-            INSERT INTO azs_business.request (id, tracking_code, request_type, status, parent_request_id, agency_id,
+            INSERT INTO azs.request (id, tracking_code, request_type, status, parent_request_id, agency_id,
                 branch_code, amount, due_date, customer_cif, customer_code, customer_first_name, customer_last_name,
                 customer_full_name, customer_father_name, customer_birth_date, customer_mobile, customer_ssn,
                 customer_cert_serial, customer_cert_series, customer_personality, customer_gender, registered_by,
@@ -38,7 +38,7 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
                 :full, :father, :birth, :mobile, :ssn, :serial, :series, :personality, :gender, :by, :at, :by)
             """;
     static final String INSERT_COMPANION = """
-            INSERT INTO azs_business.request_companion (id, request_id, sort_order, full_name, national_code,
+            INSERT INTO azs.request_companion (id, request_id, sort_order, full_name, national_code,
                 birth_date, passport_number)
             VALUES (:id, :request, :order, :name, :code, :birth, :passport)
             """;
@@ -47,11 +47,11 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
                    customer_code, customer_first_name, customer_last_name, customer_full_name, customer_father_name,
                    customer_birth_date, customer_mobile, customer_ssn, customer_cert_serial, customer_cert_series,
                    customer_personality, customer_gender, registered_by, registered_at
-              FROM azs_business.request WHERE id = :id
+              FROM azs.request WHERE id = :id
             """;
     static final String SELECT_COMPANIONS = """
             SELECT full_name, national_code, birth_date, passport_number
-              FROM azs_business.request_companion WHERE request_id = :id ORDER BY sort_order
+              FROM azs.request_companion WHERE request_id = :id ORDER BY sort_order
             """;
 
     private final JdbcClient jdbc;
@@ -122,7 +122,7 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
 
     @Override
     public List<UUID> incompleteSince(Instant before) {
-        return jdbc.sql("SELECT id FROM azs_business.request WHERE request_type = 'ISSUANCE' "
+        return jdbc.sql("SELECT id FROM azs.request WHERE request_type = 'ISSUANCE' "
                 + "AND status = 'REGISTERED_AT_AGENCY' AND registered_at <= :before ORDER BY registered_at")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP)
                 .query((rs, row) -> RawUuid.fromBytes(rs.getBytes("id"))).list();
@@ -131,7 +131,7 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
     @Override
     public boolean existsSince(UUID agencyId, String customerCode, Instant since) {
         return jdbc.sql("""
-                SELECT COUNT(*) FROM azs_business.request
+                SELECT COUNT(*) FROM azs.request
                  WHERE agency_id = :agency AND customer_code = :code AND registered_at >= :since""")
                 .param("agency", RawUuid.toBytes(agencyId), Types.VARBINARY)
                 .param("code", customerCode, Types.VARCHAR)
@@ -143,7 +143,7 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<Request> findByIdForUpdate(UUID id) {
         try {
-            jdbc.sql("SELECT id FROM azs_business.request WHERE id = :id FOR UPDATE NOWAIT")
+            jdbc.sql("SELECT id FROM azs.request WHERE id = :id FOR UPDATE NOWAIT")
                     .param("id", RawUuid.toBytes(id), Types.VARBINARY).query((rs, row) -> 1).optional();
         } catch (PessimisticLockingFailureException e) {
             // ORA-00054: another transaction holds the row (4.1)
@@ -155,7 +155,7 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void updateStatus(UUID id, RequestStatus status, Instant at) {
-        jdbc.sql("UPDATE azs_business.request SET status = :status, version = version + 1, updated_at = :at "
+        jdbc.sql("UPDATE azs.request SET status = :status, version = version + 1, updated_at = :at "
                 + "WHERE id = :id")
                 .param("status", status.name(), Types.VARCHAR).param("at", DbTime.toDb(at), Types.TIMESTAMP)
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).update();

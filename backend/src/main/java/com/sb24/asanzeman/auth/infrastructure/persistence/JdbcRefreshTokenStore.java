@@ -17,14 +17,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code AZS_AUTH.refresh_tokens} through plain JDBC. {@link #markUsed} is a single conditional {@code UPDATE}, which
+ * {@code AZS.refresh_tokens} through plain JDBC. {@link #markUsed} is a single conditional {@code UPDATE}, which
  * is what makes rotation safe when the same token arrives twice at once: the database lets only one of them win.
  */
 @Component
 public class JdbcRefreshTokenStore implements RefreshTokenStorePort {
 
     static final String INSERT = """
-            INSERT INTO azs_auth.refresh_tokens (id, family_id, subject_id, subject_name, role, branch_code,
+            INSERT INTO azs.refresh_tokens (id, family_id, subject_id, subject_name, role, branch_code,
                                                  actor_name, token_hash, expires_at, used_at, revoked_at)
             VALUES (:id, :familyId, :subjectId, :subjectName, :role, :branchCode, :actorName, :tokenHash, :expiresAt,
                     :usedAt, :revokedAt)
@@ -32,14 +32,14 @@ public class JdbcRefreshTokenStore implements RefreshTokenStorePort {
     static final String SELECT_BY_HASH = """
             SELECT id, family_id, subject_id, subject_name, role, branch_code, actor_name, token_hash, expires_at,
                    used_at, revoked_at
-              FROM azs_auth.refresh_tokens WHERE token_hash = :hash
+              FROM azs.refresh_tokens WHERE token_hash = :hash
             """;
     static final String MARK_USED = """
-            UPDATE azs_auth.refresh_tokens SET used_at = :at
+            UPDATE azs.refresh_tokens SET used_at = :at
              WHERE id = :id AND used_at IS NULL AND revoked_at IS NULL
             """;
     static final String REVOKE_FAMILY = """
-            UPDATE azs_auth.refresh_tokens SET revoked_at = :at WHERE family_id = :familyId AND revoked_at IS NULL
+            UPDATE azs.refresh_tokens SET revoked_at = :at WHERE family_id = :familyId AND revoked_at IS NULL
             """;
 
     private final JdbcClient jdbc;
@@ -68,7 +68,7 @@ public class JdbcRefreshTokenStore implements RefreshTokenStorePort {
 
     @Override
     public int deleteExpiredBefore(Instant before) {
-        return jdbc.sql("DELETE FROM azs_auth.refresh_tokens WHERE expires_at < :before")
+        return jdbc.sql("DELETE FROM azs.refresh_tokens WHERE expires_at < :before")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP).update();
     }
 
@@ -92,7 +92,7 @@ public class JdbcRefreshTokenStore implements RefreshTokenStorePort {
 
     @Override
     public void revokeAllOf(UUID subjectId, Instant at) {
-        jdbc.sql("UPDATE azs_auth.refresh_tokens SET revoked_at = :at WHERE subject_id = :subject AND revoked_at IS NULL")
+        jdbc.sql("UPDATE azs.refresh_tokens SET revoked_at = :at WHERE subject_id = :subject AND revoked_at IS NULL")
                 .param("subject", RawUuid.toBytes(subjectId), Types.VARBINARY)
                 .param("at", DbTime.toDb(at), Types.TIMESTAMP).update();
     }

@@ -8,10 +8,10 @@ module.exports = () => [
   H2('۵-۱ نمودار موجودیت-رابطه (ERD)'),
   P('مدل داده در دو نمودار نشان داده شده است. شکل ۵-۱ موجودیت‌های تجاری را با همه ستون‌های کلیدی و روابط آن‌ها نشان می‌دهد و شکل ۵-۲ جداول پشتیبان (احراز هویت، OTP، Outbox، Audit و شمارنده‌ها) را. نشانه‌گذاری Crow\'s Foot است: خط عمودی یعنی «یک»، پنجه یعنی «چند» و دایره یعنی «اختیاری». هر دو نمودار در صفحه افقی آمده‌اند تا خوانا باشند. نوع ستون‌ها نوع Oracle است و `RAW(16)` همان شناسه `SYS_GUID()` است. نام فیزیکی جداول با حروف کوچک است (`request`، `app_user` و مانند آن).'),
   LANDSCAPE([
-    ...IMG(DG + 'erd_business.png', 'شکل ۵-۱: ERD موجودیت‌های تجاری (اسکیماهای AZS_BUSINESS، AZS_INQUIRY و جدول app_user از AZS_AUTH)', 9.8, 5.8),
+    ...IMG(DG + 'erd_business.png', 'شکل ۵-۱: ERD موجودیت‌های تجاری (جدول‌های اسکیمای AZS)', 9.8, 5.8),
   ]),
   LANDSCAPE([
-    ...IMG(DG + 'erd_support.png', 'شکل ۵-۲: ERD جداول پشتیبان (AZS_AUTH، AZS_OUTBOX، AZS_AUDIT و شمارنده‌ها)', 9.8, 5.8),
+    ...IMG(DG + 'erd_support.png', 'شکل ۵-۲: ERD جداول پشتیبان (جدول‌های پشتیبان اسکیمای AZS)', 9.8, 5.8),
   ]),
   H2('۵-۲ موجودیت‌های اصلی'),
   P('همه موجودیت‌ها از `BaseEntity` با فیلدهای `id` (`RAW(16)` با `SYS_GUID()`)، `created_at`، `updated_at`، `created_by` و `updated_by` ارث می‌برند.'),
@@ -28,13 +28,13 @@ module.exports = () => [
   ], [1.6, 4.4, 3]),
   P('**جداول پشتیبان:**'),
   T(['جدول', 'اسکیما', 'کاربرد'], [
-    ['`app_user`', 'AZS_AUTH', 'کاربران بانک: `accountName`، `prsnCode`، شعبه (`abrnchcod`)، سمت و شغل از personnelInfo'],
-    ['`otp_challenge`', 'AZS_AUTH', 'چالش‌های OTP: `otp_id` (`sId`)، `sms_id`، وضعیت، شمارنده تلاش و `locked_until`'],
-    ['`refresh_tokens`', 'AZS_AUTH', 'هش توکن‌های تازه‌سازی با `family_id` برای چرخش و تشخیص استفاده مجدد'],
-    ['`jwt_blacklist`', 'AZS_AUTH', 'توکن‌های لغوشده تا پایان اعتبار'],
-    ['`tracking_counter`', 'AZS_BUSINESS', 'شمارنده کد رهگیری به ازای شعبه، آژانس و روز'],
-    ['`scheduler_lock`', 'AZS_BUSINESS', 'انتخاب رهبر برای کارهای زمان‌بندی‌شده'],
-    ['`outbox_messages`', 'AZS_OUTBOX', 'پیامک‌های در انتظار ارسال، تعداد تلاش، `sms_id`، وضعیت Dead-letter'],
+    ['`app_user`', 'AZS', 'کاربران بانک: `accountName`، `prsnCode`، شعبه (`abrnchcod`)، سمت و شغل از personnelInfo'],
+    ['`otp_challenge`', 'AZS', 'چالش‌های OTP: `otp_id` (`sId`)، `sms_id`، وضعیت، شمارنده تلاش و `locked_until`'],
+    ['`refresh_tokens`', 'AZS', 'هش توکن‌های تازه‌سازی با `family_id` برای چرخش و تشخیص استفاده مجدد'],
+    ['`jwt_blacklist`', 'AZS', 'توکن‌های لغوشده تا پایان اعتبار'],
+    ['`tracking_counter`', 'AZS', 'شمارنده کد رهگیری به ازای شعبه، آژانس و روز'],
+    ['`scheduler_lock`', 'AZS', 'انتخاب رهبر برای کارهای زمان‌بندی‌شده'],
+    ['`outbox_messages`', 'AZS', 'پیامک‌های در انتظار ارسال، تعداد تلاش، `sms_id`، وضعیت Dead-letter'],
   ], [2, 1.6, 5.4]),
   H2('۵-۳ موجودیت Request — فیلدهای کلیدی'),
   T(['فیلد', 'نوع Oracle', 'توضیح'], [
@@ -81,7 +81,7 @@ module.exports = () => [
   P('**Flyway جایگزین Liquibase شده است (D20).** دلیل: SQL خالص برای DBA قابل بازبینی‌تر است و قابلیت‌های مورد نیاز (نسخه‌گذاری، اعتبارسنجی، اجرا در شروع) را دارد.'),
   ...BUL([
     'وابستگی‌ها: `spring-boot-starter-flyway` و `flyway-database-oracle`. فایل‌ها در `src/main/resources/db/migration` با نام `V001__create_schemas.sql`، `V002__…`.',
-    'Flyway هر پنج اسکیما را مدیریت می‌کند و جدول تاریخچه در `AZS_BUSINESS` است. ساخت کاربران اسکیما و Grantها که نیاز به دسترسی DBA دارند، در اسکریپت جداگانه `db/dba/` توسط DBA اجرا می‌شود.',
+    'Flyway تنها اسکیمای AZS را مدیریت می‌کند و جدول تاریخچه در `AZS` است. ساخت کاربران اسکیما و Grantها که نیاز به دسترسی DBA دارند، در اسکریپت جداگانه `db/dba/` توسط DBA اجرا می‌شود.',
     '**فقط forward-fix:** Migration اعمال‌شده هرگز ویرایش نمی‌شود (Undo در Flyway قابلیت پولی است). برای تغییرات پرریسک یک اسکریپت بازگشت دستی در `db/undo/` برای DBA نوشته می‌شود.',
     'در Production ابتدا `flyway validate` و سپس `migrate` اجرا می‌شود و هر Migration پیش از آن توسط DBA بازبینی می‌شود.',
     'برای تغییرات بزرگ (مثلاً ستون NOT NULL روی جدول پر) الگوی Expand/Contract استفاده می‌شود: افزودن ستون با DEFAULT NULL، Backfill تدریجی، سپس قید NOT NULL در نسخه بعد.',
@@ -165,7 +165,7 @@ azs.lock.review-idle-timeout=60m
 azs.inquiry.stage-deadlines=10s,15s`),
   P('مقادیری که در جلسات بازبینی به اشتراک گذاشته شدند (Client Secret گیت‌وی و اعتبار Notifier) باید پیش از بهره‌برداری **عوض** شوند.'),
   H2('۶-۵ Audit Log و Non-repudiation'),
-  P('همه عملیات کاربران در `audit_log` در اسکیمای `AZS_AUDIT` ثبت می‌شود: `user_id`، `user_role`، `entity_type`، `entity_id`، `action` (شامل CREATE، UPDATE، APPROVE، REJECT، LOCK، ABANDON، AUTO_RELEASE، FORCE_RELEASE، CANCEL، REVOKE)، `old_value` و `new_value` (JSON در CLOB)، `ip_address`، `user_agent` و زمان. جدول ساده (بدون Partition، D43) است و ۷ سال نگهداری می‌شود. کاربر برنامه فقط مجوز INSERT روی آن دارد، بنابراین لاگ‌ها تغییرناپذیرند.'),
+  P('همه عملیات کاربران در `audit_log` در اسکیمای `AZS` ثبت می‌شود: `user_id`، `user_role`، `entity_type`، `entity_id`، `action` (شامل CREATE، UPDATE، APPROVE، REJECT، LOCK، ABANDON، AUTO_RELEASE، FORCE_RELEASE، CANCEL، REVOKE)، `old_value` و `new_value` (JSON در CLOB)، `ip_address`، `user_agent` و زمان. جدول ساده (بدون Partition، D43) است و ۷ سال نگهداری می‌شود. کاربر برنامه فقط مجوز INSERT روی آن دارد، بنابراین لاگ‌ها تغییرناپذیرند.'),
   H2('۶-۶ محافظت در برابر حملات رایج'),
   T(['حمله', 'مکانیزم دفاعی'], [
     ['Brute Force روی OTP', '۳ تلاش اشتباه برای هر مشتری (بین کدها) و قفل ۱۵ دقیقه‌ای؛ هر کد یک‌بار مصرف'],

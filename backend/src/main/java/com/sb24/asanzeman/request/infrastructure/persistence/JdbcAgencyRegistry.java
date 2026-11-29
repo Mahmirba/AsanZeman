@@ -12,13 +12,13 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * {@code AZS_BUSINESS.agency} for registration. The row is locked with {@code FOR UPDATE} (waiting, not
+ * {@code AZS.agency} for registration. The row is locked with {@code FOR UPDATE} (waiting, not
  * {@code NOWAIT}) so a second registration by the same agency waits for the first and then sees it (D47).
  */
 @Component
 public class JdbcAgencyRegistry implements AgencyRegistryPort {
 
-    static final String LOCK = "SELECT id, code, name, active, mobile FROM azs_business.agency WHERE id = :id FOR UPDATE";
+    static final String LOCK = "SELECT id, code, name, active, mobile FROM azs.agency WHERE id = :id FOR UPDATE";
 
     private final JdbcClient jdbc;
 

@@ -16,7 +16,7 @@ class JdbcYaghutSessionStoreTest {
     private final JdbcYaghutSessionStore store = new JdbcYaghutSessionStore(jdbc);
 
     private String sessionOf(UUID family) {
-        return jdbc.sql("SELECT jsession_id FROM azs_auth.yaghut_session WHERE family_id = :f")
+        return jdbc.sql("SELECT jsession_id FROM azs.yaghut_session WHERE family_id = :f")
                 .param("f", RawUuid.toBytes(family), Types.VARBINARY).query(String.class).single();
     }
 
@@ -36,7 +36,7 @@ class JdbcYaghutSessionStoreTest {
         store.save(family, "S2", null);
 
         assertThat(sessionOf(family)).isEqualTo("S2");
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs_auth.yaghut_session WHERE expires_at IS NULL")
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs.yaghut_session WHERE expires_at IS NULL")
                 .query(Integer.class).single()).isEqualTo(1);
     }
 

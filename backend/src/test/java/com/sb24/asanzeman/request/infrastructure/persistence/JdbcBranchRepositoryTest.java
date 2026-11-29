@@ -25,7 +25,7 @@ class JdbcBranchRepositoryTest {
     }
 
     private String text(String column, String code) {
-        return jdbc.sql("SELECT " + column + " FROM azs_business.branch WHERE branch_code = :c").param("c", code)
+        return jdbc.sql("SELECT " + column + " FROM azs.branch WHERE branch_code = :c").param("c", code)
                 .query(String.class).single();
     }
 
@@ -43,8 +43,8 @@ class JdbcBranchRepositoryTest {
     @Test
     void theLinksShowEachBranchWithItsStateAndTheOneThatHandlesIt() {
         repository.apply(List.of(branch("0123", "Main"), branch("0456", "Other"), branch("0789", "Third")), T1);
-        jdbc.sql("UPDATE azs_business.branch SET parent_branch = '0456' WHERE branch_code = '0123'").update();
-        jdbc.sql("UPDATE azs_business.branch SET active = 0 WHERE branch_code = '0789'").update();
+        jdbc.sql("UPDATE azs.branch SET parent_branch = '0456' WHERE branch_code = '0123'").update();
+        jdbc.sql("UPDATE azs.branch SET active = 0 WHERE branch_code = '0789'").update();
 
         assertThat(repository.links()).containsExactly(
                 new BranchLink("0123", true, "0456"),
@@ -61,7 +61,7 @@ class JdbcBranchRepositoryTest {
     void anExistingBranchIsUpdatedButItsReplacementIsNeverTouched() {
         repository.apply(List.of(branch("0123", "Main"), branch("0456", "Other")), T1);
         // a DBA script closed 0123 in favour of 0456 (4.4)
-        jdbc.sql("UPDATE azs_business.branch SET parent_branch = '0456' WHERE branch_code = '0123'").update();
+        jdbc.sql("UPDATE azs.branch SET parent_branch = '0456' WHERE branch_code = '0123'").update();
 
         BranchSyncResult result = repository.apply(List.of(branch("0123", "Main renamed"), branch("0456", "Other")), T2);
 
@@ -142,7 +142,7 @@ class JdbcBranchRepositoryTest {
     @Test
     void aClosedBranchWithAReplacementIsNotOpen() {
         repository.apply(List.of(branch("0123", "Main"), branch("0456", "Other")), T1);
-        jdbc.sql("UPDATE azs_business.branch SET parent_branch = '0456' WHERE branch_code = '0123'").update();
+        jdbc.sql("UPDATE azs.branch SET parent_branch = '0456' WHERE branch_code = '0123'").update();
 
         assertThat(repository.isOpen("0123")).isFalse();
         assertThat(repository.isOpen("0456")).isTrue();
@@ -152,7 +152,7 @@ class JdbcBranchRepositoryTest {
     void theBranchSearchMatchesTheStartOfTheNameOrTheCodeAndHidesClosedBranches() {
         repository.apply(List.of(branch("0123", "Valiasr"), branch("0456", "Vanak"), branch("0789", "Enghelab"),
                 branch("0999", "Closed")), T1);
-        jdbc.sql("UPDATE azs_business.branch SET parent_branch = '0123' WHERE branch_code = '0999'").update();
+        jdbc.sql("UPDATE azs.branch SET parent_branch = '0123' WHERE branch_code = '0999'").update();
 
         assertThat(repository.searchOpen("Va", 10)).extracting("code").containsExactly("0123", "0456");
         assertThat(repository.searchOpen("07", 10)).extracting("code").containsExactly("0789");

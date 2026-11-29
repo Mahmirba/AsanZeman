@@ -3,9 +3,9 @@
 -- semantics so Persian text fits. Nothing is partitioned (D43).
 
 -------------------------------------------------------------------------------
--- AZS_BUSINESS.branch - synced nightly from Yaghut (D32); parent_branch set only by db/dba (4-3-5)
+-- AZS.branch - synced nightly from Yaghut (D32); parent_branch set only by db/dba (4-3-5)
 -------------------------------------------------------------------------------
-CREATE TABLE azs_business.branch (
+CREATE TABLE azs.branch (
     branch_code     VARCHAR2(10 CHAR)  NOT NULL,
     name            VARCHAR2(200 CHAR) NOT NULL,
     city            VARCHAR2(100 CHAR),
@@ -21,15 +21,15 @@ CREATE TABLE azs_business.branch (
     created_by      VARCHAR2(100 CHAR),
     updated_by      VARCHAR2(100 CHAR),
     CONSTRAINT pk_branch PRIMARY KEY (branch_code),
-    CONSTRAINT fk_branch_parent FOREIGN KEY (parent_branch) REFERENCES azs_business.branch (branch_code),
+    CONSTRAINT fk_branch_parent FOREIGN KEY (parent_branch) REFERENCES azs.branch (branch_code),
     CONSTRAINT ck_branch_active CHECK (active IN (0, 1))
 );
-CREATE INDEX azs_business.ix_branch_parent ON azs_business.branch (parent_branch);
+CREATE INDEX azs.ix_branch_parent ON azs.branch (parent_branch);
 
 -------------------------------------------------------------------------------
--- AZS_BUSINESS.agency - travel agencies allowed to register requests; cif = login identity (D35)
+-- AZS.agency - travel agencies allowed to register requests; cif = login identity (D35)
 -------------------------------------------------------------------------------
-CREATE TABLE azs_business.agency (
+CREATE TABLE azs.agency (
     id          RAW(16)            DEFAULT SYS_GUID() NOT NULL,
     cif         VARCHAR2(20 CHAR)  NOT NULL,
     code        VARCHAR2(4 CHAR)   NOT NULL,
@@ -48,9 +48,9 @@ CREATE TABLE azs_business.agency (
 );
 
 -------------------------------------------------------------------------------
--- AZS_BUSINESS.rejection_reason - admin-managed; kind separates issuance from revocation reasons
+-- AZS.rejection_reason - admin-managed; kind separates issuance from revocation reasons
 -------------------------------------------------------------------------------
-CREATE TABLE azs_business.rejection_reason (
+CREATE TABLE azs.rejection_reason (
     id          RAW(16)            DEFAULT SYS_GUID() NOT NULL,
     kind        VARCHAR2(16 CHAR)  NOT NULL,
     text        VARCHAR2(500 CHAR) NOT NULL,
@@ -66,9 +66,9 @@ CREATE TABLE azs_business.rejection_reason (
 );
 
 -------------------------------------------------------------------------------
--- AZS_BUSINESS.scheduler_lock - ShedLock table for leader election (3-3-7)
+-- AZS.scheduler_lock - ShedLock table for leader election (3-3-7)
 -------------------------------------------------------------------------------
-CREATE TABLE azs_business.scheduler_lock (
+CREATE TABLE azs.scheduler_lock (
     name        VARCHAR2(64 CHAR)  NOT NULL,
     lock_until  TIMESTAMP(3)       NOT NULL,
     locked_at   TIMESTAMP(3)       NOT NULL,
@@ -77,9 +77,9 @@ CREATE TABLE azs_business.scheduler_lock (
 );
 
 -------------------------------------------------------------------------------
--- AZS_BUSINESS.tracking_counter - per branch + agency + Jalali day (D12)
+-- AZS.tracking_counter - per branch + agency + Jalali day (D12)
 -------------------------------------------------------------------------------
-CREATE TABLE azs_business.tracking_counter (
+CREATE TABLE azs.tracking_counter (
     branch_code  VARCHAR2(10 CHAR) NOT NULL,
     agency_code  VARCHAR2(4 CHAR)  NOT NULL,
     day          VARCHAR2(6 CHAR)  NOT NULL,
@@ -89,9 +89,9 @@ CREATE TABLE azs_business.tracking_counter (
 );
 
 -------------------------------------------------------------------------------
--- AZS_AUDIT.audit_log - append only (6-5); the app user gets INSERT only (see db/dba)
+-- AZS.audit_log - append only (6-5); the app user gets INSERT only (see db/dba)
 -------------------------------------------------------------------------------
-CREATE TABLE azs_audit.audit_log (
+CREATE TABLE azs.audit_log (
     id           RAW(16)            DEFAULT SYS_GUID() NOT NULL,
     user_id      RAW(16),
     user_name    VARCHAR2(100 CHAR),
@@ -108,5 +108,5 @@ CREATE TABLE azs_audit.audit_log (
     created_at   TIMESTAMP(6)       DEFAULT SYSTIMESTAMP NOT NULL,
     CONSTRAINT pk_audit_log PRIMARY KEY (id)
 );
-CREATE INDEX azs_audit.ix_audit_entity ON azs_audit.audit_log (entity_type, entity_id, created_at);
-CREATE INDEX azs_audit.ix_audit_user ON azs_audit.audit_log (user_id, created_at);
+CREATE INDEX azs.ix_audit_entity ON azs.audit_log (entity_type, entity_id, created_at);
+CREATE INDEX azs.ix_audit_user ON azs.audit_log (user_id, created_at);
