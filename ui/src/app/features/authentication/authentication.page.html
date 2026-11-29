@@ -2,9 +2,9 @@
   <section class="sbui-login__brand" aria-labelledby="login-system-name">
     <img src="/assets/organization-logo.png" alt="نشان سازمان" width="171" height="55" />
     <div class="sbui-login__identity">
-      <span class="sbui-login__eyebrow">درگاه یکپارچه سازمانی</span>
+      <span class="sbui-login__eyebrow">پنل آژانس‌ها</span>
       <h1 id="login-system-name">{{ systemName }}</h1>
-      <p class="sbui-login__intro">دسترسی به خدمات و ابزارهای سازمان، از یک نقطه.</p>
+      <p class="sbui-login__intro">ثبت و پیگیری درخواست‌های ضمانت‌نامه بازگشت از سفر.</p>
     </div>
   </section>
   <section class="sbui-login__main" aria-labelledby="login-title">
@@ -12,7 +12,7 @@
       <div class="sbui-login__heading">
         <span class="sbui-login__welcome">خوش آمدید</span>
         <h2 id="login-title">ورود به حساب کاربری</h2>
-        <p id="login-description">برای ادامه، اطلاعات حساب سازمانی خود را وارد کنید.</p>
+        <p id="login-description">برای ادامه، نام کاربری و گذرواژهٔ آژانس خود را وارد کنید.</p>
       </div>
       <form class="sbui-login__form" aria-describedby="login-description" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="submitting()" novalidate>
         <sbui-form-field #usernameField controlId="login-username" label="نام کاربری" [required]="true" [error]="usernameError()">

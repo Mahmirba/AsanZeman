@@ -16,17 +16,15 @@ import {
   type HttpInterceptorFn,
 } from '@angular/common/http';
 import { Router, type CanActivateFn } from '@angular/router';
-import { catchError, firstValueFrom, throwError } from 'rxjs';
-import type {
-  TokenAuthCredentials,
-  TokenAuthSession,
-  CurrentUser,
-} from '@sbui/templates';
+import { catchError, from, firstValueFrom, switchMap, throwError } from 'rxjs';
+import type { CurrentUser } from '@sbui/templates';
+import { ArcaptchaProvider } from './arcaptcha';
+import { jwtClaims, tokenExpired } from './jwt';
 
-/** Override this token in app.config.ts with your existing authentication API base URL. */
-export const AUTH_API_URL = new InjectionToken<string>('AUTH_API_URL', {
+/** Base of the backend API. The dev server proxies /api to the backend (proxy.conf.json). */
+export const API_URL = new InjectionToken<string>('API_URL', {
   providedIn: 'root',
-  factory: () => 'http://127.0.0.1:4310/api/auth',
+  factory: () => '/api',
 });
 export const AUTH_LOGIN_PATH = new InjectionToken<string>('AUTH_LOGIN_PATH', {
   providedIn: 'root',
@@ -36,92 +34,152 @@ export const AUTH_HOME_PATH = new InjectionToken<string>('AUTH_HOME_PATH', {
   providedIn: 'root',
   factory: () => '/home',
 });
-// Give sibling applications distinct keys if they share an origin but use separate sessions.
-const storageKey = 'generated-app.auth-token';
 
-function storedToken(): string | null {
+/** POST /auth/agency/login body (docs/api/openapi.yaml, BankLoginRequest). */
+export interface AgencyCredentials {
+  readonly username: string;
+  readonly password: string;
+}
+
+/** POST /auth/agency/login and /auth/refresh response (TokenResponse). */
+interface TokenResponse {
+  readonly accessToken: string;
+  readonly refreshToken?: string;
+  readonly expiresIn: number;
+  readonly refreshExpiresIn: number;
+}
+
+interface StoredSession {
+  readonly accessToken: string;
+  readonly refreshToken: string | null;
+}
+
+const storageKey = 'asanzeman.agency.session';
+const AGENCY_ROLE = 'AGENCY';
+
+function storedSession(): StoredSession | null {
   try {
-    return globalThis.sessionStorage?.getItem(storageKey) || null;
+    const raw = globalThis.sessionStorage?.getItem(storageKey);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<StoredSession>;
+    return typeof value.accessToken === 'string'
+      ? { accessToken: value.accessToken, refreshToken: value.refreshToken ?? null }
+      : null;
   } catch {
     return null;
   }
 }
 
-/** Owns session identity; effective roles and permissions come from getUserInfo, never UI defaults. */
+/** The user is read from the access token's claims: the backend has no user-info endpoint (D5). */
+function userFromToken(token: string): CurrentUser | null {
+  const claims = jwtClaims(token);
+  if (!claims || claims['role'] !== AGENCY_ROLE) return null;
+  return {
+    id: String(claims['uid'] ?? ''),
+    displayName: String(claims['sub'] ?? ''),
+    email: '',
+    roles: ['agency'],
+    permissions: [],
+  } as CurrentUser;
+}
+
+/** Owns the session; identity comes from the backend-issued token, never from UI defaults. */
 @Injectable({ providedIn: 'root' })
 export class CurrentUserStore {
   private readonly http = inject(HttpClient);
-  private readonly apiUrl = inject(AUTH_API_URL);
+  private readonly api = inject(API_URL);
   private readonly router = inject(Router);
   private readonly loginPath = inject(AUTH_LOGIN_PATH);
-  private readonly token = signal<string | null>(storedToken());
+  private readonly captcha = inject(ArcaptchaProvider);
+  private readonly session = signal<StoredSession | null>(storedSession());
   private readonly user = signal<CurrentUser | null>(null);
-  readonly accessToken = this.token.asReadonly();
+  readonly accessToken = computed(() => this.session()?.accessToken ?? null);
   readonly currentUser = this.user.asReadonly();
-  readonly authenticated = computed(
-    () => this.user() !== null && this.token() !== null,
-  );
+  readonly authenticated = computed(() => this.user() !== null && this.session() !== null);
 
-  // Discard responses belonging to a session that has since logged out or switched users.
-  private revision = 0;
-  private pendingUser: Promise<CurrentUser | null> | undefined;
+  private refreshing: Promise<boolean> | undefined;
 
-  private saveToken(token: string | null): void {
-    this.token.set(token);
+  private save(session: StoredSession | null): void {
+    this.session.set(session);
     try {
-      if (token) globalThis.sessionStorage?.setItem(storageKey, token);
+      if (session) globalThis.sessionStorage?.setItem(storageKey, JSON.stringify(session));
       else globalThis.sessionStorage?.removeItem(storageKey);
     } catch {
-      /* In-memory sessions still work when storage is unavailable. */
+      /* An in-memory session still works when storage is unavailable. */
     }
   }
 
   clear(): void {
-    this.revision++;
-    this.pendingUser = undefined;
-    this.saveToken(null);
+    this.refreshing = undefined;
+    this.save(null);
     this.user.set(null);
   }
 
-  async login(credentials: TokenAuthCredentials): Promise<void> {
-    this.clear();
-    const revision = this.revision;
-    const session = await firstValueFrom(
-      this.http.post<TokenAuthSession>(this.apiUrl + '/login', credentials),
-    );
-    if (revision !== this.revision) return;
-    this.saveToken(session.tokens.accessToken);
-    try {
-      await this.getUserInfo();
-    } catch (error) {
-      if (revision === this.revision) this.clear();
-      throw error;
-    }
+  private accept(response: TokenResponse): boolean {
+    const user = userFromToken(response.accessToken);
+    if (!user) return false;
+    this.save({ accessToken: response.accessToken, refreshToken: response.refreshToken ?? null });
+    this.user.set(user);
+    return true;
   }
 
-  /** Revalidate identity and revoke old grants while loading; concurrent callers share the request. */
-  async getUserInfo(): Promise<CurrentUser | null> {
-    if (this.pendingUser) return this.pendingUser;
-    const token = this.token();
-    const revision = this.revision;
-    if (!token) return null;
-    const previous = this.user();
-    this.user.set(previous ? { ...previous, roles: [], permissions: [] } : null);
-    const request = firstValueFrom(this.http.get<CurrentUser>(this.apiUrl + '/getUserInfo'))
-      .then((user) => {
-        if (revision !== this.revision || this.token() !== token) return null;
-        this.user.set(user);
-        return user;
-      }).finally(() => { if (revision === this.revision) this.pendingUser = undefined; });
-    this.pendingUser = request;
+  async login(credentials: AgencyCredentials): Promise<void> {
+    this.clear();
+    const arcaptchaToken = await this.captcha.token();
+    const response = await firstValueFrom(
+      this.http.post<TokenResponse>(this.api + '/auth/agency/login', { ...credentials, arcaptchaToken }),
+    );
+    if (!this.accept(response)) this.clear();
+    if (!this.authenticated()) throw new Error('login.wrong-role');
+  }
+
+  /** Rotate the refresh token; concurrent callers share one request. False means the session is over. */
+  refresh(): Promise<boolean> {
+    if (this.refreshing) return this.refreshing;
+    const refreshToken = this.session()?.refreshToken;
+    if (!refreshToken) return Promise.resolve(false);
+    const request = firstValueFrom(
+      this.http.post<TokenResponse>(this.api + '/auth/refresh', { refreshToken }),
+    )
+      .then((response) => this.accept(response))
+      .catch(() => false)
+      .then((ok) => {
+        if (!ok) this.clear();
+        return ok;
+      })
+      .finally(() => {
+        this.refreshing = undefined;
+      });
+    this.refreshing = request;
     return request;
   }
 
+  /** Current identity, refreshing an expired token first. Null when there is no valid session. */
+  async getUserInfo(): Promise<CurrentUser | null> {
+    const session = this.session();
+    if (!session) return null;
+    if (tokenExpired(session.accessToken) && !(await this.refresh())) return null;
+    const user = this.user() ?? userFromToken(this.session()?.accessToken ?? '');
+    if (!user) {
+      this.clear();
+      return null;
+    }
+    this.user.set(user);
+    return user;
+  }
+
   async logout(): Promise<void> {
-    const request = this.token() ? firstValueFrom(this.http.post(this.apiUrl + '/logout', {})) : Promise.resolve();
-    this.clear();
-    try { await request; }
-    finally { await this.router.navigateByUrl(this.loginPath); }
+    const request = this.accessToken()
+      ? firstValueFrom(this.http.post(this.api + '/auth/logout', {}))
+      : Promise.resolve();
+    try {
+      await request;
+    } catch {
+      /* The session is dropped locally even if the server cannot be reached. */
+    } finally {
+      this.clear();
+      await this.router.navigateByUrl(this.loginPath);
+    }
   }
 }
 
@@ -151,30 +209,34 @@ export class AccessControl {
   }
 }
 
-// Attach credentials only to this API; external URLs must never receive the session token.
+/** Login and refresh carry no bearer token; everything else under the API base does. */
+export function isProtectedUrl(url: string, api: string): boolean {
+  return url.startsWith(api + '/') && url !== api + '/auth/agency/login' && url !== api + '/auth/refresh';
+}
+
+// Attach the token only to our own API; a 401 first tries one refresh, then ends the session.
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(CurrentUserStore);
-  const apiUrl = inject(AUTH_API_URL);
+  const api = inject(API_URL);
   const router = inject(Router);
   const loginPath = inject(AUTH_LOGIN_PATH);
   const token = auth.accessToken();
-  // Match the configured API boundary; never send tokens to unrelated origins.
-  const protectedRequest =
-    request.url.startsWith(apiUrl + '/') && request.url !== apiUrl + '/login';
-  if (!protectedRequest || !token) return next(request);
-  return next(
-    request.clone({ setHeaders: { Authorization: 'Bearer ' + token } }),
-  ).pipe(
+  if (!isProtectedUrl(request.url, api) || !token) return next(request);
+  const withToken = (value: string) => request.clone({ setHeaders: { Authorization: 'Bearer ' + value } });
+  return next(withToken(token)).pipe(
     catchError((error: unknown) => {
-      if (
-        error instanceof HttpErrorResponse &&
-        error.status === 401 &&
-        auth.accessToken() === token
-      ) {
-        auth.clear();
-        void router.navigateByUrl(loginPath);
+      if (!(error instanceof HttpErrorResponse) || error.status !== 401 || auth.accessToken() !== token) {
+        return throwError(() => error);
       }
-      return throwError(() => error);
+      return from(auth.refresh()).pipe(
+        switchMap((ok) => {
+          const fresh = auth.accessToken();
+          if (ok && fresh) return next(withToken(fresh));
+          auth.clear();
+          void router.navigateByUrl(loginPath);
+          return throwError(() => error);
+        }),
+      );
     }),
   );
 };
@@ -192,36 +254,21 @@ export const authGuard: CanActivateFn = async (route, state) => {
   const requirement: PlatformAccessRequirement | undefined =
     Object.hasOwn(route.data, 'access') ? route.data['access'] :
     (route.data['roles'] ? { roles: route.data['roles'] } : undefined);
-  const denied = () => router.createUrlTree([homePath], { queryParams: { denied: 'true' } });
-  try {
-    const user = await auth.getUserInfo();
-    if (!user) return login();
-    if (!access.can(requirement)) {
-      return router.createUrlTree([homePath], {
-        queryParams: { denied: 'true' },
-      });
-    }
-    return true;
-  } catch {
-    if (!auth.authenticated()) return login();
-    // Permission-free identity pages remain available; protected pages fail closed.
-    // getUserInfo revoked grants; only a matching 401 clears the session.
-    return access.can(requirement) ? true : denied();
+  const user = await auth.getUserInfo();
+  if (!user) return login();
+  if (!access.can(requirement)) {
+    return router.createUrlTree([homePath], { queryParams: { denied: 'true' } });
   }
+  return true;
 };
 
-/** Login is only available without a server-validated session. */
+/** Login is only available without a valid session. */
 export const guestGuard: CanActivateFn = async () => {
   const auth = inject(CurrentUserStore);
   const router = inject(Router);
   const homePath = inject(AUTH_HOME_PATH);
-  if (auth.authenticated()) return router.parseUrl(homePath);
   if (!auth.accessToken()) return true;
-  try {
-    return (await auth.getUserInfo()) ? router.parseUrl(homePath) : true;
-  } catch {
-    return auth.authenticated() ? router.parseUrl(homePath) : true;
-  }
+  return (await auth.getUserInfo()) ? router.parseUrl(homePath) : true;
 };
 
 export function safeReturnUrl(value: string | null, fallback: string): string {

@@ -9,6 +9,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { InputComponent, FormFieldComponent, CheckboxComponent } from '@sbui/forms';
 import { ButtonComponent, IconComponent } from '@sbui/ui';
 import { CurrentUserStore, safeReturnUrl } from './current-user.store';
+import { loginErrorMessage } from './login-error';
 
 @Component({
   selector: 'app-authentication-page',
@@ -55,8 +56,8 @@ export class AuthenticationPage {
     try {
       await this.auth.login(this.form.getRawValue());
       await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'), '/home'));
-    } catch {
-      this.errorMessage.set('ورود ناموفق بود. اطلاعات حساب را بررسی کنید و دوباره تلاش کنید.');
+    } catch (error) {
+      this.errorMessage.set(loginErrorMessage(error));
     } finally {
       this.submitting.set(false);
     }
