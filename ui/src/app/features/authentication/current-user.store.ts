@@ -32,7 +32,7 @@ export const AUTH_LOGIN_PATH = new InjectionToken<string>('AUTH_LOGIN_PATH', {
 });
 export const AUTH_HOME_PATH = new InjectionToken<string>('AUTH_HOME_PATH', {
   providedIn: 'root',
-  factory: () => '/home',
+  factory: () => '/requests',
 });
 
 /** POST /auth/agency/login body (docs/api/openapi.yaml, BankLoginRequest). */

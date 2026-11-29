@@ -8,12 +8,12 @@ import type {
 export const productIdentity = {
   name: "آسان ضمان",
   shortName: "A",
-  homePath: '/home',
+  homePath: '/requests',
 } satisfies ApplicationShellProductIdentity;
 
 export const systemName = "آسان ضمان";
 
 // Declare menu entries here and keep access requirements aligned with route policy.
 export const primaryNavigation: readonly ApplicationShellNavItem[] = [
-  { label: 'خانه', path: '/home', icon: 'dashboard', exact: true, access: APP_ACCESS.home },
+  { label: 'پیگیری درخواست‌ها', path: '/requests', icon: 'package', exact: true, access: APP_ACCESS.requests },
 ];

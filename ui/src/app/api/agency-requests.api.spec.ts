@@ -1,0 +1,78 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { AgencyRequestsApi, emptyFilters, filterError, toParams } from './agency-requests.api';
+
+describe('toParams', () => {
+  it('drops blank filters and keeps only the paging', () => {
+    expect(toParams(emptyFilters, { page: 1, size: 20 }).toString()).toBe('page=0&size=20');
+  });
+
+  it('counts pages from 0 for the API, whatever the grid sends', () => {
+    expect(toParams(emptyFilters, { page: 3, size: 50 }).get('page')).toBe('2');
+    expect(toParams(emptyFilters, { page: 0, size: 50 }).get('page')).toBe('0');
+  });
+
+  it('trims values and writes Latin digits', () => {
+    const params = toParams({ ...emptyFilters, nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', registeredFrom: '۱۴۰۵/۰۹/۰۱' });
+    expect(params.get('nationalCode')).toBe('1000000011');
+    expect(params.get('registeredFrom')).toBe('1405/09/01');
+  });
+
+  it('sends the type once when chosen', () => {
+    expect(toParams({ ...emptyFilters, type: 'REVOCATION' }).getAll('type')).toEqual(['REVOCATION']);
+    expect(toParams(emptyFilters).has('type')).toBe(false);
+  });
+
+  it('sends name, tracking code and customer number', () => {
+    const params = toParams({ ...emptyFilters, name: 'علی', trackingCode: '0123', customerNumber: '55511' });
+    expect(params.get('name')).toBe('علی');
+    expect(params.get('trackingCode')).toBe('0123');
+    expect(params.get('customerNumber')).toBe('55511');
+  });
+});
+
+describe('filterError', () => {
+  it('is null for empty filters and valid dates', () => {
+    expect(filterError(emptyFilters)).toBeNull();
+    expect(filterError({ ...emptyFilters, registeredFrom: '1405/01/01', registeredTo: '1405/12/29' })).toBeNull();
+  });
+
+  it('names a bad date in Persian', () => {
+    expect(filterError({ ...emptyFilters, registeredTo: '2026-11-29' })).toContain('تاریخ');
+    expect(filterError({ ...emptyFilters, registeredFrom: '1405/14/01' })).toContain('تاریخ');
+  });
+});
+
+describe('AgencyRequestsApi', () => {
+  function setup() {
+    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    return { api: TestBed.inject(AgencyRequestsApi), backend: TestBed.inject(HttpTestingController) };
+  }
+
+  it('lists a page of requests', () => {
+    const { api, backend } = setup();
+    let page: unknown;
+    api.list({ ...emptyFilters, name: 'علی' }, 2, 10).subscribe((value) => (page = value));
+    const request = backend.expectOne((r) => r.url === '/api/agency/requests');
+    expect(request.request.params.get('page')).toBe('1');
+    expect(request.request.params.get('size')).toBe('10');
+    expect(request.request.params.get('name')).toBe('علی');
+    request.flush({ items: [], total: 0, page: 1, size: 10 });
+    expect(page).toEqual({ items: [], total: 0, page: 1, size: 10 });
+    backend.verify();
+  });
+
+  it('exports the same search as a blob without paging', () => {
+    const { api, backend } = setup();
+    let blob: unknown;
+    api.exportCsv({ ...emptyFilters, type: 'ISSUANCE' }).subscribe((value) => (blob = value));
+    const request = backend.expectOne((r) => r.url === '/api/agency/requests/export');
+    expect(request.request.responseType).toBe('blob');
+    expect(request.request.params.has('page')).toBe(false);
+    expect(request.request.params.getAll('type')).toEqual(['ISSUANCE']);
+    request.flush(new Blob(['x']));
+    expect(blob).toBeInstanceOf(Blob);
+    backend.verify();
+  });
+});

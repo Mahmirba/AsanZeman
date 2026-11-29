@@ -55,7 +55,7 @@ export class AuthenticationPage {
     this.submitting.set(true);
     try {
       await this.auth.login(this.form.getRawValue());
-      await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'), '/home'));
+      await this.router.navigateByUrl(safeReturnUrl(this.route.snapshot.queryParamMap.get('returnUrl'), '/requests'));
     } catch (error) {
       this.errorMessage.set(loginErrorMessage(error));
     } finally {

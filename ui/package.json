@@ -32,7 +32,8 @@
     "scripts": {
         "build": "ng build",
         "start": "ng serve",
-        "test": "ng test --watch=false"
+        "test": "ng test --watch=false",
+        "api:types": "npx --yes openapi-typescript@7 ../docs/api/openapi.yaml -o src/app/api/schema.ts"
     },
     "version": "0.1.0"
 }
