@@ -1,0 +1,35 @@
+<main class="sbui-login" dir="rtl">
+  <section class="sbui-login__brand" aria-labelledby="login-system-name">
+    <img src="/assets/organization-logo.png" alt="نشان سازمان" width="171" height="55" />
+    <div class="sbui-login__identity">
+      <span class="sbui-login__eyebrow">درگاه یکپارچه سازمانی</span>
+      <h1 id="login-system-name">{{ systemName }}</h1>
+      <p class="sbui-login__intro">دسترسی به خدمات و ابزارهای سازمان، از یک نقطه.</p>
+    </div>
+  </section>
+  <section class="sbui-login__main" aria-labelledby="login-title">
+    <div class="sbui-login__card">
+      <div class="sbui-login__heading">
+        <span class="sbui-login__welcome">خوش آمدید</span>
+        <h2 id="login-title">ورود به حساب کاربری</h2>
+        <p id="login-description">برای ادامه، اطلاعات حساب سازمانی خود را وارد کنید.</p>
+      </div>
+      <form class="sbui-login__form" aria-describedby="login-description" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="submitting()" novalidate>
+        <sbui-form-field #usernameField controlId="login-username" label="نام کاربری" [required]="true" [error]="usernameError()">
+          <sbui-input id="login-username" name="username" autocomplete="username" formControlName="username" size="md" [required]="true" [invalid]="!!usernameError()" [ariaDescribedBy]="usernameField.describedById()" />
+        </sbui-form-field>
+        <sbui-form-field #passwordField controlId="login-password" label="گذرواژه" [required]="true" [error]="passwordError()">
+          <sbui-input id="login-password" name="password" autocomplete="current-password" [type]="passwordVisible() ? 'text' : 'password'" formControlName="password" size="md" [required]="true" [invalid]="!!passwordError()" [ariaDescribedBy]="passwordField.describedById()" />
+        </sbui-form-field>
+        <sbui-checkbox [ngModel]="passwordVisible()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="passwordVisible.set($event)" ariaLabel="نمایش گذرواژه">نمایش گذرواژه</sbui-checkbox>
+        @if (errorMessage()) {
+          <p class="sbui-login__error" role="alert">{{ errorMessage() }}</p>
+        }
+        <sbui-button type="submit" size="md" [fullWidth]="true" [loading]="submitting()" [disabled]="submitting()">
+          {{ submitting() ? 'در حال ورود' : 'ورود به سامانه' }}
+          <sbui-icon name="chevron-left" size="sm" />
+        </sbui-button>
+      </form>
+    </div>
+  </section>
+</main>
