@@ -1,7 +1,8 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import { MyGridComponent, SearchFilterComponent } from '@sbui/patterns';
-import type { MyGridColumn, MyGridCsvExportSettings, MyGridDataSource, MyGridLabels } from '@sbui/patterns';
+import type { MyGridColumn, MyGridCsvExportSettings, MyGridDataSource, MyGridLabels, MyGridToolbarAction } from '@sbui/patterns';
 import type { SearchFilterField } from '@sbui/patterns';
 import { map } from 'rxjs';
 import {
@@ -85,11 +86,15 @@ export const gridLabels: Partial<MyGridLabels> = {
 export class RequestsPage {
   private readonly api = inject(AgencyRequestsApi);
   private readonly files = inject(FileSaver);
+  private readonly router = inject(Router);
 
   readonly columns = requestColumns;
   readonly fields = filterFields;
   readonly labels = gridLabels;
   readonly rowId = (row: RequestSummary): string => row.id ?? '';
+  readonly toolbarActions: readonly MyGridToolbarAction[] = [
+    { id: 'register', label: 'ثبت درخواست جدید', icon: 'plus', variant: 'primary', handler: () => void this.router.navigateByUrl('/requests/new') },
+  ];
 
   /** What the user is typing, and what the grid is actually showing. */
   readonly draft = signal<AgencyRequestFilters>({ ...emptyFilters });

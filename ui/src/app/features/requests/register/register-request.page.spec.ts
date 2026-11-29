@@ -1,0 +1,205 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
+import { NEVER, of, throwError } from 'rxjs';
+import { AgencyRegistrationApi } from '../../../api/agency-registration.api';
+import { RegisterRequestPage, fieldError } from './register-request.page';
+
+function setup(api: Partial<AgencyRegistrationApi> = {}) {
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AgencyRegistrationApi, useValue: api }] });
+  return TestBed.runInInjectionContext(() => new RegisterRequestPage());
+}
+
+const customer = { cif: '55511', nationalCode: '1000000011', fullName: 'Ali Rezaei', birthDate: '1369/02/27', mobile: '09121234567' };
+const problem = (status: number, detail: string) => new HttpErrorResponse({ status, error: { detail } });
+
+function fillValid(page: RegisterRequestPage): void {
+  page.form.patchValue({ nationalCode: '1000000011', branchCode: '0123', amount: '100000000', dueDate: '2099-01-01' });
+}
+
+describe('fieldError', () => {
+  it('is empty while untouched or valid', () => {
+    expect(fieldError({ touched: false, errors: { required: true } })).toBe('');
+    expect(fieldError({ touched: true, errors: null })).toBe('');
+  });
+
+  it('gives a Persian message for the first known error', () => {
+    expect(fieldError({ touched: true, errors: { required: true } })).toContain('الزامی');
+    expect(fieldError({ touched: true, errors: { nationalCode: true } })).toContain('کد ملی');
+    expect(fieldError({ touched: true, errors: { amount: true } })).toContain('مبلغ');
+    expect(fieldError({ touched: true, errors: { past: true } })).toContain('گذشته');
+    expect(fieldError({ touched: true, errors: { future: true } })).toContain('آینده');
+    expect(fieldError({ touched: true, errors: { maxlength: {} } })).toContain('طولانی');
+  });
+
+  it('is empty for an error it has no message for', () => {
+    expect(fieldError({ touched: true, errors: { other: true } })).toBe('');
+  });
+});
+
+describe('RegisterRequestPage companions', () => {
+  it('adds up to five companions and no more', () => {
+    const page = setup();
+    for (let i = 0; i < 7; i++) page.addCompanion();
+    expect(page.companions.length).toBe(5);
+    expect(page.companionCount()).toBe(5);
+  });
+
+  it('removes a companion', () => {
+    const page = setup();
+    page.addCompanion();
+    page.addCompanion();
+    page.removeCompanion(0);
+    expect(page.companionCount()).toBe(1);
+  });
+});
+
+describe('RegisterRequestPage lookup', () => {
+  it('does not call the API for an invalid national code', () => {
+    const lookupCustomer = vi.fn();
+    const page = setup({ lookupCustomer });
+    page.form.controls.nationalCode.setValue('1000000012');
+    page.lookup();
+    expect(lookupCustomer).not.toHaveBeenCalled();
+    expect(page.form.controls.nationalCode.touched).toBe(true);
+  });
+
+  it('shows the customer that was found', () => {
+    const lookupCustomer = vi.fn().mockReturnValue(of({ ...customer, nationalCode: undefined }));
+    const page = setup({ lookupCustomer });
+    page.form.controls.nationalCode.setValue('۱۰۰۰۰۰۰۰۱۱');
+    page.lookup();
+    expect(lookupCustomer).toHaveBeenCalledWith('1000000011');
+    expect(page.customer()?.fullName).toBe('Ali Rezaei');
+    expect(page.lookingUp()).toBe(false);
+  });
+
+  it('shows the backend message when the customer is not found', () => {
+    const page = setup({ lookupCustomer: () => throwError(() => problem(400, 'اطلاعات وارد شده مربوط به مشتری بانک نیست.')) });
+    page.form.controls.nationalCode.setValue('1000000011');
+    page.lookup();
+    expect(page.lookupProblem()).toBe('اطلاعات وارد شده مربوط به مشتری بانک نیست.');
+    expect(page.customer()).toBeNull();
+  });
+
+  it('shows a generic message when the failure has no detail', () => {
+    const page = setup({ lookupCustomer: () => throwError(() => new HttpErrorResponse({ status: 0 })) });
+    page.form.controls.nationalCode.setValue('1000000011');
+    page.lookup();
+    expect(page.lookupProblem()).toContain('ممکن نشد');
+  });
+
+  it('ignores a second lookup while one is running', () => {
+    const lookupCustomer = vi.fn().mockReturnValue(NEVER);
+    const page = setup({ lookupCustomer });
+    page.form.controls.nationalCode.setValue('1000000011');
+    page.lookup();
+    page.lookup();
+    expect(lookupCustomer).toHaveBeenCalledOnce();
+  });
+
+  it('forgets the customer when the national code changes', () => {
+    const page = setup({ lookupCustomer: () => of(customer) });
+    page.form.controls.nationalCode.setValue('1000000011');
+    page.lookup();
+    expect(page.customer()).not.toBeNull();
+    page.form.controls.nationalCode.setValue('1000000011 ');
+    expect(page.customer()).not.toBeNull();
+    page.form.controls.nationalCode.setValue('1000000028');
+    expect(page.customer()).toBeNull();
+  });
+});
+
+describe('RegisterRequestPage submit', () => {
+  it('asks for a customer lookup first', () => {
+    const register = vi.fn();
+    const page = setup({ register });
+    fillValid(page);
+    page.submit();
+    expect(page.submitProblem()).toContain('جستجو');
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('does not send an invalid form', () => {
+    const register = vi.fn();
+    const page = setup({ register, lookupCustomer: () => of(customer) });
+    page.form.controls.nationalCode.setValue('1000000011');
+    page.lookup();
+    page.submit();
+    expect(register).not.toHaveBeenCalled();
+    expect(page.form.controls.branchCode.touched).toBe(true);
+  });
+
+  it('registers the request and shows the tracking code', () => {
+    const register = vi.fn().mockReturnValue(of({ id: 'r1', trackingCode: '012300420509080001', status: 'REGISTERED_AT_AGENCY' }));
+    const page = setup({ register, lookupCustomer: () => of(customer) });
+    fillValid(page);
+    page.lookup();
+    page.addCompanion();
+    page.companions.at(0).setValue({ fullName: 'Sara', nationalCode: '1000000028', birthDate: '2001-03-21', passportNumber: 'P1' });
+    page.submit();
+    const body = register.mock.calls[0][0];
+    expect(body).toMatchObject({ nationalCode: '1000000011', branchCode: '0123', amount: 100000000 });
+    expect(body.companions).toHaveLength(1);
+    expect(page.registered()?.trackingCode).toBe('012300420509080001');
+    expect(page.submitting()).toBe(false);
+  });
+
+  it('shows the backend message when registration is refused', () => {
+    const page = setup({
+      register: () => throwError(() => problem(409, 'درخواست تکراری است.')),
+      lookupCustomer: () => of(customer),
+    });
+    fillValid(page);
+    page.lookup();
+    page.submit();
+    expect(page.submitProblem()).toBe('درخواست تکراری است.');
+    expect(page.registered()).toBeNull();
+    expect(page.submitting()).toBe(false);
+  });
+
+  it('shows a generic message when the failure has no detail', () => {
+    const page = setup({ register: () => throwError(() => new HttpErrorResponse({ status: 503 })), lookupCustomer: () => of(customer) });
+    fillValid(page);
+    page.lookup();
+    page.submit();
+    expect(page.submitProblem()).toContain('ممکن نشد');
+  });
+
+  it('ignores a second submit while one is running', () => {
+    const register = vi.fn().mockReturnValue(NEVER);
+    const page = setup({ register, lookupCustomer: () => of(customer) });
+    fillValid(page);
+    page.lookup();
+    page.submit();
+    page.submit();
+    expect(register).toHaveBeenCalledOnce();
+  });
+
+  it('starts over after a registration', () => {
+    const page = setup({ register: () => of({ trackingCode: 'T' }), lookupCustomer: () => of(customer) });
+    fillValid(page);
+    page.lookup();
+    page.addCompanion();
+    page.submit();
+    page.another();
+    expect(page.registered()).toBeNull();
+    expect(page.customer()).toBeNull();
+    expect(page.companionCount()).toBe(0);
+    expect(page.form.controls.amount.value).toBe('');
+  });
+
+  it('goes back to the list', async () => {
+    const page = setup();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    await page.backToList();
+    expect(navigate).toHaveBeenCalledWith('/requests');
+  });
+
+  it('searches branches through the API', () => {
+    const branches = vi.fn().mockReturnValue(of([]));
+    const page = setup({ branches });
+    page.branchSearch('ولی').subscribe();
+    expect(branches).toHaveBeenCalledWith('ولی');
+  });
+});

@@ -1,4 +1,20 @@
-import { isJalaliDate, normalizeDigits } from './jalali';
+import { isJalaliDate, isoToJalali, normalizeDigits } from './jalali';
+
+describe('isoToJalali', () => {
+  it('converts a Gregorian day to the API format', () => {
+    expect(isoToJalali('2026-11-29')).toBe('1405/09/08');
+  });
+
+  it('gives a result the API accepts', () => {
+    expect(isJalaliDate(isoToJalali('2027-01-15') ?? '')).toBe(true);
+  });
+
+  it('is null for anything that is not a real day', () => {
+    expect(isoToJalali('')).toBeNull();
+    expect(isoToJalali('29/11/2026')).toBeNull();
+    expect(isoToJalali('2026-02-31')).toBeNull();
+  });
+});
 
 describe('normalizeDigits', () => {
   it('turns Persian and Arabic-Indic digits into Latin ones', () => {

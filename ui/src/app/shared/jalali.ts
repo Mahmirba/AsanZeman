@@ -9,6 +9,23 @@ export function normalizeDigits(value: string): string {
   });
 }
 
+const persianParts = new Intl.DateTimeFormat('en-u-ca-persian-nu-latn', {
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  timeZone: 'UTC',
+});
+
+/** `yyyy-MM-dd` (the date pickers' value, a Gregorian day) as the API's Jalali `yyyy/MM/dd`; null when it is not a date. */
+export function isoToJalali(iso: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(iso.trim());
+  if (!match) return null;
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+  if (Number.isNaN(date.getTime()) || date.getUTCDate() !== Number(match[3])) return null;
+  const parts = Object.fromEntries(persianParts.formatToParts(date).map((part) => [part.type, part.value]));
+  return `${parts['year']}/${parts['month']}/${parts['day']}`;
+}
+
 /** A Jalali date as the API writes it: `yyyy/MM/dd` with a real month and day (the 31st only in the first six months). */
 export function isJalaliDate(value: string): boolean {
   const match = /^(\d{4})\/(\d{2})\/(\d{2})$/u.exec(normalizeDigits(value.trim()));
