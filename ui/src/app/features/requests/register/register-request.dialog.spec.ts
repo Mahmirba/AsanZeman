@@ -1,19 +1,19 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Router, provideRouter } from '@angular/router';
+
 import { NEVER, of, throwError } from 'rxjs';
 import { AgencyRegistrationApi } from '../../../api/agency-registration.api';
-import { RegisterRequestPage, fieldError } from './register-request.page';
+import { RegisterRequestDialog, fieldError } from './register-request.dialog';
 
 function setup(api: Partial<AgencyRegistrationApi> = {}) {
-  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AgencyRegistrationApi, useValue: api }] });
-  return TestBed.runInInjectionContext(() => new RegisterRequestPage());
+  TestBed.configureTestingModule({ providers: [{ provide: AgencyRegistrationApi, useValue: api }] });
+  return TestBed.runInInjectionContext(() => new RegisterRequestDialog());
 }
 
 const customer = { cif: '55511', nationalCode: '1000000011', fullName: 'Ali Rezaei', birthDate: '1369/02/27', mobile: '09121234567' };
 const problem = (status: number, detail: string) => new HttpErrorResponse({ status, error: { detail } });
 
-function fillValid(page: RegisterRequestPage): void {
+function fillValid(page: RegisterRequestDialog): void {
   page.form.patchValue({ nationalCode: '1000000011', branchCode: '0123', amount: '100000000', dueDate: '2099-01-01' });
 }
 
@@ -37,7 +37,7 @@ describe('fieldError', () => {
   });
 });
 
-describe('RegisterRequestPage companions', () => {
+describe('RegisterRequestDialog companions', () => {
   it('adds up to five companions and no more', () => {
     const page = setup();
     for (let i = 0; i < 7; i++) page.addCompanion();
@@ -54,7 +54,7 @@ describe('RegisterRequestPage companions', () => {
   });
 });
 
-describe('RegisterRequestPage lookup', () => {
+describe('RegisterRequestDialog lookup', () => {
   it('does not call the API for an invalid national code', () => {
     const lookupCustomer = vi.fn();
     const page = setup({ lookupCustomer });
@@ -110,7 +110,7 @@ describe('RegisterRequestPage lookup', () => {
   });
 });
 
-describe('RegisterRequestPage submit', () => {
+describe('RegisterRequestDialog submit', () => {
   it('asks for a customer lookup first', () => {
     const register = vi.fn();
     const page = setup({ register });
@@ -141,7 +141,7 @@ describe('RegisterRequestPage submit', () => {
     const body = register.mock.calls[0][0];
     expect(body).toMatchObject({ nationalCode: '1000000011', branchCode: '0123', amount: 100000000 });
     expect(body.companions).toHaveLength(1);
-    expect(page.registered()?.trackingCode).toBe('012300420509080001');
+    expect(page.result()?.trackingCode).toBe('012300420509080001');
     expect(page.submitting()).toBe(false);
   });
 
@@ -154,7 +154,7 @@ describe('RegisterRequestPage submit', () => {
     page.lookup();
     page.submit();
     expect(page.submitProblem()).toBe('درخواست تکراری است.');
-    expect(page.registered()).toBeNull();
+    expect(page.result()).toBeNull();
     expect(page.submitting()).toBe(false);
   });
 
@@ -182,18 +182,48 @@ describe('RegisterRequestPage submit', () => {
     page.lookup();
     page.addCompanion();
     page.submit();
-    page.another();
-    expect(page.registered()).toBeNull();
+    page.reset();
+    expect(page.result()).toBeNull();
     expect(page.customer()).toBeNull();
     expect(page.companionCount()).toBe(0);
     expect(page.form.controls.amount.value).toBe('');
   });
 
-  it('goes back to the list', async () => {
-    const page = setup();
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    await page.backToList();
-    expect(navigate).toHaveBeenCalledWith('/requests');
+  it('tells the list a request was registered', () => {
+    const page = setup({ register: () => of({ trackingCode: 'T' }), lookupCustomer: () => of(customer) });
+    const registered = vi.fn();
+    page.registered.subscribe(registered);
+    fillValid(page);
+    page.lookup();
+    page.submit();
+    expect(registered).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a draft when the dialog is closed, but starts clean after a registration', () => {
+    const page = setup({ register: () => of({ trackingCode: 'T' }), lookupCustomer: () => of(customer) });
+    const closed = vi.fn();
+    page.closed.subscribe(closed);
+    fillValid(page);
+    page.close();
+    expect(closed).toHaveBeenCalledOnce();
+    expect(page.form.controls.amount.value).toBe('100000000');
+    page.lookup();
+    page.submit();
+    page.close();
+    expect(page.result()).toBeNull();
+    expect(page.form.controls.amount.value).toBe('');
+    expect(closed).toHaveBeenCalledTimes(2);
+  });
+
+  it('cannot be closed while a registration is being sent', () => {
+    const page = setup({ register: () => NEVER, lookupCustomer: () => of(customer) });
+    const closed = vi.fn();
+    page.closed.subscribe(closed);
+    fillValid(page);
+    page.lookup();
+    page.submit();
+    page.close();
+    expect(closed).not.toHaveBeenCalled();
   });
 
   it('searches branches through the API', () => {

@@ -1,9 +1,11 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { MyGridComponent, SearchFilterComponent } from '@sbui/patterns';
+import { DatePickerComponent, FormFieldComponent, InputComponent, SelectComponent, type SelectOption } from '@sbui/forms';
+import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
+import { MyGridComponent } from '@sbui/patterns';
 import type { MyGridColumn, MyGridCsvExportSettings, MyGridDataSource, MyGridLabels, MyGridRowAction, MyGridToolbarAction } from '@sbui/patterns';
-import type { SearchFilterField } from '@sbui/patterns';
 import { map } from 'rxjs';
 import {
   AgencyRequestFilters,
@@ -13,6 +15,7 @@ import {
   filterError,
 } from '../../api/agency-requests.api';
 import { FileSaver } from '../../shared/download';
+import { RegisterRequestDialog } from './register/register-request.dialog';
 
 const rials = new Intl.NumberFormat('fa-IR');
 
@@ -34,34 +37,32 @@ export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
   { id: 'registeredAt', header: 'تاریخ ثبت', value: (row) => row.registeredAtJalali ?? '', width: '11rem' },
 ];
 
-export const filterFields: readonly SearchFilterField<AgencyRequestFilters>[] = [
-  { kind: 'text', id: 'nationalCode', label: 'کد ملی مشتری' },
-  { kind: 'text', id: 'customerNumber', label: 'شمارهٔ مشتری' },
-  { kind: 'text', id: 'trackingCode', label: 'کد رهگیری' },
-  {
-    kind: 'select',
-    id: 'type',
-    label: 'نوع درخواست',
-    placeholder: 'همه',
-    clearable: true,
-    emptyValue: '',
-    options: [
-      { label: 'صدور', value: 'ISSUANCE' },
-      { label: 'ابطال', value: 'REVOCATION' },
-    ],
-  },
-  { kind: 'text', id: 'registeredFrom', label: 'ثبت از تاریخ', placeholder: '۱۴۰۵/۰۹/۰۱' },
-  { kind: 'text', id: 'registeredTo', label: 'ثبت تا تاریخ', placeholder: '۱۴۰۵/۰۹/۳۰' },
+export const typeOptions: readonly SelectOption<string>[] = [
+  { label: 'صدور', value: 'ISSUANCE' },
+  { label: 'ابطال', value: 'REVOCATION' },
 ];
 
+export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'پیگیری درخواست‌ها' }];
+
 export const gridLabels: Partial<MyGridLabels> = {
-  searchPlaceholder: 'جستجو در نام مشتری',
-  searchAriaLabel: 'جستجو در نام مشتری',
+  filtersTitle: 'فیلترها',
+  applyFilters: 'اعمال فیلتر',
+  resetFilters: 'پاک کردن فیلترها',
+  reload: 'بارگذاری دوباره',
+  searchPlaceholder: 'جستجو',
+  searchAriaLabel: 'جستجو در درخواست‌ها',
   clearSearchAriaLabel: 'پاک کردن جستجو',
-  export: 'خروجی CSV',
+  search: 'جستجو',
+  resetSearch: 'پاک کردن جستجو',
+  selectedRows: (count: number) => `${count} ردیف انتخاب شده`,
+  clearSelection: 'پاک کردن انتخاب',
+  selectAllRowsAriaLabel: 'انتخاب همه ردیف‌های این صفحه',
+  selectRowAriaLabel: 'انتخاب ردیف',
+  export: 'خروجی فایل',
+  exportSelected: 'خروجی ردیف‌های انتخاب‌شده',
   emptyTitle: 'درخواستی پیدا نشد',
   emptyDescription: 'هنوز درخواستی برای این آژانس ثبت نشده است.',
-  filteredEmptyDescription: 'جستجو یا فیلترها را تغییر دهید.',
+  filteredEmptyDescription: 'فیلترها را تغییر دهید یا پاک کنید.',
   errorTitle: 'دریافت درخواست‌ها ممکن نشد',
   errorDescription: 'بعداً دوباره تلاش کنید.',
   retryLoad: 'بارگذاری دوباره',
@@ -72,15 +73,25 @@ export const gridLabels: Partial<MyGridLabels> = {
   pageAriaLabel: (page: number) => `رفتن به صفحه ${page}`,
   pageSizeLabel: 'تعداد ردیف',
   pageSizeAriaLabel: 'تعداد ردیف در صفحه',
+  rowActionsHeader: 'عملیات',
+  rowActionsMenuAriaLabel: 'باز کردن منوی عملیات',
 };
 
-/** The agency's tracking list (SRS UC-AZS-13): search, filters, paging and the server-built CSV. */
+/** The agency's tracking list (SRS UC-AZS-13): filters, paging, the server-built file and the registration dialog. */
 @Component({
   selector: 'app-requests-page',
   standalone: true,
-  imports: [MyGridComponent, SearchFilterComponent],
+  imports: [
+    FormsModule,
+    MyGridComponent,
+    PageHeaderComponent,
+    FormFieldComponent,
+    InputComponent,
+    SelectComponent,
+    DatePickerComponent,
+    RegisterRequestDialog,
+  ],
   templateUrl: './requests.page.html',
-  styles: ['.requests__problem { color: var(--sbui-text-danger); margin-block: 0.5rem; } .requests__note { margin-block: 0.5rem; }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RequestsPage {
@@ -88,10 +99,17 @@ export class RequestsPage {
   private readonly files = inject(FileSaver);
   private readonly router = inject(Router);
 
+  readonly grid = viewChild(MyGridComponent);
+
   readonly columns = requestColumns;
-  readonly fields = filterFields;
   readonly labels = gridLabels;
+  readonly typeOptions = typeOptions;
+  readonly breadcrumbs = breadcrumbs;
   readonly rowId = (row: RequestSummary): string => row.id ?? '';
+
+  readonly toolbarActions: readonly MyGridToolbarAction[] = [
+    { id: 'register', label: 'ثبت درخواست جدید', icon: 'plus', variant: 'primary', handler: () => this.registerOpen.set(true) },
+  ];
   readonly rowActions: readonly MyGridRowAction<RequestSummary>[] = [
     {
       id: 'view',
@@ -102,9 +120,6 @@ export class RequestsPage {
       handler: (row) => void this.router.navigateByUrl('/requests/' + row.id),
     },
   ];
-  readonly toolbarActions: readonly MyGridToolbarAction[] = [
-    { id: 'register', label: 'ثبت درخواست جدید', icon: 'plus', variant: 'primary', handler: () => void this.router.navigateByUrl('/requests/new') },
-  ];
 
   /** What the user is typing, and what the grid is actually showing. */
   readonly draft = signal<AgencyRequestFilters>({ ...emptyFilters });
@@ -112,6 +127,7 @@ export class RequestsPage {
   readonly filterProblem = signal('');
   readonly exportProblem = signal('');
   readonly exporting = signal(false);
+  readonly registerOpen = signal(false);
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.api
@@ -120,13 +136,13 @@ export class RequestsPage {
 
   readonly csvExport: MyGridCsvExportSettings<RequestSummary, AgencyRequestFilters> = {
     enabled: true,
-    fileName: 'requests.csv',
-    handler: ({ query, fileName }) => this.exportCsv(query.filters, fileName),
+    fileName: 'درخواست‌ها.csv',
+    handler: ({ query, fileName }) => this.exportFile(query.filters, fileName),
   };
 
-  /** The search box is the customer-name filter. */
-  setName(name: string): void {
-    this.draft.update((draft) => ({ ...draft, name }));
+  /** One filter field changed; the empty value of a cleared control is stored as ''. */
+  setFilter<K extends keyof AgencyRequestFilters>(key: K, value: AgencyRequestFilters[K] | null | undefined): void {
+    this.draft.update((draft) => ({ ...draft, [key]: value ?? '' }));
   }
 
   apply(): void {
@@ -141,7 +157,16 @@ export class RequestsPage {
     this.applied.set({ ...emptyFilters });
   }
 
-  private exportCsv(filters: AgencyRequestFilters, fileName: string): void {
+  closeRegister(): void {
+    this.registerOpen.set(false);
+  }
+
+  /** A request was registered in the dialog: show it in the list. */
+  registered(): void {
+    this.grid()?.reload();
+  }
+
+  private exportFile(filters: AgencyRequestFilters, fileName: string): void {
     if (this.exporting()) return;
     this.exportProblem.set('');
     this.exporting.set(true);

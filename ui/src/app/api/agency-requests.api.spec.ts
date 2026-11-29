@@ -14,9 +14,9 @@ describe('toParams', () => {
   });
 
   it('trims values and writes Latin digits', () => {
-    const params = toParams({ ...emptyFilters, nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', registeredFrom: '۱۴۰۵/۰۹/۰۱' });
+    const params = toParams({ ...emptyFilters, nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', registeredFrom: '2026-11-29' });
     expect(params.get('nationalCode')).toBe('1000000011');
-    expect(params.get('registeredFrom')).toBe('1405/09/01');
+    expect(params.get('registeredFrom')).toBe('1405/09/08');
   });
 
   it('sends the type once when chosen', () => {
@@ -32,17 +32,7 @@ describe('toParams', () => {
   });
 });
 
-describe('filterError', () => {
-  it('is null for empty filters and valid dates', () => {
-    expect(filterError(emptyFilters)).toBeNull();
-    expect(filterError({ ...emptyFilters, registeredFrom: '1405/01/01', registeredTo: '1405/12/29' })).toBeNull();
-  });
-
-  it('names a bad date in Persian', () => {
-    expect(filterError({ ...emptyFilters, registeredTo: '2026-11-29' })).toContain('تاریخ');
-    expect(filterError({ ...emptyFilters, registeredFrom: '1405/14/01' })).toContain('تاریخ');
-  });
-});
+describe('filterError', () => {  it('is null for empty filters, a single bound and a forward range', () => {    expect(filterError(emptyFilters)).toBeNull();    expect(filterError({ ...emptyFilters, registeredFrom: '2026-11-01' })).toBeNull();    expect(filterError({ ...emptyFilters, registeredFrom: '2026-11-01', registeredTo: '2026-11-01' })).toBeNull();    expect(filterError({ ...emptyFilters, registeredFrom: '2026-11-01', registeredTo: '2026-12-01' })).toBeNull();  });  it('names a backwards range in Persian', () => {    expect(filterError({ ...emptyFilters, registeredFrom: '2026-12-01', registeredTo: '2026-11-01' })).toContain('تاریخ');  });});describe('toParams dates', () => {  it('writes both bounds as Jalali days and ignores anything that is not a picker day', () => {    const params = toParams({ ...emptyFilters, registeredFrom: '2026-11-29', registeredTo: 'soon' });    expect(params.get('registeredFrom')).toBe('1405/09/08');    expect(params.has('registeredTo')).toBe(false);  });});
 
 describe('AgencyRequestsApi', () => {
   function setup() {

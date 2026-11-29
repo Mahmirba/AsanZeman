@@ -1,11 +1,20 @@
-<section class="details" dir="rtl" aria-labelledby="details-title">
+<main class="page">
+  <sbui-page-header
+    [title]="title()"
+    description="مشخصات، همراهان و عملیات این درخواست."
+    ariaLabel="مسیر صفحه"
+    [items]="breadcrumbs"
+  />
+
   @switch (state()) {
     @case ('loading') {
       <sbui-loading-state message="در حال دریافت درخواست" />
     }
     @case ('not-found') {
       <sbui-error-state title="درخواست پیدا نشد" description="این درخواست وجود ندارد یا متعلق به آژانس شما نیست." />
-      <sbui-button variant="secondary" routerLink="/requests">بازگشت به فهرست</sbui-button>
+      <div class="details__actions">
+        <sbui-button variant="secondary" routerLink="/requests">بازگشت به فهرست</sbui-button>
+      </div>
     }
     @case ('error') {
       <sbui-error-state title="دریافت درخواست ممکن نشد" description="بعداً دوباره تلاش کنید." />
@@ -17,7 +26,6 @@
     @case ('ready') {
       @if (request(); as r) {
         <div class="details__head">
-          <h1 id="details-title">درخواست {{ r.trackingCode }}</h1>
           <sbui-badge [variant]="variant()">{{ r.statusLabel }}</sbui-badge>
           <sbui-badge variant="neutral" appearance="soft">{{ r.typeLabel }}</sbui-badge>
         </div>
@@ -36,33 +44,45 @@
           <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
         }
 
-        <dl class="details__facts">
-          <div><dt>نام مشتری</dt><dd>{{ r.customerName }}</dd></div>
-          <div><dt>کد ملی</dt><dd>{{ r.customerCode }}</dd></div>
-          <div><dt>شمارهٔ مشتری</dt><dd>{{ r.customerCif }}</dd></div>
-          <div><dt>موبایل مشتری</dt><dd>{{ r.customerMobile }}</dd></div>
-          <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ amount() }}</dd></div>
-          <div><dt>شعبه</dt><dd>{{ r.branchName || r.branchCode }}</dd></div>
-          <div><dt>تاریخ سررسید</dt><dd>{{ r.dueDate }}</dd></div>
-          <div><dt>تاریخ ثبت</dt><dd>{{ r.registeredAtJalali }}</dd></div>
-          <div><dt>آژانس</dt><dd>{{ r.agencyName }}</dd></div>
-        </dl>
+        <section class="surface details__card" aria-labelledby="details-facts">
+          <h2 id="details-facts" class="section-title">مشخصات درخواست</h2>
+          <dl class="details__facts">
+            <div><dt>نام مشتری</dt><dd>{{ r.customerName }}</dd></div>
+            <div><dt>کد ملی</dt><dd><bdi>{{ r.customerCode }}</bdi></dd></div>
+            <div><dt>شمارهٔ مشتری</dt><dd><bdi>{{ r.customerCif }}</bdi></dd></div>
+            <div><dt>موبایل مشتری</dt><dd><bdi>{{ r.customerMobile }}</bdi></dd></div>
+            <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ amount() }}</dd></div>
+            <div><dt>شعبه</dt><dd>{{ r.branchName || r.branchCode }}</dd></div>
+            <div><dt>تاریخ سررسید</dt><dd><bdi>{{ r.dueDate }}</bdi></dd></div>
+            <div><dt>تاریخ ثبت</dt><dd><bdi>{{ r.registeredAtJalali }}</bdi></dd></div>
+            <div><dt>آژانس</dt><dd>{{ r.agencyName }}</dd></div>
+          </dl>
+        </section>
 
-        <h2>همراهان</h2>
-        @if (companions().length) {
-          <table class="details__table">
-            <thead>
-              <tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr>
-            </thead>
-            <tbody>
-              @for (c of companions(); track c.nationalCode) {
-                <tr><td>{{ c.fullName }}</td><td>{{ c.nationalCode }}</td><td>{{ c.birthDate }}</td><td>{{ c.passportNumber }}</td></tr>
-              }
-            </tbody>
-          </table>
-        } @else {
-          <p>همراهی ثبت نشده است.</p>
-        }
+        <section class="surface details__card" aria-labelledby="details-companions">
+          <h2 id="details-companions" class="section-title">همراهان</h2>
+          @if (companions().length) {
+            <div class="details__table-wrap">
+              <table class="details__table">
+                <thead>
+                  <tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr>
+                </thead>
+                <tbody>
+                  @for (c of companions(); track c.nationalCode) {
+                    <tr>
+                      <td>{{ c.fullName }}</td>
+                      <td><bdi>{{ c.nationalCode }}</bdi></td>
+                      <td><bdi>{{ c.birthDate }}</bdi></td>
+                      <td><bdi>{{ c.passportNumber }}</bdi></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p>همراهی ثبت نشده است.</p>
+          }
+        </section>
 
         <div class="details__actions">
           @if (texts(); as t) {
@@ -87,4 +107,4 @@
       }
     }
   }
-</section>
+</main>

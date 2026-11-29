@@ -1,37 +1,65 @@
-<sbui-my-grid
-  title="پیگیری درخواست‌ها"
-  [columns]="columns"
-  [rowId]="rowId"
-  [dataSource]="dataSource"
-  [filters]="applied()"
-  [labels]="labels"
-  [searchable]="false"
-  [filtersEnabled]="true"
-  [selectable]="false"
-  [exportable]="true"
-  [csvExport]="csvExport"
-  [toolbarActions]="toolbarActions"
-  [rowActions]="rowActions"
-  [showTotalCount]="true"
-  (applyFilters)="apply()"
-  (resetFilters)="reset()"
->
-  <div sbuiMyGridFilters>
-    <sbui-search-filter
-      [search]="draft().name"
-      [filters]="draft()"
-      [fields]="fields"
-      (searchChange)="setName($event)"
-      (filtersChange)="draft.set($event)"
-    />
-    @if (filterProblem()) {
-      <p class="requests__problem" role="alert">{{ filterProblem() }}</p>
-    }
-  </div>
-</sbui-my-grid>
-@if (exporting()) {
-  <p class="requests__note" role="status">در حال ساخت فایل…</p>
-}
-@if (exportProblem()) {
-  <p class="requests__problem" role="alert">{{ exportProblem() }}</p>
-}
+<main class="page">
+  <sbui-page-header
+    title="پیگیری درخواست‌ها"
+    description="درخواست‌های ضمانت‌نامه بازگشت از سفر آژانس خود را جستجو و پیگیری کنید."
+    ariaLabel="مسیر صفحه"
+    [items]="breadcrumbs"
+  />
+
+  <sbui-my-grid
+    title="فهرست درخواست‌ها"
+    [columns]="columns"
+    [rowId]="rowId"
+    [dataSource]="dataSource"
+    [filters]="applied()"
+    [labels]="labels"
+    [searchable]="false"
+    [filtersEnabled]="true"
+    [selectable]="false"
+    [exportable]="true"
+    [csvExport]="csvExport"
+    [toolbarActions]="toolbarActions"
+    [rowActions]="rowActions"
+    [showTotalCount]="true"
+    (applyFilters)="apply()"
+    (resetFilters)="reset()"
+  >
+    <div sbuiMyGridFilters class="stack">
+      <div class="field-grid">
+        <sbui-form-field controlId="flt-tracking" label="کد رهگیری">
+          <sbui-input id="flt-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-name" label="نام مشتری">
+          <sbui-input id="flt-name" autocomplete="off" [ngModel]="draft().name" (ngModelChange)="setFilter('name', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-national-code" label="کد ملی مشتری">
+          <sbui-input id="flt-national-code" inputmode="numeric" autocomplete="off" [ngModel]="draft().nationalCode" (ngModelChange)="setFilter('nationalCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-customer-number" label="شمارهٔ مشتری">
+          <sbui-input id="flt-customer-number" inputmode="numeric" autocomplete="off" [ngModel]="draft().customerNumber" (ngModelChange)="setFilter('customerNumber', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-type" label="نوع درخواست">
+          <sbui-select id="flt-type" placeholder="همه" [options]="typeOptions" [ngModel]="draft().type || null" (ngModelChange)="setFilter('type', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-from" label="ثبت از تاریخ">
+          <sbui-date-picker id="flt-from" label="ثبت از تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setFilter('registeredFrom', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-to" label="ثبت تا تاریخ">
+          <sbui-date-picker id="flt-to" label="ثبت تا تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredTo" (ngModelChange)="setFilter('registeredTo', $event)" />
+        </sbui-form-field>
+      </div>
+      @if (filterProblem()) {
+        <p class="problem" role="alert">{{ filterProblem() }}</p>
+      }
+    </div>
+  </sbui-my-grid>
+
+  @if (exporting()) {
+    <p role="status">در حال ساخت فایل…</p>
+  }
+  @if (exportProblem()) {
+    <p class="problem" role="alert">{{ exportProblem() }}</p>
+  }
+
+  <app-register-request-dialog [open]="registerOpen()" (closed)="closeRegister()" (registered)="registered()" />
+</main>

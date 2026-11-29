@@ -1,5 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
+import { Router } from '@angular/router';
 import { NEVER, firstValueFrom, of, throwError } from 'rxjs';
 import { AgencyRequestsApi, emptyFilters } from '../../api/agency-requests.api';
 import { FileSaver } from '../../shared/download';
@@ -18,7 +19,7 @@ function setup(api: Partial<AgencyRequestsApi>) {
 }
 
 const query = { page: 2, pageSize: 10, sort: null, search: '', filters: emptyFilters };
-const exportContext = { rows: [], columns: [], query, fileName: 'requests.csv', selectedOnly: false };
+const exportContext = { rows: [], columns: [], query, fileName: 'درخواست‌ها.csv', selectedOnly: false };
 
 describe('RequestsPage', () => {
   it('loads a page through the API and maps it for the grid', async () => {
@@ -41,23 +42,19 @@ describe('RequestsPage', () => {
     expect(page.filterProblem()).toBe('');
   });
 
-  it('refuses a bad date and keeps the last applied filters', () => {
+  it('refuses a backwards date range and keeps the last applied filters', () => {
     const page = setup({});
-    page.draft.set({ ...emptyFilters, registeredFrom: 'yesterday' });
+    page.draft.set({ ...emptyFilters, registeredFrom: '2026-12-01', registeredTo: '2026-11-01' });
     page.apply();
     expect(page.filterProblem()).toContain('تاریخ');
     expect(page.applied()).toEqual(emptyFilters);
   });
 
-  it('uses the search box as the name filter', () => {
-    const page = setup({});
-    page.setName('علی');
-    expect(page.draft().name).toBe('علی');
-  });
+it('stores a changed filter field, and an empty value as blank', () => {    const page = setup({});    page.setFilter('name', 'علی');    page.setFilter('type', 'REVOCATION');    expect(page.draft()).toMatchObject({ name: 'علی', type: 'REVOCATION' });    page.setFilter('type', null);    page.setFilter('name', undefined);    expect(page.draft()).toMatchObject({ name: '', type: '' });  });  it('opens the registration dialog from the toolbar and closes it again', () => {    const page = setup({});    page.toolbarActions[0].handler?.();    expect(page.registerOpen()).toBe(true);    page.closeRegister();    expect(page.registerOpen()).toBe(false);  });  it('does not fail when a request is registered before the grid exists', () => {    expect(() => setup({}).registered()).not.toThrow();  });  it('opens a request from its row action', () => {    const page = setup({});    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);    page.rowActions[0].handler?.({ id: 'r7', trackingCode: 'T' });    expect(navigate).toHaveBeenCalledWith('/requests/r7');    expect(page.rowActions[0].ariaLabel).toBeTruthy();  });
 
   it('resets draft, applied filters and the message', () => {
     const page = setup({});
-    page.draft.set({ ...emptyFilters, registeredFrom: 'x' });
+    page.draft.set({ ...emptyFilters, registeredFrom: '2026-12-01', registeredTo: '2026-11-01' });
     page.apply();
     page.reset();
     expect(page.draft()).toEqual(emptyFilters);
@@ -77,7 +74,7 @@ describe('RequestsPage', () => {
     const page = setup({ exportCsv });
     page.csvExport.handler?.(exportContext);
     expect(exportCsv).toHaveBeenCalledWith(emptyFilters);
-    expect(save).toHaveBeenCalledWith(blob, 'requests.csv');
+    expect(save).toHaveBeenCalledWith(blob, 'درخواست‌ها.csv');
     expect(page.exporting()).toBe(false);
   });
 

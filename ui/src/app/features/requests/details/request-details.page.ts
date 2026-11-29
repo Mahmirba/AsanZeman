@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
+import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
 import { AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent } from '@sbui/ui';
 import { AgencyRequestDetailsApi, CancelResult, RequestDetails } from '../../../api/agency-requests.api';
 import { problemDetail } from '../../../shared/problem';
@@ -11,21 +12,25 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
 const rials = new Intl.NumberFormat('fa-IR');
 
+export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'پیگیری درخواست‌ها' }, { label: 'جزئیات درخواست' }];
+
 /** One request of the agency, with its companions, and the cancel / revoke action (SRS UC-AZS-13). */
 @Component({
   selector: 'app-request-details-page',
   standalone: true,
-  imports: [RouterLink, AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent],
+  imports: [RouterLink, PageHeaderComponent, AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent],
   templateUrl: './request-details.page.html',
   styles: [
-    '.details { display: grid; gap: 1rem; max-width: 52rem; margin-inline: auto; padding: 1rem; }',
-    '.details__head { display: flex; gap: 0.75rem; align-items: center; flex-wrap: wrap; }',
-    '.details__facts { display: grid; gap: 0.5rem 1.5rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin: 0; }',
-    '.details__facts dt { color: var(--sbui-text-secondary, #667085); font-size: 0.875rem; }',
-    '.details__facts dd { margin: 0 0 0.25rem; }',
+    '.details__head { display: flex; gap: var(--sbui-space-2); align-items: center; flex-wrap: wrap; }',
+    '.details__card { padding: var(--sbui-layout-card-gap); }',
+    '.details__facts { display: grid; gap: var(--sbui-space-3) var(--sbui-space-6); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); margin: 0; }',
+    '.details__facts dt { color: var(--sbui-color-gray-600); font-size: var(--sbui-font-size-sm); }',
+    '.details__facts dd { margin: 0; }',
+    '.details__table-wrap { overflow-x: auto; }',
     '.details__table { width: 100%; border-collapse: collapse; }',
-    '.details__table th, .details__table td { text-align: start; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--sbui-border-default, #d0d5dd); }',
-    '.details__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }',
+    '.details__table th, .details__table td { text-align: start; padding: var(--sbui-space-2) var(--sbui-space-3); border-bottom: 1px solid var(--sbui-color-gray-200); }',
+    '.details__actions { display: flex; gap: var(--sbui-space-2); flex-wrap: wrap; }',
+    '.section-title { margin: 0 0 var(--sbui-space-3); font-size: var(--sbui-font-size-md); }',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -41,7 +46,9 @@ export class RequestDetailsPage {
   readonly problem = signal('');
   readonly outcome = signal<CancelResult | null>(null);
 
+  readonly breadcrumbs = breadcrumbs;
   readonly request = computed(() => this.details()?.request ?? null);
+  readonly title = computed(() => (this.request()?.trackingCode ? `درخواست ${this.request()?.trackingCode}` : 'جزئیات درخواست'));
   readonly companions = computed(() => this.details()?.companions ?? []);
   readonly action = computed(() => {
     const request = this.request();

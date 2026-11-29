@@ -2,14 +2,14 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../features/authentication/current-user.store';
-import { isJalaliDate, normalizeDigits } from '../shared/jalali';
+import { isoToJalali, normalizeDigits } from '../shared/jalali';
 import type { components } from './schema';
 
 export type RequestSummary = components['schemas']['RequestSummary'];
 export type RequestPage = components['schemas']['RequestPage'];
 export type RequestType = NonNullable<RequestSummary['type']>;
 
-/** The tracking-list filters (GET /agency/requests). Empty strings mean "no filter". */
+/** The tracking-list filters (GET /agency/requests). Empty strings mean 'no filter'. */
 export interface AgencyRequestFilters extends Record<string, string | undefined> {
   nationalCode: string;
   customerNumber: string;
@@ -33,21 +33,24 @@ export const emptyFilters: AgencyRequestFilters = {
 const textFilters = ['nationalCode', 'customerNumber', 'trackingCode', 'name'] as const;
 const dateFilters = ['registeredFrom', 'registeredTo'] as const;
 
-/** A Persian message for the first filter the backend would refuse, or null when all are fine. */
+/** A Persian message when the date range is backwards, or null when the filters are fine. Dates are picker days (`yyyy-MM-dd`). */
 export function filterError(filters: AgencyRequestFilters): string | null {
-  for (const key of dateFilters) {
-    const value = filters[key].trim();
-    if (value && !isJalaliDate(value)) return 'تاریخ را به صورت سال/ماه/روز و شمسی وارد کنید؛ مثلاً ۱۴۰۵/۰۹/۱۵.';
-  }
-  return null;
+  const { registeredFrom, registeredTo } = filters;
+  return registeredFrom && registeredTo && registeredFrom > registeredTo
+    ? 'تاریخ شروع نباید بعد از تاریخ پایان باشد.'
+    : null;
 }
 
-/** Query parameters for the list and the CSV export; blanks are dropped and digits are made Latin. */
+/** Query parameters for the list and the CSV export: blanks are dropped, digits are Latin, picker days become Jalali. */
 export function toParams(filters: AgencyRequestFilters, paging?: { page: number; size: number }): HttpParams {
   let params = new HttpParams();
-  for (const key of [...textFilters, ...dateFilters]) {
+  for (const key of textFilters) {
     const value = normalizeDigits(filters[key].trim());
     if (value) params = params.set(key, value);
+  }
+  for (const key of dateFilters) {
+    const jalali = isoToJalali(filters[key]);
+    if (jalali) params = params.set(key, jalali);
   }
   if (filters.type) params = params.append('type', filters.type);
   // The grid counts pages from 1; the API counts from 0.

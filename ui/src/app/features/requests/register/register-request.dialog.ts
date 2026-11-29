@@ -1,8 +1,7 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
 import { AutocompleteComponent, DatePickerComponent, FormFieldComponent, InputComponent } from '@sbui/forms';
-import { ButtonComponent } from '@sbui/ui';
+import { BadgeComponent, ButtonComponent, IconComponent, ModalComponent } from '@sbui/ui';
 import { AgencyRegistrationApi, LookupCustomer, RegisteredRequest } from '../../../api/agency-registration.api';
 import { normalizeDigits } from '../../../shared/jalali';
 import { problemDetail } from '../../../shared/problem';
@@ -41,25 +40,31 @@ export function fieldError(control: { touched: boolean; errors: Record<string, u
   return key ? messages[key] : '';
 }
 
-/** Registration of an issuance request (SRS UC-AZS-8, D52): look the customer up, then fill the request and send it. */
+/**
+ * Registration of an issuance request (SRS UC-AZS-8, D52) in a dialog over the list: look the customer up,
+ * then fill the request and send it. `registered` fires as soon as the server accepts it, so the list behind the
+ * dialog can refresh; `closed` fires when the user leaves the dialog.
+ */
 @Component({
-  selector: 'app-register-request-page',
+  selector: 'app-register-request-dialog',
   standalone: true,
-  imports: [ReactiveFormsModule, RouterLink, FormFieldComponent, InputComponent, AutocompleteComponent, DatePickerComponent, ButtonComponent],
-  templateUrl: './register-request.page.html',
+  imports: [ReactiveFormsModule, FormFieldComponent, InputComponent, AutocompleteComponent, DatePickerComponent, ButtonComponent, BadgeComponent, IconComponent, ModalComponent],
+  templateUrl: './register-request.dialog.html',
   styles: [
-    '.register { display: grid; gap: 1rem; max-width: 52rem; margin-inline: auto; padding: 1rem; }',
-    '.register__row { display: grid; gap: 0.75rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }',
-    '.register__card { border: 1px solid var(--sbui-border-default, #d0d5dd); border-radius: 0.5rem; padding: 0.75rem 1rem; }',
-    '.register__problem { color: var(--sbui-text-danger); }',
-    '.register__actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }',
+    '.companion { display: grid; gap: var(--sbui-space-4); padding: var(--sbui-space-4); border: 1px solid var(--sbui-color-gray-200); border-radius: var(--sbui-radius-lg); margin: 0; }',
+    '.customer-card { display: grid; gap: var(--sbui-space-1); padding: var(--sbui-space-4); border: 1px solid var(--sbui-color-gray-200); border-radius: var(--sbui-radius-lg); }',
+    '.lookup-row { display: grid; gap: var(--sbui-space-4); grid-template-columns: minmax(0, 1fr) auto; align-items: end; }',
+    '.section-title { margin: 0; font-size: var(--sbui-font-size-md); }',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class RegisterRequestPage {
+export class RegisterRequestDialog {
   private readonly fb = inject(NonNullableFormBuilder);
   private readonly api = inject(AgencyRegistrationApi);
-  private readonly router = inject(Router);
+
+  readonly open = input(false);
+  readonly closed = output<void>();
+  readonly registered = output<void>();
 
   readonly today = todayIso();
   readonly maxCompanions = MAX_COMPANIONS;
@@ -79,7 +84,7 @@ export class RegisterRequestPage {
   readonly lookupProblem = signal('');
   readonly submitting = signal(false);
   readonly submitProblem = signal('');
-  readonly registered = signal<RegisteredRequest | null>(null);
+  readonly result = signal<RegisteredRequest | null>(null);
   readonly companionCount = signal(0);
 
   readonly branchSearch = (query: string) => this.api.branches(query);
@@ -142,8 +147,9 @@ export class RegisterRequestPage {
     this.submitting.set(true);
     this.api.register(toRegisterBody(value)).subscribe({
       next: (result) => {
-        this.registered.set(result);
+        this.result.set(result);
         this.submitting.set(false);
+        this.registered.emit();
       },
       error: (error: unknown) => {
         this.submitProblem.set(problemDetail(error) ?? 'ثبت درخواست ممکن نشد. بعداً دوباره تلاش کنید.');
@@ -152,18 +158,21 @@ export class RegisterRequestPage {
     });
   }
 
-  /** Back to an empty form after a successful registration. */
-  another(): void {
+  /** Back to an empty form (after a registration, or when the dialog is left). */
+  reset(): void {
     this.companions.clear();
     this.companionCount.set(0);
     this.form.reset();
     this.customer.set(null);
-    this.registered.set(null);
+    this.result.set(null);
     this.submitProblem.set('');
     this.lookupProblem.set('');
   }
 
-  backToList(): Promise<boolean> {
-    return this.router.navigateByUrl('/requests');
+  /** Leave the dialog. A finished registration starts the next one from an empty form; a draft is kept. */
+  close(): void {
+    if (this.submitting()) return;
+    if (this.result()) this.reset();
+    this.closed.emit();
   }
 }

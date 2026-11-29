@@ -214,3 +214,77 @@ main {
   display: grid;
   gap: var(--sbui-layout-card-gap);
 }
+
+/* Dialog layout used by modal forms (same blocks as the sbui master-data template). */
+.modal-dialog {
+  display: grid;
+  gap: var(--sbui-space-6);
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.modal-dialog h2,
+.modal-dialog p {
+  margin: 0;
+}
+
+.modal-dialog .stack {
+  display: grid;
+  gap: var(--sbui-space-2);
+}
+
+.modal-dialog__header {
+  display: grid;
+  gap: var(--sbui-space-4);
+  min-height: 0;
+  padding-inline-end: calc(var(--sbui-control-height-md) + var(--sbui-space-4));
+}
+
+.modal-dialog__body {
+  min-inline-size: 0;
+  padding: var(--sbui-space-1);
+}
+
+.modal-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sbui-space-2-5);
+  min-width: 0;
+  padding-top: var(--sbui-space-4);
+  border-top: 1px solid var(--sbui-color-gray-200);
+}
+
+.modal-dialog__actions > sbui-button {
+  min-width: 8rem;
+}
+
+@media (max-width: 760px) {
+  .modal-dialog__actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .modal-dialog__actions sbui-button,
+  .modal-dialog__actions sbui-button .sbui-button {
+    width: 100%;
+  }
+
+  .modal-dialog__header {
+    padding-inline-end: calc(var(--sbui-control-height-md) + var(--sbui-space-2));
+  }
+}
+
+/* A responsive set of form fields: as many columns as fit, never narrower than 14rem. */
+.field-grid {
+  display: grid;
+  gap: var(--sbui-layout-control-group-gap, var(--sbui-space-4));
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  align-items: start;
+}
+
+.problem {
+  margin: 0;
+  color: var(--sbui-text-danger);
+}
