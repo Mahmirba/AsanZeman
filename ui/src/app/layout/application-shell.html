@@ -78,16 +78,16 @@
       </div>
         <div class="app-shell__user">
           <sbui-popover #profileMenu placement="block-end-end" (openChange)="focusProfileMenu($event)">
-            <sbui-button sbuiPopoverTrigger class="app-shell__profile-trigger" variant="ghost" size="lg" type="button" [ariaLabel]="'حساب کاربری ' + (currentUser()?.displayName ?? 'مهمان')">
+            <sbui-button sbuiPopoverTrigger class="app-shell__profile-trigger" variant="ghost" size="lg" type="button" [ariaLabel]="'حساب کاربری ' + (agencyName())">
               <sbui-avatar [initials]="userInitials() || 'م'" size="sm" />
-              <span class="app-shell__user-name">{{ currentUser()?.displayName ?? 'مهمان' }}</span>
+              <span class="app-shell__user-name">{{ agencyName() }}</span>
               <sbui-icon class="app-shell__profile-chevron" name="chevron-left" size="sm" />
             </sbui-button>
             <div sbuiPopoverContent class="app-shell__profile-menu" role="group" aria-label="حساب کاربری">
               <div class="app-shell__profile-identity">
-                <strong>{{ currentUser()?.displayName ?? 'مهمان' }}</strong>
-                @if (currentUser(); as user) {
-                  <bdi>{{ user.email }}</bdi>
+                <strong>{{ agencyName() }}</strong>
+                @if (agencyCode(); as code) {
+                  <bdi>کد آژانس: {{ code }}</bdi>
                 }
               </div>
               @if (currentUser()) {

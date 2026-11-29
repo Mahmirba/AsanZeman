@@ -4,6 +4,7 @@ import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { Router, NavigationEnd, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { IconComponent, ButtonComponent, AvatarComponent, PopoverComponent, PopoverTriggerDirective } from '@sbui/ui';
 import { CurrentUserStore, AccessControl } from '../features/authentication/current-user.store';
+import { AgencyProfileStore } from '../api/agency-profile.store';
 import { filterApplicationShellNavigation } from '@sbui/templates';
 import { primaryNavigation, productIdentity, systemName } from './navigation';
 
@@ -106,15 +107,25 @@ export class ApplicationShell {
 
   private readonly auth = inject(CurrentUserStore);
   readonly currentUser = this.auth.currentUser;
-  readonly userInitials = computed(() => {
-    const user = this.currentUser();
-    return user?.displayName
-      .split(/\s+/u)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() ?? '')
-      .join('') ?? '';
+  private readonly agencyProfile = inject(AgencyProfileStore);
+  /** Load the agency's name and code after sign-in, and forget them at sign-out. */
+  private readonly syncProfile = effect(() => {
+    if (this.auth.authenticated()) this.agencyProfile.ensureLoaded();
+    else this.agencyProfile.clear();
   });
+  /** The agency's own name once the profile is loaded; until then the name from the token. */
+  readonly agencyName = computed(() => this.agencyProfile.profile()?.name || this.currentUser()?.displayName || 'مهمان');
+  readonly agencyCode = computed(() => this.agencyProfile.profile()?.code ?? '');
+  readonly userInitials = computed(() =>
+    this.currentUser()
+      ? this.agencyName()
+          .split(/\s+/u)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((part) => part[0]?.toUpperCase() ?? '')
+          .join('')
+      : '',
+  );
 
   private readonly profileLogout = viewChild('profileLogout', { read: ElementRef<HTMLElement> });
 
