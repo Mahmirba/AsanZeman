@@ -97,6 +97,7 @@ ci/scan-dependencies.sh                  # Trivy scan of the runtime dependencie
 cd ../deploy && docker compose up -d     # local Oracle Free only (needs deploy/.env); the app runs on the host
 java deploy/fake/FakeServices.java       # fake external services on :8089 (config: copy deploy/application.local.example.properties)
 cd ui && npm install && npm start        # the Angular UI on :4200, /api proxied to :8080 (ui/README.md); npm test; npm run e2e
+bash deploy/seed/seed-demo.sh           # demo requests in every status through the real API (needs the app, the fakes and deploy/oracle/seed_agency.sql)
 ```
 
 Layout on disk: `backend/` (Maven project), `backend/db/dba` and `backend/db/undo` (DBA scripts), `deploy/` (local Oracle compose, fake services, WireMock stubs, `vm/` systemd unit and server properties for D55), `docs/` (architecture, OpenAPI), `.github/workflows/ci.yml`.
