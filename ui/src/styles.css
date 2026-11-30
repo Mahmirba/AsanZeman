@@ -261,8 +261,14 @@ main {
   border-top: 1px solid var(--sbui-color-gray-200);
 }
 
+/* The host is 8rem wide but the library's inner button only wraps its label, so it sat at one side of the host and
+   missed the dialog's edge; make the visible button fill the host. */
 .modal-dialog__actions > sbui-button {
   min-width: 8rem;
+}
+
+.modal-dialog__actions > sbui-button .sbui-button {
+  inline-size: 100%;
 }
 
 @media (max-width: 760px) {
@@ -347,4 +353,13 @@ main {
 
 .sbui-my-grid .sbui-table th:last-child {
   background-color: var(--sbui-color-gray-50);
+}
+
+/* Scrollbars: the same thin, token-coloured look sbui gives its own scrollers (select list, tabs). */
+.sbui-my-grid .sbui-table__scroller,
+.sbui-modal__content,
+.modal-dialog__body,
+.details__table-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sbui-select-border-hover) transparent;
 }
