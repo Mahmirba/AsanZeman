@@ -124,6 +124,48 @@ const done = await page.evaluate(() => document.querySelector('app-customer-requ
 check('a passing customer is told the inquiries succeeded', done.includes('با موفقیت انجام شد'));
 check('every inquiry shows its result', (await page.evaluate(() => [...document.querySelectorAll('.inquiry__item')].filter((i) => /تأیید شد/.test(i.textContent)).length)) === 9);
 
+// --- the collateral step: 20 % cash from the first deposit, the pledge on the expensive one (the fake Yaghut has D-100, D-200, D-300)
+await page.waitForSelector('app-collateral-panel .collateral__item', { timeout: 20000 });
+await shot('c4b-collateral');
+const lists = () => page.evaluate(() => [...document.querySelectorAll('app-collateral-panel .collateral__list')].map((ul) => [...ul.querySelectorAll('li')].map((li) => li.textContent.replace(/\s+/g, ' ').trim())));
+const [cashRows, pledgeRows] = await lists();
+check('cash lists only the deposits that may give cash', cashRows.length === 2 && !cashRows.some((r) => r.includes('D-300')), JSON.stringify(cashRows));
+check('the pledge list has every deposit', pledgeRows.length === 3, JSON.stringify(pledgeRows));
+const calculateDisabled = () => page.evaluate(() => [...document.querySelectorAll('app-collateral-panel button')].find((b) => b.textContent.includes('محاسبهٔ وثیقه'))?.disabled);
+check('the calculation is not offered before deposits are chosen', await calculateDisabled());
+const tick = (listIndex, rowIndex) => page.evaluate((listIndex, rowIndex) => {
+  const input = document.querySelectorAll('app-collateral-panel .collateral__list')[listIndex].querySelectorAll('li')[rowIndex].querySelector('input[type=checkbox]');
+  input?.click();
+  return !!input;
+}, listIndex, rowIndex);
+check('ticks a cash deposit', await tick(0, 0));
+check('ticks a pledge deposit', await tick(1, 2));
+await sleep(300);
+check('the calculation is offered once the choice is complete', !(await calculateDisabled()));
+await clickText('app-collateral-panel', 'محاسبهٔ وثیقه');
+await page.waitForFunction(() => document.querySelectorAll('app-collateral-panel tbody tr').length > 0, { timeout: 20000 });
+await shot('c4c-collateral-result');
+const calculated = await page.evaluate(() => [...document.querySelectorAll('app-collateral-panel tbody tr')].map((tr) => tr.textContent.replace(/\s+/g, ' ').trim()));
+check('the result lists a cash row and a pledge row', calculated.some((r) => r.includes('وجه نقد')) && calculated.some((r) => r.includes('توثیق سپرده')), JSON.stringify(calculated));
+check('the expensive pledge carries the 1.05 factor', calculated.some((r) => r.includes('توثیق سپرده') && r.includes('۱٫۰۵')));
+
+// --- send to the branch, after a confirmation
+check('asks to send the request to the branch', await clickText('app-collateral-panel', 'ارسال درخواست به شعبه'));
+await sleep(600);
+await shot('c4d-confirm');
+check('confirms the sending', await page.evaluate(() => {
+  const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'ارسال درخواست' && !x.disabled);
+  b?.click();
+  return !!b;
+}));
+await page.waitForFunction(() => document.querySelector('app-customer-request-dialog sbui-alert[role=status]')?.textContent.includes('به شعبه ارسال شد'), { timeout: 20000 });
+await sleep(800);
+await shot('c4e-sent');
+check('the dialog shows the new status and the collateral step is gone', (await text()).includes('در انتظار بررسی شعبه') && !(await page.$('app-collateral-panel')));
+await clickText('app-customer-request-dialog', 'بستن');
+await sleep(1500);
+check('the list behind shows the request waiting for the branch', (await text()).includes('در انتظار بررسی شعبه'));
+
 // --- a customer who is blacklisted: the run rejects the request and the list shows it
 await page.evaluate(() => sessionStorage.clear());
 await signIn('1000000214');

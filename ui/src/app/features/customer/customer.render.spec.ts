@@ -115,6 +115,40 @@ describe('customer requests page (rendered)', () => {
   });
 });
 
+describe('collateral step (rendered)', () => {
+  it('shows the cash share, both deposit lists and no English words once the inquiries passed', async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: CustomerRequestsApi,
+          useValue: {
+            details: () => of({ request: summary, companions: [] }),
+            startInquiries: () => of({ runId: 'x', status: 'FINISHED', decision: 'PROCEED', inquiries: [] }),
+            deposits: () =>
+              of([
+                { number: 'D-100', priceClass: 'CHEAP', availableBalance: 5000000000, allowedFor: ['CASH', 'PLEDGE'] },
+                { number: 'D-300', priceClass: 'EXPENSIVE', availableBalance: 3000000000, allowedFor: ['PLEDGE'] },
+              ]),
+          },
+        },
+      ],
+    });
+    const fixture = TestBed.createComponent(CustomerRequestDialog);
+    fixture.componentRef.setInput('requestId', 'r1');
+    await settle(fixture);
+    fixture.componentInstance.start();
+    await settle(fixture);
+    await settle(fixture);
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.querySelector('app-collateral-panel')).not.toBeNull();
+    const text = html.textContent ?? '';
+    for (const label of ['انتخاب وثیقه', 'سهم وجه نقد', 'سپرده‌های وجه نقد', 'سپرده‌های توثیق', 'محاسبهٔ وثیقه']) expect(text).toContain(label);
+    expect(html.querySelectorAll('.collateral__item').length).toBeGreaterThanOrEqual(3); // one cash row, two pledge rows
+    expect(visibleLatinWords(html)).toEqual([]);
+    fixture.componentInstance.close();
+  });
+});
+
 describe('customer request dialog (rendered)', () => {
   it('lists all nine inquiries once a run has started', async () => {
     TestBed.configureTestingModule({

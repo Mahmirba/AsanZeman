@@ -3,10 +3,11 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { AlertComponent, BadgeComponent, ButtonComponent, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { Subscription, switchMap, takeWhile, timer } from 'rxjs';
 import { RequestDetails } from '../../../api/agency-requests.api';
-import { CustomerRequestsApi, InquiryRun } from '../../../api/customer-requests.api';
+import { CustomerRequestsApi, InquiryRun, SubmitResult } from '../../../api/customer-requests.api';
 import { formatRials } from '../../../shared/amount';
 import { problemDetail } from '../../../shared/problem';
 import { statusVariant } from '../../requests/details/request-details.model';
+import { CollateralPanel } from './collateral.panel';
 import { canInquire, inquiryRows, resultTexts, resultVariants, runIsOver, runMessage } from './inquiry.model';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
@@ -21,7 +22,7 @@ export const POLL_MILLISECONDS = 1500;
 @Component({
   selector: 'app-customer-request-dialog',
   standalone: true,
-  imports: [AlertComponent, BadgeComponent, ButtonComponent, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent],
+  imports: [AlertComponent, BadgeComponent, ButtonComponent, CollateralPanel, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent],
   templateUrl: './customer-request.dialog.html',
   styles: [
     '.inquiry__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sbui-space-2); }',
@@ -46,6 +47,8 @@ export class CustomerRequestDialog {
   readonly run = signal<InquiryRun | null>(null);
   readonly starting = signal(false);
   readonly problem = signal('');
+  /** The request was sent to the branch from this dialog. */
+  readonly sent = signal<SubmitResult | null>(null);
 
   readonly request = computed(() => this.details()?.request ?? null);
   readonly companions = computed(() => this.details()?.companions ?? []);
@@ -73,6 +76,7 @@ export class CustomerRequestDialog {
         this.run.set(null);
         this.problem.set('');
         this.starting.set(false);
+        this.sent.set(null);
         this.details.set(null);
         if (id !== null) this.load();
       });
@@ -113,6 +117,14 @@ export class CustomerRequestDialog {
         if (error instanceof HttpErrorResponse && error.status === 409) this.load();
       },
     });
+  }
+
+  /** The collateral was chosen and the request went to the branch: show its new status and refresh the list. */
+  submitted(result: SubmitResult): void {
+    this.sent.set(result);
+    this.stopPolling();
+    this.load();
+    this.changed.emit();
   }
 
   private poll(requestId: string, runId: string): void {

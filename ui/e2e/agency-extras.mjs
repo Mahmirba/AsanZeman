@@ -52,13 +52,27 @@ const resp = await exp;
 check('export file is requested and answered 200 as text/csv', !!resp && resp.status() === 200 && (resp.headers()['content-type'] ?? '').includes('text/csv'), resp ? `${resp.status()} ${resp.headers()['content-type']}` : 'no response');
 
 // revocation from an issued request
-const issued = await page.evaluate(() => {
-  const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ضمانت‌نامه صادر شده'));
-  if (!row) return false;
-  [...row.querySelectorAll('button')].find((b) => b.textContent.includes('مشاهده'))?.click();
-  return true;
-});
-check('an issued request is on the first page', issued);
+// (the demo data keeps growing - the customer flow registers requests too - so look through the pages, newest first)
+let issued = false;
+for (let pageNumber = 1; pageNumber <= 10 && !issued; pageNumber++) {
+  issued = await page.evaluate(() => {
+    const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ضمانت‌نامه صادر شده'));
+    if (!row) return false;
+    [...row.querySelectorAll('button')].find((b) => b.textContent.includes('مشاهده'))?.click();
+    return true;
+  });
+  if (!issued) {
+    const next = await page.evaluate(() => {
+      const b = document.querySelector('sbui-my-grid button[aria-label="صفحه بعد"]');
+      if (!b || b.disabled) return false;
+      b.click();
+      return true;
+    });
+    if (!next) break;
+    await sleep(1200);
+  }
+}
+check('an issued request is in the list', issued);
 await sleep(1500);
 check('issued request offers "ثبت درخواست ابطال"', (await text()).includes('ثبت درخواست ابطال'));
 await click('app-request-details-dialog .modal-dialog__actions', 'ثبت درخواست ابطال'); await sleep(800);

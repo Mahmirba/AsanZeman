@@ -43,7 +43,7 @@ against the fake Notifier). Against the fakes, customer `1000000011` passes ever
 |---|---|
 | Sign in | Two steps: `POST /auth/customer/login` (password, ARcaptcha) then `POST /auth/customer/otp/verify` (the 4-digit code, with a countdown). One 30-minute token, **no refresh token** (D7, D53): a 401 ends the session |
 | My requests | `GET /customer/requests`; the contract has no paging, so the grid pages on screen |
-| Request and inquiries | A modal over the list: facts, companions, and while the request waits (`REGISTERED_AT_AGENCY`) the inquiries: start, poll, the nine results, the decision (proceed / blocked, nobody rejected / rejected) |
+| Request and inquiries | A modal over the list: facts, companions, and while the request waits (`REGISTERED_AT_AGENCY`) the inquiries (start, poll, the nine results, the decision: proceed / blocked, nobody rejected / rejected), then the collateral (cash share, deposits for cash and pledge, the backend's calculation) and sending the request to the branch |
 
 The role in the token picks the menu, the sign-in path and the home page; a user of one panel who opens the other's URL is
 sent to their own.
@@ -70,7 +70,7 @@ sent to their own.
 
 - **ARcaptcha**: `src/app/features/authentication/arcaptcha.ts` sends a fixed development token, which the fake
   backend accepts. Production needs the bank's ARcaptcha widget and the site key for the agency panel.
-- The customer panel stops at the inquiries: the collateral step has no API yet.
+- A customer who comes back to a request after the inquiries passed starts them again (a passed inquiry is reused for an hour): the deposits are only offered after a passing run, so the panel does not read them speculatively.
 - The file export is built by the backend (its column titles and file format are the backend's).
 
 Durable generation metadata is in `.sbui/manifest.json`.

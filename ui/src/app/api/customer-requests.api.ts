@@ -9,6 +9,45 @@ export type InquiryRun = components['schemas']['InquiryRun'];
 export type InquiryType = InquiryRun['inquiries'][number]['type'];
 export type InquiryResult = InquiryRun['inquiries'][number];
 
+/** A deposit the customer may offer (GET /customer/requests/{id}/deposits); `allowedFor` lists what it may be used for. */
+export interface Deposit {
+  readonly number: string;
+  readonly priceClass: 'CHEAP' | 'EXPENSIVE';
+  /** Whole rials, read live and never stored. */
+  readonly availableBalance: number;
+  readonly allowedFor: readonly ('CASH' | 'PLEDGE')[];
+}
+
+/** POST /customer/requests/{id}/collateral body: the cash share (20 to 100, steps of 10) and the deposits, in the order selected. */
+export interface CollateralChoice {
+  readonly cashPercent: number;
+  readonly cashDeposits: readonly string[];
+  readonly pledgeDeposits: readonly string[];
+}
+
+export interface CollateralAllocation {
+  readonly depositNumber?: string;
+  readonly kind?: 'CASH' | 'PLEDGE';
+  readonly priceClass?: 'CHEAP' | 'EXPENSIVE';
+  readonly sharePercent?: number;
+  readonly factor?: number;
+  readonly allocated?: number;
+  readonly collateral?: number;
+}
+
+/** The calculated and saved collateral. */
+export interface CollateralResult {
+  readonly cash: number;
+  readonly pledgeBase: number;
+  readonly totalCollateral: number;
+  readonly allocations: readonly CollateralAllocation[];
+}
+
+export interface SubmitResult {
+  readonly status: 'PENDING_BRANCH_REVIEW';
+  readonly statusLabel: string;
+}
+
 /** The customer's own requests. The customer is the token's subject, never a parameter. */
 @Injectable({ providedIn: 'root' })
 export class CustomerRequestsApi {
@@ -33,5 +72,20 @@ export class CustomerRequestsApi {
     return this.http.get<InquiryRun>(
       `${this.api}/customer/requests/${encodeURIComponent(requestId)}/inquiries/${encodeURIComponent(runId)}`,
     );
+  }
+
+  /** The deposits the customer may offer, with their balances now. 409 unless every inquiry passed. */
+  deposits(requestId: string): Observable<Deposit[]> {
+    return this.http.get<Deposit[]>(`${this.api}/customer/requests/${encodeURIComponent(requestId)}/deposits`);
+  }
+
+  /** Calculate from today's balances and save the choice (it replaces any earlier one). */
+  chooseCollateral(requestId: string, choice: CollateralChoice): Observable<CollateralResult> {
+    return this.http.post<CollateralResult>(`${this.api}/customer/requests/${encodeURIComponent(requestId)}/collateral`, choice);
+  }
+
+  /** Send the request to the branch. */
+  submit(requestId: string): Observable<SubmitResult> {
+    return this.http.post<SubmitResult>(`${this.api}/customer/requests/${encodeURIComponent(requestId)}/submit`, {});
   }
 }

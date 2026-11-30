@@ -15,7 +15,8 @@ const finished = (decision: 'PROCEED' | 'BLOCKED' | 'REJECT'): InquiryRun => ({
 });
 
 function setup(api: Record<string, unknown>) {
-  TestBed.configureTestingModule({ providers: [{ provide: CustomerRequestsApi, useValue: api }] });
+  // the collateral step (shown after a passing run) reads the deposits; these tests are not about it
+  TestBed.configureTestingModule({ providers: [{ provide: CustomerRequestsApi, useValue: { deposits: () => of([]), ...api } }] });
   const fixture = TestBed.createComponent(CustomerRequestDialog);
   fixture.componentRef.setInput('requestId', 'r1');
   fixture.detectChanges();
@@ -85,6 +86,23 @@ describe('CustomerRequestDialog', () => {
     dialog.start();
     expect(dialog.problem()).toBe('چند ثانیه دیگر دوباره تلاش کنید.');
     expect(dialog.running()).toBe(false);
+  });
+
+  it('moves on to the collateral once the inquiries passed, and shows the new status after sending', () => {
+    let status = 'REGISTERED_AT_AGENCY';
+    const detailsCall = vi.fn(() => of(details(status)));
+    const dialog = setup({ details: detailsCall, startInquiries: () => of(finished('PROCEED')) });
+    const changed = vi.fn();
+    dialog.changed.subscribe(changed);
+    expect(dialog.decision()).toBeNull();
+    dialog.start();
+    expect(dialog.decision()).toBe('PROCEED');
+    status = 'PENDING_BRANCH_REVIEW';
+    dialog.submitted({ status: 'PENDING_BRANCH_REVIEW', statusLabel: 'در انتظار بررسی شعبه' });
+    expect(dialog.sent()?.status).toBe('PENDING_BRANCH_REVIEW');
+    expect(dialog.request()?.status).toBe('PENDING_BRANCH_REVIEW');
+    expect(dialog.inquirable()).toBe(false);
+    expect(changed).toHaveBeenCalledTimes(1);
   });
 
   it('stops polling when the dialog is closed', () => {

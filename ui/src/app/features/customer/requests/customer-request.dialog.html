@@ -75,7 +75,11 @@
               }
             </section>
 
-            @if (inquirable() || run()) {
+            @if (sent(); as done) {
+              <sbui-alert variant="success" role="status">درخواست شما به شعبه ارسال شد و در انتظار بررسی شعبه است.</sbui-alert>
+            }
+
+            @if (!sent() && (inquirable() || run())) {
               <section class="surface details__card" aria-labelledby="customer-inquiries">
                 <h3 id="customer-inquiries" class="section-title">استعلام‌ها</h3>
                 @if (!run() && !running()) {
@@ -104,6 +108,10 @@
                   }
                 </ul>
               </section>
+            }
+
+            @if (!sent() && inquirable() && decision() === 'PROCEED') {
+              <app-collateral-panel [requestId]="r.id ?? ''" [amount]="r.amount ?? 0" (submitted)="submitted($event)" />
             }
           }
         }

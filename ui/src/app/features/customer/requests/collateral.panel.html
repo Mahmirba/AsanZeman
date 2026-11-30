@@ -1,0 +1,130 @@
+<section class="surface details__card" aria-labelledby="collateral-title">
+  <h3 id="collateral-title" class="section-title">انتخاب وثیقه</h3>
+
+  @switch (state()) {
+    @case ('loading') {
+      <sbui-loading-state message="در حال دریافت سپرده‌ها" />
+    }
+    @case ('blocked') {
+      <sbui-alert variant="warning" role="alert">{{ blockedMessage() || 'دریافت سپرده‌ها اکنون ممکن نیست. کمی بعد دوباره تلاش کنید.' }}</sbui-alert>
+      <div><sbui-button type="button" variant="secondary" (click)="load()">تلاش دوباره</sbui-button></div>
+    }
+    @case ('error') {
+      <sbui-error-state title="دریافت سپرده‌ها ممکن نشد" description="بعداً دوباره تلاش کنید." />
+      <div><sbui-button type="button" variant="secondary" (click)="load()">تلاش دوباره</sbui-button></div>
+    }
+    @case ('ready') {
+      @if (!deposits().length) {
+        <sbui-alert variant="warning" role="status">سپردهٔ واجد شرایطی برای وثیقه پیدا نشد. سپرده باید انفرادی، ریالی و باز باشد.</sbui-alert>
+      } @else {
+        <p>سهم وجه نقد را انتخاب کنید (دست‌کم ۲۰ درصد) و سپرده‌های مورد نظر را برای وجه نقد و توثیق علامت بزنید. موجودی سپرده‌ها همین لحظه از بانک خوانده می‌شود.</p>
+
+        <div class="field-grid">
+          <sbui-form-field controlId="collateral-percent" label="سهم وجه نقد">
+            <sbui-select id="collateral-percent" [options]="percentOptions" [ngModel]="percent()" (ngModelChange)="setPercent($event)" />
+          </sbui-form-field>
+        </div>
+
+        <dl class="collateral__facts">
+          <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ formatRials(amount()) }}</dd></div>
+          <div><dt>وجه نقد (ریال)</dt><dd>{{ formatRials(cashRequired()) }}</dd></div>
+          <div><dt>مبنای توثیق (ریال)</dt><dd>{{ formatRials(pledgeRequired()) }}</dd></div>
+        </dl>
+
+        <div class="collateral__group">
+          <h4 id="collateral-cash-title">سپرده‌های وجه نقد</h4>
+          <ul class="collateral__list" aria-labelledby="collateral-cash-title">
+            @for (deposit of cashDeposits(); track deposit.number) {
+              <li class="collateral__item">
+                <sbui-checkbox [ngModel]="isCashSelected(deposit)" (ngModelChange)="toggleCash(deposit)" [ariaLabel]="'برداشت وجه نقد از سپردهٔ ' + deposit.number">
+                  <bdi>{{ deposit.number }}</bdi>
+                </sbui-checkbox>
+                <span class="collateral__balance">موجودی: {{ formatRials(deposit.availableBalance) }} ریال</span>
+                <sbui-badge variant="neutral" appearance="soft" size="sm">{{ priceClassTexts[deposit.priceClass] }}</sbui-badge>
+                @if (isCashSelected(deposit) && cashOk()) {
+                  <sbui-badge variant="success" size="sm">پوشش کامل</sbui-badge>
+                }
+              </li>
+            } @empty {
+              <li class="collateral__item">سپردهٔ مجاز برای وجه نقد وجود ندارد.</li>
+            }
+          </ul>
+          @if (cashSelected().length && !cashOk()) {
+            <p class="problem" role="status">مجموع موجودی سپرده‌های انتخاب‌شده برای وجه نقد کافی نیست.</p>
+          }
+        </div>
+
+        <div class="collateral__group">
+          <h4 id="collateral-pledge-title">سپرده‌های توثیق</h4>
+          @if (!pledgeEnabled()) {
+            <p class="collateral__balance">با ۱۰۰ درصد وجه نقد، توثیق سپرده لازم نیست.</p>
+          }
+          <ul class="collateral__list" aria-labelledby="collateral-pledge-title">
+            @for (deposit of deposits(); track deposit.number) {
+              <li class="collateral__item">
+                <sbui-checkbox [disabled]="!pledgeEnabled()" [ngModel]="isPledgeSelected(deposit)" (ngModelChange)="togglePledge(deposit)" [ariaLabel]="'توثیق سپردهٔ ' + deposit.number">
+                  <bdi>{{ deposit.number }}</bdi>
+                </sbui-checkbox>
+                <span class="collateral__balance">موجودی: {{ formatRials(deposit.availableBalance) }} ریال</span>
+                <sbui-badge variant="neutral" appearance="soft" size="sm">{{ priceClassTexts[deposit.priceClass] }}</sbui-badge>
+              </li>
+            }
+          </ul>
+        </div>
+
+        @if (problem()) {
+          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+        }
+
+        <div class="collateral__actions">
+          <sbui-button type="button" [loading]="calculating()" [disabled]="!ready() || calculating()" (click)="calculate()">محاسبهٔ وثیقه</sbui-button>
+        </div>
+
+        @if (result(); as r) {
+          <div class="collateral__group" aria-live="polite">
+            <h4>نتیجهٔ محاسبه</h4>
+            <dl class="collateral__facts">
+              <div><dt>وجه نقد (ریال)</dt><dd>{{ formatRials(r.cash) }}</dd></div>
+              <div><dt>مبنای توثیق (ریال)</dt><dd>{{ formatRials(r.pledgeBase) }}</dd></div>
+              <div><dt>جمع وثیقه (ریال)</dt><dd><strong>{{ formatRials(r.totalCollateral) }}</strong></dd></div>
+            </dl>
+            <div class="details__table-wrap">
+              <table class="details__table">
+                <thead>
+                  <tr><th>سپرده</th><th>نوع</th><th>گروه</th><th>سهم</th><th>ضریب</th><th>مبلغ (ریال)</th><th>وثیقه (ریال)</th></tr>
+                </thead>
+                <tbody>
+                  @for (row of rows(); track $index) {
+                    <tr>
+                      <td><bdi>{{ row.deposit }}</bdi></td>
+                      <td>{{ row.kind }}</td>
+                      <td>{{ row.priceClass }}</td>
+                      <td>{{ row.share }}</td>
+                      <td>{{ row.factor }}</td>
+                      <td>{{ row.allocated }}</td>
+                      <td>{{ row.collateral }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+            <div class="collateral__actions">
+              <sbui-button type="button" [loading]="submitting()" [disabled]="submitting()" (click)="ask()">ارسال درخواست به شعبه</sbui-button>
+            </div>
+          </div>
+        }
+      }
+    }
+  }
+</section>
+
+<sbui-confirm-dialog
+  [open]="confirmOpen()"
+  title="ارسال درخواست به شعبه"
+  description="درخواست با وثیقهٔ محاسبه‌شده برای بررسی به شعبه فرستاده می‌شود و پس از آن دیگر قابل ویرایش نیست."
+  confirmLabel="ارسال درخواست"
+  cancelLabel="انصراف"
+  [busy]="submitting()"
+  (confirmed)="send()"
+  (cancelled)="dismiss()"
+/>
