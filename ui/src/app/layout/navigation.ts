@@ -16,4 +16,5 @@ export const systemName = "آسان ضمان";
 // Declare menu entries here and keep access requirements aligned with route policy.
 export const primaryNavigation: readonly ApplicationShellNavItem[] = [
   { label: 'پیگیری درخواست‌ها', path: '/requests', icon: 'package', exact: true, access: APP_ACCESS.requests },
+  { label: 'درخواست‌های من', path: '/customer/requests', icon: 'package', exact: true, access: APP_ACCESS.customerRequests },
 ];

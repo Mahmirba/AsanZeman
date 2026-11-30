@@ -1,8 +1,9 @@
 # AsanZeman UI
 
 The Angular 22 front end of AsanZeman (آسان ضمان). It was generated with the **sbui** design system and is built
-only from its public `@sbui/*` packages (never deep imports, never copied library code). Decision **D57** in
-`../plan.md` starts the UI with the **agency panel**; the customer and bank panels come later.
+only from its public `@sbui/*` packages (never deep imports, never copied library code). Decisions **D57** and **D58** in
+`../plan.md`: the UI starts with the **agency panel**, the **customer panel** is a second set of routes in the same app
+(`/customer`), and the bank panel comes later.
 
 ## Run
 
@@ -23,7 +24,7 @@ refused on purpose). `BROWSER_PATH` and `UI_URL` configure `npm run e2e`; screen
 The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored in `vendor/sbui/` and referenced with
 `file:` paths in `package.json`.
 
-## The agency panel
+## The agency panel (`/requests`)
 
 | Screen | What it does |
 |---|---|
@@ -32,6 +33,20 @@ The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored
 | Register a request | A modal over the list: customer lookup, branch autocomplete, amount, due date, up to 5 companions (D52) |
 | Request details | A modal over the list: facts, companions, and cancel / revoke with a confirmation (D11) |
 | Header | The agency's name and code from `GET /agency/profile`, and sign out |
+
+## The customer panel (`/customer`)
+
+Sign in with a bank user name and password (a customer's national code against the fake services), then the SMS code (`1234`
+against the fake Notifier). Against the fakes, customer `1000000011` passes every inquiry and `1000000214` is on the blacklist.
+
+| Screen | What it does |
+|---|---|
+| Sign in | Two steps: `POST /auth/customer/login` (password, ARcaptcha) then `POST /auth/customer/otp/verify` (the 4-digit code, with a countdown). One 30-minute token, **no refresh token** (D7, D53): a 401 ends the session |
+| My requests | `GET /customer/requests`; the contract has no paging, so the grid pages on screen |
+| Request and inquiries | A modal over the list: facts, companions, and while the request waits (`REGISTERED_AT_AGENCY`) the inquiries: start, poll, the nine results, the decision (proceed / blocked, nobody rejected / rejected) |
+
+The role in the token picks the menu, the sign-in path and the home page; a user of one panel who opens the other's URL is
+sent to their own.
 
 ## Rules this code follows
 
@@ -55,6 +70,7 @@ The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored
 
 - **ARcaptcha**: `src/app/features/authentication/arcaptcha.ts` sends a fixed development token, which the fake
   backend accepts. Production needs the bank's ARcaptcha widget and the site key for the agency panel.
+- The customer panel stops at the inquiries: the collateral step has no API yet.
 - The file export is built by the backend (its column titles and file format are the backend's).
 
 Durable generation metadata is in `.sbui/manifest.json`.

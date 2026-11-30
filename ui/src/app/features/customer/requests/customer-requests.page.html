@@ -1,0 +1,24 @@
+<main class="page">
+  <sbui-page-header
+    title="درخواست‌های من"
+    description="درخواست‌های ضمانت‌نامهٔ بازگشت از سفر که آژانس‌ها برای شما ثبت کرده‌اند را ببینید و استعلام‌های لازم را انجام دهید."
+    ariaLabel="مسیر صفحه"
+    [items]="breadcrumbs"
+  />
+
+  <sbui-my-grid
+    title="فهرست درخواست‌ها"
+    [columns]="columns"
+    [rowId]="rowId"
+    [dataSource]="dataSource"
+    [labels]="labels"
+    [searchable]="false"
+    [filtersEnabled]="false"
+    [selectable]="false"
+    [exportable]="false"
+    [rowActions]="rowActions"
+    [showTotalCount]="true"
+  />
+
+  <app-customer-request-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="changed()" />
+</main>

@@ -1,0 +1,162 @@
+// Real-browser check of the customer panel against the running stack (backend :8080 with the fake services, `npm start`).
+// The fake Notifier accepts the code 1234. The script registers its own requests as the demo agency, so every run has
+// one request waiting for its inquiries: customer 1000000011 passes all of them, 1000000214 is on the blacklist.
+import puppeteer from 'puppeteer-core';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const OUT = fileURLToPath(new URL('./out', import.meta.url));
+mkdirSync(OUT, { recursive: true });
+
+const BASE = process.env.UI_URL ?? 'http://localhost:4200';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
+
+// --- as the agency (REST): make sure each customer has a request waiting for its inquiries
+async function api(path, options = {}) {
+  const response = await fetch(BASE + '/api' + path, { ...options, headers: { 'Content-Type': 'application/json', ...(options.headers ?? {}) } });
+  const body = await response.json().catch(() => ({}));
+  return { status: response.status, body };
+}
+const agency = await api('/auth/agency/login', { method: 'POST', body: JSON.stringify({ username: 'agency1', password: 'x', arcaptchaToken: 't' }) });
+const bearer = { Authorization: 'Bearer ' + agency.body.accessToken };
+const register = (nationalCode) =>
+  api('/agency/requests', { method: 'POST', headers: bearer, body: JSON.stringify({ nationalCode, branchCode: '0123', amount: 50000000, dueDate: '1406/01/20' }) });
+for (const code of ['1000000011', '1000000214']) {
+  const made = await register(code);
+  // 409 = a request is already open for that customer; the list below tells whether it is the one waiting
+  check(`agency registered a request for ${code} (or one is open)`, made.status === 201 || made.status === 200 || made.status === 409, `status ${made.status}`);
+}
+
+const browser = await puppeteer.launch({
+  executablePath: process.env.BROWSER_PATH ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  headless: true,
+  args: ['--no-sandbox'],
+  defaultViewport: { width: 1366, height: 800 },
+});
+const page = await browser.newPage();
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
+page.on('pageerror', (e) => errors.push('pageerror: ' + String(e).slice(0, 300)));
+const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
+const text = () => page.evaluate(() => document.body.innerText);
+const clickText = (scope, label) => page.evaluate((scope, label) => {
+  const root = document.querySelector(scope) ?? document;
+  const b = [...root.querySelectorAll('button')].find((x) => x.textContent.trim().includes(label) && !x.disabled);
+  b?.click();
+  return !!b;
+}, scope, label);
+const typeInto = async (selector, value) => {
+  await page.focus(selector);
+  await page.$eval(selector, (input) => { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.type(selector, value);
+};
+
+async function signIn(username, code = '1234') {
+  await page.goto(BASE + '/customer/login', { waitUntil: 'networkidle0' });
+  await typeInto('#login-username', username);
+  await typeInto('#login-password', 'x');
+  await page.click('button[type=submit]');
+  await page.waitForSelector('#login-code', { timeout: 15000 });
+  await typeInto('#login-code', code);
+  await page.click('button[type=submit]');
+}
+
+// --- sign in: step 1 shows the code step with a countdown
+await page.goto(BASE + '/customer/login', { waitUntil: 'networkidle0' });
+check('customer login page is the customer panel', (await text()).includes('پنل مشتریان'));
+await typeInto('#login-username', '1000000011');
+await typeInto('#login-password', 'x');
+await page.click('button[type=submit]');
+await page.waitForSelector('#login-code', { timeout: 15000 });
+check('the code step shows a countdown', /زمان باقی‌مانده/.test(await text()));
+await shot('c1-code-step');
+
+// --- a wrong code is refused with the backend's Persian message and keeps the page
+await typeInto('#login-code', '0000');
+await page.click('button[type=submit]');
+await sleep(1500);
+const afterWrong = await page.evaluate(() => ({ error: document.querySelector('.sbui-login__error')?.textContent?.trim() ?? '', path: location.pathname }));
+check('a wrong code shows a Persian error and stays on the page', afterWrong.error.length > 0 && /[\u0600-\u06FF]/.test(afterWrong.error) && afterWrong.path === '/customer/login', afterWrong.error);
+
+// --- the right code opens the customer list
+await typeInto('#login-code', '1234');
+await page.click('button[type=submit]');
+await page.waitForFunction(() => location.pathname === '/customer/requests', { timeout: 15000 });
+await sleep(2500);
+await shot('c2-list');
+const list = await page.evaluate(() => ({
+  header: document.querySelector('sbui-page-header')?.textContent ?? '',
+  rows: document.querySelectorAll('sbui-my-grid tbody tr').length,
+  menu: [...document.querySelectorAll('nav a')].map((a) => a.textContent.trim()),
+  profile: document.querySelector('.app-shell__user-name')?.textContent?.trim() ?? '',
+}));
+check('customer list uses the page header and shows rows', list.header.includes('درخواست‌های من') && list.rows > 0, `${list.rows} rows`);
+check('the menu is the customer menu only', list.menu.some((t) => t.includes('درخواست‌های من')) && !list.menu.some((t) => t.includes('پیگیری درخواست‌ها')), JSON.stringify(list.menu));
+check('the header says مشتری, not an agency', list.profile === 'مشتری', list.profile);
+
+// --- the agency panel is closed to a customer
+await page.goto(BASE + '/requests', { waitUntil: 'networkidle0' });
+await sleep(1000);
+check('a customer cannot open the agency list (sent to their own)', new URL(page.url()).pathname.startsWith('/customer/requests'), page.url());
+
+// --- open the request that waits for its inquiries (a dialog over the list, never another page)
+await page.goto(BASE + '/customer/requests', { waitUntil: 'networkidle0' });
+await sleep(2000);
+const opened = await page.evaluate(() => {
+  const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ثبت درخواست در پنل آژانس'));
+  const view = row && [...row.querySelectorAll('button')].find((b) => b.textContent.includes('مشاهده'));
+  view?.click();
+  return !!view;
+});
+check('there is a request waiting for its inquiries', opened);
+await page.waitForSelector('app-customer-request-dialog .modal-dialog', { timeout: 10000 });
+await sleep(1000);
+check('the request opens in a dialog, URL unchanged', new URL(page.url()).pathname === '/customer/requests');
+check('the dialog offers to start the inquiries', await clickText('app-customer-request-dialog', 'شروع استعلام'));
+await sleep(600);
+await shot('c3-inquiries-running');
+check('all nine inquiries are listed', (await page.evaluate(() => document.querySelectorAll('.inquiry__item').length)) === 9);
+await page.waitForSelector('app-customer-request-dialog sbui-alert[role=status]', { timeout: 60000 });
+await shot('c4-inquiries-done');
+const done = await page.evaluate(() => document.querySelector('app-customer-request-dialog sbui-alert[role=status]')?.textContent ?? '');
+check('a passing customer is told the inquiries succeeded', done.includes('با موفقیت انجام شد'));
+check('every inquiry shows its result', (await page.evaluate(() => [...document.querySelectorAll('.inquiry__item')].filter((i) => /تأیید شد/.test(i.textContent)).length)) === 9);
+
+// --- a customer who is blacklisted: the run rejects the request and the list shows it
+await page.evaluate(() => sessionStorage.clear());
+await signIn('1000000214');
+await page.waitForFunction(() => location.pathname === '/customer/requests', { timeout: 15000 });
+await sleep(2500);
+await page.evaluate(() => {
+  const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ثبت درخواست در پنل آژانس'));
+  [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('مشاهده'))?.click();
+});
+await page.waitForSelector('app-customer-request-dialog .modal-dialog', { timeout: 10000 });
+await sleep(800);
+await clickText('app-customer-request-dialog', 'شروع استعلام');
+await page.waitForSelector('app-customer-request-dialog sbui-alert[role=status]', { timeout: 60000 });
+await sleep(1500);
+await shot('c5-rejected');
+const rejection = await page.evaluate(() => document.querySelector('app-customer-request-dialog sbui-alert[role=status]')?.textContent?.trim() ?? '');
+check('a blacklisted customer is rejected, with the bank\'s message', rejection.length > 0 && !rejection.includes('با موفقیت'), rejection);
+check('the dialog no longer offers inquiries for the rejected request', !(await page.evaluate(() => [...document.querySelectorAll('app-customer-request-dialog button')].some((b) => b.textContent.includes('شروع استعلام') || b.textContent.includes('انجام دوبارهٔ')))));
+await clickText('app-customer-request-dialog', 'بستن');
+await sleep(1500);
+check('the list behind shows the new status', (await text()).includes('رد شده'));
+
+// --- sign out goes back to the customer sign-in
+await page.click('.app-shell__profile-trigger');
+await sleep(500);
+await clickText('.app-shell__profile-menu', 'خروج');
+await page.waitForFunction(() => location.pathname === '/customer/login', { timeout: 10000 });
+check('sign-out returns to the customer sign-in', true);
+
+// the wrong code at the start is refused on purpose: that one 400 is expected
+const unexpected = errors.filter((e) => !/status of 400/.test(e));
+check('no console errors', unexpected.length === 0, JSON.stringify(unexpected.slice(0, 3)));
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+process.exit(failed.length ? 1 : 0);

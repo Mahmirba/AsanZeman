@@ -19,18 +19,6 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
   standalone: true,
   imports: [AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent, ModalComponent],
   templateUrl: './request-details.dialog.html',
-  styles: [
-    '.details__badges { display: flex; gap: var(--sbui-space-2); align-items: center; flex-wrap: wrap; }',
-    '.details__card { display: grid; gap: var(--sbui-space-3); padding: var(--sbui-layout-card-gap); }',
-    '.details__facts { display: grid; gap: var(--sbui-space-3) var(--sbui-space-6); grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin: 0; }',
-    '.details__facts dt { color: var(--sbui-color-gray-600); font-size: var(--sbui-font-size-sm); }',
-    '.details__facts dd { margin: 0; }',
-    '.details__table-wrap { overflow-x: auto; }',
-    '.details__table { width: 100%; border-collapse: collapse; }',
-    '.details__table th, .details__table td { text-align: start; white-space: nowrap; padding: var(--sbui-space-2) var(--sbui-space-3); border-bottom: 1px solid var(--sbui-color-gray-200); }',
-    '.section-title { margin: 0; font-size: var(--sbui-font-size-md); }',
-    '.details__link { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }',
-  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RequestDetailsDialog {

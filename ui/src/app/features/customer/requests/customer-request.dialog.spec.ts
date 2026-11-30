@@ -1,0 +1,98 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { TestBed } from '@angular/core/testing';
+import { Observable, of, throwError } from 'rxjs';
+import type { RequestDetails } from '../../../api/agency-requests.api';
+import { CustomerRequestsApi, InquiryRun } from '../../../api/customer-requests.api';
+import { CustomerRequestDialog, POLL_MILLISECONDS } from './customer-request.dialog';
+
+const details = (status: string): RequestDetails => ({
+  request: { id: 'r1', trackingCode: '0123', type: 'ISSUANCE', status: status as never, statusLabel: 'x', typeLabel: 'صدور', amount: 1000 },
+  companions: [],
+});
+const running: InquiryRun = { runId: 'run1', status: 'RUNNING', inquiries: [] };
+const finished = (decision: 'PROCEED' | 'BLOCKED' | 'REJECT'): InquiryRun => ({
+  runId: 'run1', status: 'FINISHED', decision, inquiries: [{ type: 'SHAHKAR', result: 'PASSED' }],
+});
+
+function setup(api: Record<string, unknown>) {
+  TestBed.configureTestingModule({ providers: [{ provide: CustomerRequestsApi, useValue: api }] });
+  const fixture = TestBed.createComponent(CustomerRequestDialog);
+  fixture.componentRef.setInput('requestId', 'r1');
+  fixture.detectChanges();
+  return fixture.componentInstance;
+}
+
+describe('CustomerRequestDialog', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('offers the inquiries only while the request waits for them', () => {
+    expect(setup({ details: () => of(details('REGISTERED_AT_AGENCY')) }).inquirable()).toBe(true);
+    TestBed.resetTestingModule();
+    expect(setup({ details: () => of(details('ISSUED')) }).inquirable()).toBe(false);
+  });
+
+  it('starts a run, polls until it finishes, then stops asking', () => {
+    const inquiryRun = vi.fn<(...args: unknown[]) => Observable<InquiryRun>>()
+      .mockReturnValueOnce(of(running))
+      .mockReturnValueOnce(of(finished('PROCEED')));
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries: () => of(running), inquiryRun });
+    dialog.start();
+    expect(dialog.running()).toBe(true);
+    vi.advanceTimersByTime(POLL_MILLISECONDS);
+    expect(dialog.running()).toBe(true);
+    vi.advanceTimersByTime(POLL_MILLISECONDS);
+    expect(dialog.finished()).toBe(true);
+    expect(dialog.decision()).toBe('PROCEED');
+    expect(dialog.rows().find((r) => r.type === 'SHAHKAR')?.result).toBe('PASSED');
+    vi.advanceTimersByTime(POLL_MILLISECONDS * 5);
+    expect(inquiryRun).toHaveBeenCalledTimes(2);
+  });
+
+  it('reloads the request and tells the list when the run rejected it', () => {
+    let status = 'REGISTERED_AT_AGENCY';
+    const detailsCall = vi.fn(() => of(details(status)));
+    const dialog = setup({
+      details: detailsCall,
+      startInquiries: () => of(running),
+      inquiryRun: () => {
+        status = 'REJECTED';
+        return of(finished('REJECT'));
+      },
+    });
+    const changed = vi.fn();
+    dialog.changed.subscribe(changed);
+    dialog.start();
+    vi.advanceTimersByTime(POLL_MILLISECONDS);
+    expect(changed).toHaveBeenCalledTimes(1);
+    expect(detailsCall).toHaveBeenCalledTimes(2);
+    expect(dialog.request()?.status).toBe('REJECTED');
+    expect(dialog.inquirable()).toBe(false);
+  });
+
+  it('does not tell the list anything when the run is only blocked', () => {
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries: () => of(finished('BLOCKED')) });
+    const changed = vi.fn();
+    dialog.changed.subscribe(changed);
+    dialog.start();
+    expect(dialog.message()).toContain('هیچ درخواستی رد نشده');
+    expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('shows the backend message when the run cannot start', () => {
+    const error = new HttpErrorResponse({ status: 409, error: { detail: 'چند ثانیه دیگر دوباره تلاش کنید.' } });
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries: () => throwError(() => error) });
+    dialog.start();
+    expect(dialog.problem()).toBe('چند ثانیه دیگر دوباره تلاش کنید.');
+    expect(dialog.running()).toBe(false);
+  });
+
+  it('stops polling when the dialog is closed', () => {
+    const inquiryRun = vi.fn(() => of(running));
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries: () => of(running), inquiryRun });
+    dialog.start();
+    dialog.close();
+    vi.advanceTimersByTime(POLL_MILLISECONDS * 4);
+    expect(inquiryRun).not.toHaveBeenCalled();
+  });
+});

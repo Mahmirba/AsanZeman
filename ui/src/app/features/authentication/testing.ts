@@ -9,3 +9,8 @@ export function fakeJwt(payload: Record<string, unknown>): string {
 export function agencyToken(seconds = 900, role = 'AGENCY'): string {
   return fakeJwt({ sub: 'Sky Travel', uid: 'u-1', role, exp: Math.floor(Date.now() / 1000) + seconds });
 }
+
+/** A token for a customer (the subject is the national code); `seconds` as for `agencyToken`. */
+export function customerToken(seconds = 1800): string {
+  return fakeJwt({ sub: '1000000011', uid: 'c-1', role: 'CUSTOMER', exp: Math.floor(Date.now() / 1000) + seconds });
+}

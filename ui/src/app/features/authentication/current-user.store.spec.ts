@@ -68,7 +68,7 @@ describe('CurrentUserStore', () => {
   });
 
   it('restores the session from storage and reads the user without a request', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
     const { store } = setup();
     const user = await store.getUserInfo();
     expect(user?.displayName).toBe('Sky Travel');
@@ -76,14 +76,14 @@ describe('CurrentUserStore', () => {
   });
 
   it('ignores corrupt stored sessions', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', '{not json');
+    sessionStorage.setItem('asanzeman.session', '{not json');
     const { store } = setup();
     expect(store.accessToken()).toBeNull();
     expect(await store.getUserInfo()).toBeNull();
   });
 
   it('refreshes an expired token before answering', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: 'r1' }));
     const { store, backend } = setup();
     const info = store.getUserInfo();
     await flush();
@@ -91,11 +91,11 @@ describe('CurrentUserStore', () => {
     expect(request.request.body).toEqual({ refreshToken: 'r1' });
     request.flush({ accessToken: agencyToken(), refreshToken: 'r2', expiresIn: 900, refreshExpiresIn: 100 });
     expect((await info)?.displayName).toBe('Sky Travel');
-    expect(JSON.parse(sessionStorage.getItem('asanzeman.agency.session') ?? '{}').refreshToken).toBe('r2');
+    expect(JSON.parse(sessionStorage.getItem('asanzeman.session') ?? '{}').refreshToken).toBe('r2');
   });
 
   it('ends the session when the refresh is refused', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: 'r1' }));
     const { store, backend } = setup();
     const info = store.getUserInfo();
     await flush();
@@ -105,13 +105,13 @@ describe('CurrentUserStore', () => {
   });
 
   it('cannot refresh without a refresh token', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: null }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: null }));
     const { store } = setup();
     expect(await store.getUserInfo()).toBeNull();
   });
 
   it('shares one refresh request between concurrent callers', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(-60), refreshToken: 'r1' }));
     const { store, backend } = setup();
     const first = store.refresh();
     const second = store.refresh();
@@ -122,14 +122,14 @@ describe('CurrentUserStore', () => {
   });
 
   it('drops a stored token that is not an agency token', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(900, 'ADMIN'), refreshToken: null }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(900, 'ADMIN'), refreshToken: null }));
     const { store } = setup();
     expect(await store.getUserInfo()).toBeNull();
     expect(store.accessToken()).toBeNull();
   });
 
   it('logs out on the server and clears the session even when the server fails', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
     const { store, backend, router } = setup();
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     await store.getUserInfo();
@@ -153,7 +153,7 @@ describe('authInterceptor', () => {
 
   it('adds the bearer token to API calls only', async () => {
     const token = agencyToken();
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: token, refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: token, refreshToken: 'r1' }));
     const { http, backend } = setup();
     http.get('/api/agency/requests').subscribe();
     http.get('https://other.example/api/x').subscribe();
@@ -162,7 +162,7 @@ describe('authInterceptor', () => {
   });
 
   it('refreshes once on a 401 and repeats the call with the new token', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
     const { http, backend } = setup();
     const result = new Promise((resolve) => http.get('/api/agency/profile').subscribe(resolve));
     backend.expectOne('/api/agency/profile').flush({}, { status: 401, statusText: 'Unauthorized' });
@@ -177,7 +177,7 @@ describe('authInterceptor', () => {
   });
 
   it('ends the session and goes to login when the refresh fails', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
     const { http, backend, router, store } = setup();
     const navigate = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
     const failure = new Promise((resolve) => http.get('/api/agency/profile').subscribe({ error: resolve }));
@@ -190,7 +190,7 @@ describe('authInterceptor', () => {
   });
 
   it('passes other errors through untouched', async () => {
-    sessionStorage.setItem('asanzeman.agency.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
+    sessionStorage.setItem('asanzeman.session', JSON.stringify({ accessToken: agencyToken(), refreshToken: 'r1' }));
     const { http, backend, store } = setup();
     const failure = new Promise<{ status: number }>((resolve) => http.get('/api/agency/profile').subscribe({ error: resolve }));
     backend.expectOne('/api/agency/profile').flush({}, { status: 409, statusText: 'Conflict' });

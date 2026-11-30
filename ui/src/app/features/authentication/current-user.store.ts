@@ -35,6 +35,26 @@ export const AUTH_HOME_PATH = new InjectionToken<string>('AUTH_HOME_PATH', {
   factory: () => '/requests',
 });
 
+/** The customer panel lives under /customer; everything else is the agency panel. */
+export const CUSTOMER_LOGIN_PATH = '/customer/login';
+export const CUSTOMER_HOME_PATH = '/customer/requests';
+
+export type Panel = 'agency' | 'customer';
+
+/** Which panel a URL belongs to. */
+export function panelOfUrl(url: string): Panel {
+  return /^\/customer(?:[/?#]|$)/u.test(url) ? 'customer' : 'agency';
+}
+
+/** The role names the backend puts in the token, and the lower-case role the UI uses. */
+const ROLES: Readonly<Record<string, Panel>> = { AGENCY: 'agency', CUSTOMER: 'customer' };
+
+/** POST /auth/customer/login response: the code was sent; it is good for `expiresInSeconds`. */
+export interface OtpChallenge {
+  readonly challengeId: string;
+  readonly expiresInSeconds: number;
+}
+
 /** POST /auth/agency/login body (docs/api/openapi.yaml, BankLoginRequest). */
 export interface AgencyCredentials {
   readonly username: string;
@@ -54,8 +74,7 @@ interface StoredSession {
   readonly refreshToken: string | null;
 }
 
-const storageKey = 'asanzeman.agency.session';
-const AGENCY_ROLE = 'AGENCY';
+const storageKey = 'asanzeman.session';
 
 function storedSession(): StoredSession | null {
   try {
@@ -73,12 +92,13 @@ function storedSession(): StoredSession | null {
 /** The user is read from the access token's claims: the backend has no user-info endpoint (D5). */
 function userFromToken(token: string): CurrentUser | null {
   const claims = jwtClaims(token);
-  if (!claims || claims['role'] !== AGENCY_ROLE) return null;
+  const role = ROLES[String(claims?.['role'])];
+  if (!claims || !role) return null;
   return {
     id: String(claims['uid'] ?? ''),
     displayName: String(claims['sub'] ?? ''),
     email: '',
-    roles: ['agency'],
+    roles: [role],
     permissions: [],
   } as CurrentUser;
 }
@@ -89,7 +109,8 @@ export class CurrentUserStore {
   private readonly http = inject(HttpClient);
   private readonly api = inject(API_URL);
   private readonly router = inject(Router);
-  private readonly loginPath = inject(AUTH_LOGIN_PATH);
+  private readonly loginPathAgency = inject(AUTH_LOGIN_PATH);
+  private readonly homePathAgency = inject(AUTH_HOME_PATH);
   private readonly captcha = inject(ArcaptchaProvider);
   private readonly session = signal<StoredSession | null>(storedSession());
   private readonly user = signal<CurrentUser | null>(null);
@@ -123,14 +144,45 @@ export class CurrentUserStore {
     return true;
   }
 
+  /** The panel of the signed-in user (null when nobody is signed in). */
+  readonly panel = computed<Panel | null>(() => (this.user()?.roles?.[0] as Panel | undefined) ?? null);
+
+  /** Where this user signs in, and where they land: by their role, or by the panel of `url` when signed out. */
+  loginPath(url?: string): string {
+    const panel = this.panel() ?? (url ? panelOfUrl(url) : 'agency');
+    return panel === 'customer' ? CUSTOMER_LOGIN_PATH : this.loginPathAgency;
+  }
+
+  homePath(): string {
+    return this.panel() === 'customer' ? CUSTOMER_HOME_PATH : this.homePathAgency;
+  }
+
   async login(credentials: AgencyCredentials): Promise<void> {
     this.clear();
     const arcaptchaToken = await this.captcha.token();
     const response = await firstValueFrom(
       this.http.post<TokenResponse>(this.api + '/auth/agency/login', { ...credentials, arcaptchaToken }),
     );
-    if (!this.accept(response)) this.clear();
-    if (!this.authenticated()) throw new Error('login.wrong-role');
+    if (!this.accept(response) || this.panel() !== 'agency') {
+      this.clear();
+      throw new Error('login.wrong-role');
+    }
+  }
+
+  /** Customer sign-in, step 1: the password is checked and the backend sends a code to the customer's mobile. */
+  async startCustomerLogin(credentials: AgencyCredentials): Promise<OtpChallenge> {
+    this.clear();
+    const arcaptchaToken = await this.captcha.token();
+    return firstValueFrom(this.http.post<OtpChallenge>(this.api + '/auth/customer/login', { ...credentials, arcaptchaToken }));
+  }
+
+  /** Customer sign-in, step 2: the code. The session is one token with no refresh token (D7, D53). */
+  async verifyCustomerCode(challengeId: string, code: string): Promise<void> {
+    const response = await firstValueFrom(this.http.post<TokenResponse>(this.api + '/auth/customer/otp/verify', { challengeId, code }));
+    if (!this.accept(response) || this.panel() !== 'customer') {
+      this.clear();
+      throw new Error('login.wrong-role');
+    }
   }
 
   /** Rotate the refresh token; concurrent callers share one request. False means the session is over. */
@@ -169,6 +221,7 @@ export class CurrentUserStore {
   }
 
   async logout(): Promise<void> {
+    const loginPath = this.loginPath();
     const request = this.accessToken()
       ? firstValueFrom(this.http.post(this.api + '/auth/logout', {}))
       : Promise.resolve();
@@ -178,7 +231,7 @@ export class CurrentUserStore {
       /* The session is dropped locally even if the server cannot be reached. */
     } finally {
       this.clear();
-      await this.router.navigateByUrl(this.loginPath);
+      await this.router.navigateByUrl(loginPath);
     }
   }
 }
@@ -211,7 +264,8 @@ export class AccessControl {
 
 /** Login and refresh carry no bearer token; everything else under the API base does. */
 export function isProtectedUrl(url: string, api: string): boolean {
-  return url.startsWith(api + '/') && url !== api + '/auth/agency/login' && url !== api + '/auth/refresh';
+  const open = ['/auth/agency/login', '/auth/customer/login', '/auth/customer/otp/verify', '/auth/refresh'];
+  return url.startsWith(api + '/') && !open.some((path) => url === api + path);
 }
 
 // Attach the token only to our own API; a 401 first tries one refresh, then ends the session.
@@ -219,9 +273,9 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const auth = inject(CurrentUserStore);
   const api = inject(API_URL);
   const router = inject(Router);
-  const loginPath = inject(AUTH_LOGIN_PATH);
   const token = auth.accessToken();
   if (!isProtectedUrl(request.url, api) || !token) return next(request);
+  const loginPath = auth.loginPath(); // by the role of the session that is ending, read before it is cleared
   const withToken = (value: string) => request.clone({ setHeaders: { Authorization: 'Bearer ' + value } });
   return next(withToken(token)).pipe(
     catchError((error: unknown) => {
@@ -245,10 +299,8 @@ export const authGuard: CanActivateFn = async (route, state) => {
   const access = inject(AccessControl);
   const auth = inject(CurrentUserStore);
   const router = inject(Router);
-  const loginPath = inject(AUTH_LOGIN_PATH);
-  const homePath = inject(AUTH_HOME_PATH);
   const login = () =>
-    router.createUrlTree([loginPath], {
+    router.createUrlTree([auth.loginPath(state.url)], {
       queryParams: { returnUrl: state.url },
     });
   const requirement: PlatformAccessRequirement | undefined =
@@ -257,7 +309,8 @@ export const authGuard: CanActivateFn = async (route, state) => {
   const user = await auth.getUserInfo();
   if (!user) return login();
   if (!access.can(requirement)) {
-    return router.createUrlTree([homePath], { queryParams: { denied: 'true' } });
+    // a signed-in user of the other panel goes to their own home, not back here
+    return router.createUrlTree([auth.homePath()], { queryParams: { denied: 'true' } });
   }
   return true;
 };
@@ -266,9 +319,8 @@ export const authGuard: CanActivateFn = async (route, state) => {
 export const guestGuard: CanActivateFn = async () => {
   const auth = inject(CurrentUserStore);
   const router = inject(Router);
-  const homePath = inject(AUTH_HOME_PATH);
   if (!auth.accessToken()) return true;
-  return (await auth.getUserInfo()) ? router.parseUrl(homePath) : true;
+  return (await auth.getUserInfo()) ? router.parseUrl(auth.homePath()) : true;
 };
 
 export function safeReturnUrl(value: string | null, fallback: string): string {

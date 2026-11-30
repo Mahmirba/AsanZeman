@@ -35,7 +35,7 @@
         "start": "ng serve",
         "test": "ng test --watch=false",
         "api:types": "npx --yes openapi-typescript@7 ../docs/api/openapi.yaml -o src/app/api/schema.ts",
-        "e2e": "node e2e/agency-flow.mjs && node e2e/agency-extras.mjs"
+        "e2e": "node e2e/agency-flow.mjs && node e2e/agency-extras.mjs && node e2e/customer-flow.mjs"
     },
     "version": "0.1.0"
 }

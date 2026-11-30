@@ -110,12 +110,15 @@ export class ApplicationShell {
   private readonly agencyProfile = inject(AgencyProfileStore);
   /** Load the agency's name and code after sign-in, and forget them at sign-out. */
   private readonly syncProfile = effect(() => {
-    if (this.auth.authenticated()) this.agencyProfile.ensureLoaded();
+    if (this.auth.authenticated() && this.auth.panel() === 'agency') this.agencyProfile.ensureLoaded();
     else this.agencyProfile.clear();
   });
   /** The agency's own name once the profile is loaded; until then the name from the token. */
-  readonly agencyName = computed(() => this.agencyProfile.profile()?.name || this.currentUser()?.displayName || 'مهمان');
+  readonly agencyName = computed(() => (this.isCustomer() ? 'مشتری' : this.agencyProfile.profile()?.name) || this.currentUser()?.displayName || 'مهمان');
   readonly agencyCode = computed(() => this.agencyProfile.profile()?.code ?? '');
+  readonly isCustomer = computed(() => this.auth.panel() === 'customer');
+  /** The brand link goes to the signed-in user's own home. */
+  readonly homePath = computed(() => (this.isCustomer() ? '/customer/requests' : this.product.homePath));
   readonly userInitials = computed(() =>
     this.currentUser()
       ? this.agencyName()

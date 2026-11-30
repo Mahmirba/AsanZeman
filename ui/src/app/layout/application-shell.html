@@ -3,7 +3,7 @@
   <aside id="application-navigation" class="app-shell__sidebar" aria-label="منوی اصلی" [attr.role]="mobileNavigationOpen() ? 'dialog' : null" [attr.aria-modal]="mobileNavigationOpen() ? true : null" [cdkTrapFocus]="mobileNavigationOpen()" [cdkTrapFocusAutoCapture]="mobileNavigationOpen()">
     <div class="app-shell__brand-row">
       <button class="app-shell__mobile-close" type="button" aria-label="بستن منوی اصلی" (click)="closeMobileNavigation()"><sbui-icon name="x" /></button>
-      <a class="app-shell__brand" [routerLink]="product.homePath" [attr.aria-label]="product.name" (click)="closeMobileNavigation()">
+      <a class="app-shell__brand" [routerLink]="homePath()" [attr.aria-label]="product.name" (click)="closeMobileNavigation()">
         <img class="app-shell__logo app-shell__logo--full" src="/assets/organization-logo.png" alt="" width="171" height="55" aria-hidden="true" />
         <img class="app-shell__logo app-shell__logo--thumbnail" src="/assets/saman-logo-thumbnail.png" alt="" width="44" height="44" aria-hidden="true" />
       </a>
@@ -88,6 +88,9 @@
                 <strong>{{ agencyName() }}</strong>
                 @if (agencyCode(); as code) {
                   <bdi>کد آژانس: {{ code }}</bdi>
+                }
+                @if (isCustomer()) {
+                  <bdi>کد ملی: {{ currentUser()?.displayName }}</bdi>
                 }
               </div>
               @if (currentUser()) {

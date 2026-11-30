@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guarantees* (ضمانتنامه بازگشت از سفر). A travel agency registers a request, the customer completes it (9 inquiries, then collateral from their own deposits), and a branch user reviews, approves, and issues the guarantee manually in Farangin. Three panels: bank (branch + admin, intranet), agency (DMZ), customer (DMZ).
 
-**Scope right now: backend plus the agency-panel UI in `ui/` (D57, which supersedes D31).** The customer and bank panels wait.
+**Scope right now: backend plus the agency and customer panel UI in `ui/` (D57, D58; D57 supersedes D31).** The bank panel waits.
 
 ## Sources of truth, in order
 
