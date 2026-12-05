@@ -3,6 +3,7 @@ package com.sb24.asanzeman.request.infrastructure.web;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.port.in.ChooseCollateralCommand;
 import com.sb24.asanzeman.request.domain.port.in.CustomerCollateralUseCase;
+import com.sb24.asanzeman.shared.web.PublicApi;
 import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.RestController;
  * session may call it, for the customer's own request; the customer is the token's {@code sub} and their Yaghut session
  * is found through the token's {@code sid}.
  */
+@PublicApi
 @RestController
 @RequestMapping("/api/customer/requests/{requestId}")
 @PreAuthorize("hasRole('CUSTOMER')")

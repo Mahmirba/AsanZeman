@@ -19,6 +19,7 @@ import com.sb24.asanzeman.auth.domain.model.IssuedTokens;
 import com.sb24.asanzeman.auth.domain.port.in.AgencyLoginUseCase;
 import com.sb24.asanzeman.auth.domain.model.CustomerChallenge;
 import com.sb24.asanzeman.auth.domain.model.OtpWrongException;
+import com.sb24.asanzeman.auth.domain.model.Role;
 import com.sb24.asanzeman.auth.domain.port.in.BankLoginUseCase;
 import com.sb24.asanzeman.auth.domain.port.in.CustomerLoginUseCase;
 import com.sb24.asanzeman.auth.domain.port.in.LogoutUseCase;
@@ -27,6 +28,7 @@ import com.sb24.asanzeman.shared.model.TemporarilyUnavailableException;
 import com.sb24.asanzeman.shared.web.ProblemDetailExceptionHandler;
 import com.sb24.asanzeman.support.MutableClock;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,11 +43,13 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-class AuthControllerTest {
+class AuthControllersTest {
 
     private static final Instant NOW = Instant.parse("2026-11-17T10:00:00Z");
     private static final IssuedTokens TOKENS = new IssuedTokens("jwt", NOW.plusSeconds(900), "refresh-1",
             NOW.plusSeconds(28800));
+
+    private static final MutableClock CLOCK = new MutableClock(NOW);
 
     private BankLoginUseCase bankLogin;
     private AgencyLoginUseCase agencyLogin;
@@ -65,8 +69,9 @@ class AuthControllerTest {
         messages.setBasename("messages");
         messages.setDefaultEncoding("UTF-8");
         mvc = MockMvcBuilders
-                .standaloneSetup(new AuthController(bankLogin, agencyLogin, customerLogin, refresh, logout,
-                        new MutableClock(NOW)))
+                .standaloneSetup(new BankAuthController(bankLogin, CLOCK), new AgencyAuthController(agencyLogin, CLOCK),
+                        new CustomerAuthController(customerLogin, CLOCK),
+                        new SessionController(refresh, logout, CLOCK, "PUBLIC"))
                 .setControllerAdvice(new ProblemDetailExceptionHandler(messages))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver()).build();
     }
@@ -133,7 +138,7 @@ class AuthControllerTest {
 
     @Test
     void refreshReturnsANewPair() throws Exception {
-        when(refresh.refresh(eq("old"), any())).thenReturn(TOKENS);
+        when(refresh.refresh(eq("old"), eq(EnumSet.of(Role.AGENCY)), any())).thenReturn(TOKENS);
 
         mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"old\"}"))
@@ -143,7 +148,7 @@ class AuthControllerTest {
 
     @Test
     void aBadRefreshTokenIs401() throws Exception {
-        when(refresh.refresh(eq("used"), any())).thenThrow(new InvalidSessionException());
+        when(refresh.refresh(eq("used"), any(), any())).thenThrow(new InvalidSessionException());
 
         mvc.perform(post("/api/auth/refresh").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"refreshToken\":\"used\"}"))

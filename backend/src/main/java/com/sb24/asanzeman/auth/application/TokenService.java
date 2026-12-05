@@ -21,6 +21,7 @@ import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
 import com.sb24.asanzeman.shared.model.DomainException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -87,14 +88,15 @@ public class TokenService implements StartSessionUseCase, RefreshSessionUseCase,
     }
 
     @Override
-    public IssuedTokens refresh(String refreshToken, ClientInfo client) {
+    public IssuedTokens refresh(String refreshToken, Set<Role> roles, ClientInfo client) {
         if (refreshToken == null || refreshToken.isBlank()) {
             throw new InvalidSessionException();
         }
         Instant now = clock.instant();
         RefreshTokenRecord stored = store.findByHash(RefreshTokens.hash(refreshToken.trim()))
                 .orElseThrow(InvalidSessionException::new);
-        if (stored.revoked() || stored.expired(now)) {
+        // another part's session (D59): refused before anything is marked, so its own part can still refresh it
+        if (!roles.contains(stored.session().role()) || stored.revoked() || stored.expired(now)) {
             throw new InvalidSessionException();
         }
         if (stored.session().role() == Role.AGENCY && !agencyMayStillLogIn(stored.session().subjectId())) {

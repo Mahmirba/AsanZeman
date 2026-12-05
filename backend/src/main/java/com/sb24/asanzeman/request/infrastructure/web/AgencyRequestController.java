@@ -11,6 +11,7 @@ import com.sb24.asanzeman.request.domain.port.in.RegisterRequestUseCase;
 import com.sb24.asanzeman.request.domain.port.in.RegisteredRequest;
 import com.sb24.asanzeman.request.domain.port.in.SearchRequestsUseCase;
 import com.sb24.asanzeman.shared.model.JalaliDate;
+import com.sb24.asanzeman.shared.web.PublicApi;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.io.IOException;
@@ -43,6 +44,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * and its session come from the access token ({@code uid}, {@code sub}, {@code sid}), never from the request. An
  * agency can only ever read or change its own requests: another agency's request is a plain 404.
  */
+@PublicApi
 @RestController
 @RequestMapping("/api/agency/requests")
 @PreAuthorize("hasRole('AGENCY')")
