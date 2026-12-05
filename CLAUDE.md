@@ -96,7 +96,7 @@ ci/scan-dependencies.sh                  # Trivy scan of the runtime dependencie
 ./mvnw spring-boot:run                   # needs application.properties with real values
 cd ../deploy && docker compose up -d     # local Oracle Free only (needs deploy/.env); the app runs on the host
 java deploy/fake/FakeServices.java       # fake external services on :8089 (config: copy deploy/application.local.example.properties)
-cd ui && npm install && npm start        # the Angular UI on :4200, /api proxied to :8080 (ui/README.md); npm test; npm run e2e
+cd ui && npm install && npm start        # the public UI (agency, customer) on :4200, /api proxied to :8080 (ui/README.md); npm run start:bank for the bank UI on :4300; npm test; npm run e2e
 bash deploy/seed/seed-demo.sh           # demo requests in every status through the real API (needs the app, the fakes and deploy/oracle/seed_agency.sql)
 ```
 

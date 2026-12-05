@@ -1,0 +1,424 @@
+/* Shared design tokens are the baseline; place application-wide overrides below the imports. */
+@import '@sbui/foundation/tokens.css';
+@import './application-shell.css';
+.workspace-page { gap: var(--sbui-space-8); }
+.workspace-page [cardHeader], .workspace-welcome h2, .workspace-page sbui-card p, .workspace-welcome p { margin: 0; }
+.workspace-page [cardHeader], .workspace-welcome h2 { display: flex; align-items: center; gap: var(--sbui-space-3); font-size: var(--sbui-font-size-lg); font-weight: var(--sbui-font-weight-semibold); }
+.workspace-page sbui-card p, .workspace-welcome p { color: var(--sbui-color-gray-600); line-height: var(--sbui-line-height-lg); }
+.workspace-page a[cardActions] { display: inline-flex; align-items: center; gap: var(--sbui-space-2); min-height: var(--sbui-control-height-lg); color: var(--sbui-color-sky-700); text-underline-offset: var(--sbui-space-1); }
+.workspace-page a[cardActions]:focus-visible { outline: 2px solid var(--sbui-control-focus); outline-offset: var(--sbui-space-1); }
+.workspace-welcome { display: flex; align-items: center; gap: var(--sbui-space-4); padding: var(--sbui-space-6); border-inline-start: var(--sbui-space-1) solid var(--sbui-control-focus); background: var(--sbui-color-white); border-radius: var(--sbui-radius-lg); }
+.workspace-welcome div { display: grid; gap: var(--sbui-space-2); }
+.workspace-grid, .workspace-metadata { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: var(--sbui-space-6); }
+.workspace-grid > *, .workspace-metadata > * { min-width: 0; }
+.workspace-metadata { margin: 0; }
+.workspace-metadata dt { color: var(--sbui-color-gray-600); margin-bottom: var(--sbui-space-2); }
+.workspace-metadata dd { margin: 0; overflow-wrap: anywhere; }
+.workspace-capabilities { list-style: none; padding: 0; margin: var(--sbui-space-4) 0 0; }
+.workspace-capabilities li { display: flex; justify-content: space-between; gap: var(--sbui-space-4); padding-block: var(--sbui-space-3); border-bottom: 1px solid var(--sbui-page-header-divider); overflow-wrap: anywhere; }
+@media (width < 40rem) { .workspace-page { gap: var(--sbui-space-6); } .workspace-welcome { align-items: start; padding: var(--sbui-space-4); } }
+
+.sbui-login {
+  --sbui-action-primary-background: var(--sbui-color-sky-700);
+  --sbui-action-primary-hover: var(--sbui-color-sky-800);
+  --sbui-action-primary-foreground: var(--sbui-color-white);
+  --sbui-control-focus: var(--sbui-color-sky-600);
+  --sbui-input-focus: var(--sbui-color-sky-600);
+  display: grid;
+  grid-template-columns:
+    minmax(var(--sbui-layout-auth-brand-min-inline-size), 0.9fr)
+    minmax(0, 1.1fr);
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: 0;
+  background: var(--sbui-color-white);
+  color: var(--sbui-color-gray-900);
+}
+.sbui-login__brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--sbui-layout-auth-brand-gap);
+  padding: var(--sbui-layout-auth-brand-padding);
+  background: linear-gradient(160deg, var(--sbui-color-white) 0%, var(--sbui-color-sky-50) 100%);
+  color: var(--sbui-color-sky-900);
+  border-inline-end: 1px solid var(--sbui-color-sky-100);
+}
+.sbui-login__brand img {
+  object-fit: contain;
+  max-width: 100%;
+}
+.sbui-login__brand h1 {
+  font-size: clamp(var(--sbui-font-size-2xl), 3vw, var(--sbui-font-size-3xl));
+  line-height: 1.5;
+  margin: 0;
+  overflow-wrap: anywhere;
+  max-width: var(--sbui-layout-auth-intro-max-inline-size);
+}
+.sbui-login p {
+  margin: 0;
+  line-height: 1.6;
+  color: var(--sbui-color-gray-600);
+}
+.sbui-login__main {
+  display: grid;
+  place-items: center;
+  padding: var(--sbui-layout-auth-main-padding);
+  min-width: 0;
+}
+.sbui-login__card {
+  width: min(100%, var(--sbui-layout-auth-card-max-inline-size));
+  display: grid;
+  gap: var(--sbui-space-8);
+}
+.sbui-login__heading {
+  display: grid;
+  gap: var(--sbui-space-2);
+}
+.sbui-login__heading h2 {
+  margin: 0;
+  font-size: var(--sbui-font-size-2xl);
+  line-height: 1.5;
+}
+.sbui-login__form {
+  display: grid;
+  gap: var(--sbui-space-5);
+}
+.sbui-login .sbui-login__error {
+  margin: 0;
+  font-size: var(--sbui-font-size-xs);
+  line-height: 1.5;
+  padding: var(--sbui-space-3) var(--sbui-layout-card-gap);
+  border: 1px solid var(--sbui-color-red-200);
+  border-radius: var(--sbui-radius-lg);
+  background: var(--sbui-color-red-50);
+  color: var(--sbui-color-red-700);
+}
+.sbui-login__identity {
+  display: grid;
+  gap: var(--sbui-space-4);
+  padding-block: var(--sbui-space-8);
+}
+.sbui-login__eyebrow {
+  color: var(--sbui-color-sky-700);
+  font-size: var(--sbui-font-size-sm);
+}
+.sbui-login .sbui-login__intro {
+  color: var(--sbui-color-gray-600);
+  max-inline-size: 28ch;
+  line-height: 1.9;
+}
+.sbui-login__welcome {
+  color: var(--sbui-color-sky-700);
+  font-size: var(--sbui-font-size-sm);
+  font-weight: var(--sbui-font-weight-semibold);
+}
+.sbui-login__heading p {
+  font-size: var(--sbui-font-size-sm);
+  line-height: 1.9;
+}
+@media (max-width: 760px) {
+  .sbui-login {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sbui-login__brand {
+    padding: var(--sbui-layout-section-gap);
+    gap: var(--sbui-space-5);
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--sbui-color-sky-100);
+  }
+  .sbui-login__brand img {
+    width: var(--sbui-layout-auth-logo-compact-inline-size);
+    height: auto;
+  }
+  .sbui-login__identity {
+    gap: var(--sbui-space-2);
+    padding-block: 0;
+  }
+  .sbui-login__brand h1 {
+    font-size: var(--sbui-font-size-2xl);
+  }
+  .sbui-login__main {
+    padding: var(--sbui-layout-content-gutter-block)
+      var(--sbui-layout-content-gutter-inline);
+  }
+  .sbui-login__heading h2 {
+    font-size: var(--sbui-font-size-xl);
+  }
+}
+
+
+
+
+:root {
+  color: var(--sbui-color-gray-900);
+  background: var(--sbui-color-gray-50);
+  font-family: var(--sbui-font-family);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
+
+main {
+  width: min(100%, var(--sbui-layout-page-max-inline-size));
+  margin: 0 auto;
+  padding: var(--sbui-layout-content-gutter-block) var(--sbui-layout-content-gutter-inline);
+}
+
+.page {
+  display: grid;
+  gap: var(--sbui-layout-section-gap);
+}
+
+.surface {
+  border: 1px solid var(--sbui-color-gray-200);
+  border-radius: var(--sbui-radius-lg);
+  background: var(--sbui-color-white);
+  box-shadow: var(--sbui-shadow-control);
+}
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--sbui-layout-card-gap);
+}
+
+.metric {
+  padding: var(--sbui-layout-card-gap);
+}
+
+.metric__label {
+  margin: 0 0 var(--sbui-space-1-5);
+  color: var(--sbui-color-gray-600);
+  font-size: var(--sbui-font-size-sm);
+}
+
+.metric__value {
+  margin: 0;
+  color: var(--sbui-color-gray-900);
+  font-size: var(--sbui-font-size-3xl);
+  font-weight: var(--sbui-font-weight-bold);
+}
+
+.stack {
+  display: grid;
+  gap: var(--sbui-layout-card-gap);
+}
+
+/* Dialog layout used by modal forms (same blocks as the sbui master-data template). */
+.modal-dialog {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--sbui-space-6);
+  min-inline-size: 0;
+  min-block-size: 0;
+  /* the modal surface is as tall as the window and clips; keep header and buttons in view and scroll the body */
+  max-block-size: calc(100dvh - 7rem);
+}
+
+.modal-dialog h2,
+.modal-dialog p {
+  margin: 0;
+}
+
+.modal-dialog .stack {
+  display: grid;
+  gap: var(--sbui-space-2);
+}
+
+.modal-dialog__header {
+  display: grid;
+  gap: var(--sbui-space-4);
+  min-height: 0;
+  padding-inline-end: calc(var(--sbui-control-height-md) + var(--sbui-space-4));
+}
+
+.modal-dialog__body {
+  min-inline-size: 0;
+  min-block-size: 0;
+  padding: var(--sbui-space-1);
+  overflow-y: auto;
+}
+
+.modal-dialog__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sbui-space-2-5);
+  min-width: 0;
+  padding-top: var(--sbui-space-4);
+  border-top: 1px solid var(--sbui-color-gray-200);
+}
+
+/* The host is 8rem wide but the library's inner button only wraps its label, so it sat at one side of the host and
+   missed the dialog's edge; make the visible button fill the host. */
+.modal-dialog__actions > sbui-button {
+  min-width: 8rem;
+}
+
+.modal-dialog__actions > sbui-button .sbui-button {
+  inline-size: 100%;
+}
+
+@media (max-width: 760px) {
+  .modal-dialog__actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .modal-dialog__actions sbui-button,
+  .modal-dialog__actions sbui-button .sbui-button {
+    width: 100%;
+  }
+
+  .modal-dialog__header {
+    padding-inline-end: calc(var(--sbui-control-height-md) + var(--sbui-space-2));
+  }
+}
+
+/* A responsive set of form fields: as many columns as fit, never narrower than 14rem. */
+.field-grid {
+  display: grid;
+  gap: var(--sbui-layout-control-group-gap, var(--sbui-space-4));
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  align-items: start;
+}
+
+.problem {
+  margin: 0;
+  color: var(--sbui-text-danger);
+}
+
+/* The grid lays its filter slot out as a flex item that shrinks to its content; let the filter block take the whole row. */
+[sbuiMyGridFilters] {
+  flex: 1 1 100%;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+/* Grid cells hold identifiers and numbers: never break them across lines; a wide table scrolls in the grid's own scroller. */
+.sbui-table th,
+.sbui-table td {
+  white-space: nowrap;
+}
+
+/* The filter fields open dropdowns (calendar, select): the card must not clip them, and it sits above the table below it. */
+.sbui-my-grid__filter-card {
+  position: relative;
+  z-index: 5;
+}
+
+/* doubled class names: the library scopes its card styles with an attribute selector, which would otherwise win */
+.sbui-my-grid__filter-card .pattern-card.pattern-card,
+.sbui-my-grid__filter-card .pattern-content.pattern-content {
+  overflow: visible;
+}
+
+/* A date picker opened inside a modal: leave room below it, so its calendar can scroll fully into view. */
+.modal-dialog__body:has(sbui-date-picker .calendar) {
+  padding-block-end: 26rem;
+}
+
+/*
+ * Grids: the operations column (the last one, with the row actions) stays pinned at the inline end while the other
+ * columns scroll sideways inside the grid's own scroller. Cells keep a solid background so scrolled columns never
+ * show through, and a thin border marks the pinned edge.
+ */
+.sbui-my-grid .sbui-table__scroller {
+  overflow-x: auto;
+}
+
+.sbui-my-grid .sbui-table th:last-child,
+.sbui-my-grid .sbui-table td:last-child {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 2;
+  border-inline-start: 1px solid var(--sbui-color-gray-200);
+}
+
+.sbui-my-grid .sbui-table td:last-child {
+  background-color: var(--sbui-color-white);
+}
+
+.sbui-my-grid .sbui-table th:last-child {
+  background-color: var(--sbui-color-gray-50);
+}
+
+/* Scrollbars: the same thin, token-coloured look sbui gives its own scrollers (select list, tabs). */
+.sbui-my-grid .sbui-table__scroller,
+.sbui-modal__content,
+.modal-dialog__body,
+.details__table-wrap {
+  scrollbar-width: thin;
+  scrollbar-color: var(--sbui-select-border-hover) transparent;
+}
+
+/* Details dialogs (agency and customer): badges, fact list, companions table. */
+.details__badges {
+  display: flex;
+  gap: var(--sbui-space-2);
+  align-items: center;
+  flex-wrap: wrap;
+}
+.details__card {
+  display: grid;
+  gap: var(--sbui-space-3);
+  padding: var(--sbui-layout-card-gap);
+}
+.details__facts {
+  display: grid;
+  gap: var(--sbui-space-3) var(--sbui-space-6);
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  margin: 0;
+}
+.details__facts dt {
+  color: var(--sbui-color-gray-600);
+  font-size: var(--sbui-font-size-sm);
+}
+.details__facts dd {
+  margin: 0;
+}
+.details__table-wrap {
+  overflow-x: auto;
+}
+.details__table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.details__table th, .details__table td {
+  text-align: start;
+  white-space: nowrap;
+  padding: var(--sbui-space-2) var(--sbui-space-3);
+  border-bottom: 1px solid var(--sbui-color-gray-200);
+}
+.section-title {
+  margin: 0;
+  font-size: var(--sbui-font-size-md);
+}
+.details__link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  font: inherit;
+}
+
+/* The customer sign-in: the countdown under the code field. */
+.otp-timer {
+  margin: 0;
+  color: var(--sbui-color-gray-600);
+  font-size: var(--sbui-font-size-sm);
+}
