@@ -37,6 +37,66 @@ export function cashCovered(deposits: readonly Deposit[], selectedCash: readonly
   return selectedCash.length > 0 && selectedBalance(deposits, selectedCash) >= required;
 }
 
+/**
+ * The pledge rules of the default policy (`azs.collateral.*` in the backend): the blocked amount is the base times
+ * the factor (1.00 cheap, 1.05 expensive), and an expensive deposit may be blocked up to 95 % of its balance. Only
+ * the tick uses them; the backend applies the configured values and has the last word.
+ */
+const pledgeRules = {
+  CHEAP: { factorHundredths: 100n, maxBalancePercent: 100n },
+  EXPENSIVE: { factorHundredths: 105n, maxBalancePercent: 95n },
+} as const;
+
+/** What the cash takes from each deposit: the selected deposits in the order chosen, each up to its balance. */
+function cashTaken(deposits: readonly Deposit[], selectedCash: readonly string[], required: number): Map<string, bigint> {
+  const taken = new Map<string, bigint>();
+  let missing = BigInt(Math.max(0, Math.trunc(required)));
+  for (const number of selectedCash) {
+    const deposit = deposits.find((item) => item.number === number);
+    if (!deposit || missing === 0n) continue;
+    const balance = BigInt(Math.max(0, Math.trunc(deposit.availableBalance)));
+    const take = balance < missing ? balance : missing;
+    taken.set(number, take);
+    missing -= take;
+  }
+  return taken;
+}
+
+/** The most of the pledge base one deposit can take, rounded down as the backend does (`CollateralCalculator.largestBase`). */
+function largestBase(deposit: Deposit, taken: bigint): bigint {
+  const rules = pledgeRules[deposit.priceClass];
+  const free = BigInt(Math.max(0, Math.trunc(deposit.availableBalance))) - taken;
+  if (free <= 0n) return 0n;
+  const blockable = (free * rules.maxBalancePercent) / 100n;
+  return (blockable * 100n) / rules.factorHundredths;
+}
+
+/**
+ * The selected pledge deposits hold the pledge base (the green tick next to them, §4.3). This follows the backend's
+ * filling: cheap deposits first, then expensive ones, each in the order selected, after what the cash took from a
+ * deposit used for both. False when no pledge is needed or none is selected.
+ */
+export function pledgeCovered(
+  deposits: readonly Deposit[],
+  selectedCash: readonly string[],
+  selectedPledge: readonly string[],
+  cashRequired: number,
+  pledgeRequired: number,
+): boolean {
+  if (pledgeRequired <= 0 || !selectedPledge.length) return false;
+  const taken = cashTaken(deposits, selectedCash, cashRequired);
+  const chosen = selectedPledge
+    .map((number) => deposits.find((deposit) => deposit.number === number))
+    .filter((deposit): deposit is Deposit => deposit !== undefined);
+  const ordered = [...chosen.filter((d) => d.priceClass === 'CHEAP'), ...chosen.filter((d) => d.priceClass === 'EXPENSIVE')];
+  let missing = BigInt(Math.trunc(pledgeRequired));
+  for (const deposit of ordered) {
+    const capacity = largestBase(deposit, taken.get(deposit.number) ?? 0n);
+    missing -= capacity < missing ? capacity : missing;
+  }
+  return missing === 0n;
+}
+
 export interface CollateralDraft {
   readonly percent: number;
   readonly cashDeposits: readonly string[];

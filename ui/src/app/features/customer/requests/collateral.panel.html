@@ -67,9 +67,15 @@
                 </sbui-checkbox>
                 <span class="collateral__balance">موجودی: {{ formatRials(deposit.availableBalance) }} ریال</span>
                 <sbui-badge variant="neutral" appearance="soft" size="sm">{{ priceClassTexts[deposit.priceClass] }}</sbui-badge>
+                @if (isPledgeSelected(deposit) && pledgeOk()) {
+                  <sbui-badge variant="success" size="sm">پوشش کامل</sbui-badge>
+                }
               </li>
             }
           </ul>
+          @if (pledgeSelected().length && !pledgeOk()) {
+            <p class="problem" role="status">موجودی سپرده‌های انتخاب‌شده برای توثیق کافی نیست. سپردهٔ پرهزینه تا ۹۵ درصد موجودی و با ضریب ۱٫۰۵ توثیق می‌شود.</p>
+          }
         </div>
 
         @if (problem()) {

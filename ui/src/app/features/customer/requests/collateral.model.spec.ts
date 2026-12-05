@@ -1,5 +1,5 @@
 import type { Deposit } from '../../../api/customer-requests.api';
-import { CASH_PERCENTS, allowedForCash, cashAmount, cashCovered, pledgeBase, readyToCalculate, selectedBalance, toggleSelection } from './collateral.model';
+import { CASH_PERCENTS, allowedForCash, cashAmount, cashCovered, pledgeBase, pledgeCovered, readyToCalculate, selectedBalance, toggleSelection } from './collateral.model';
 
 const deposits: Deposit[] = [
   { number: 'D-100', priceClass: 'CHEAP', availableBalance: 5_000_000_000, allowedFor: ['CASH', 'PLEDGE'] },
@@ -39,6 +39,45 @@ describe('collateral model', () => {
     expect(cashCovered(deposits, ['D-200'], 200_000_000)).toBe(false);
     expect(cashCovered(deposits, ['D-200', 'D-100'], 200_000_000)).toBe(true);
     expect(cashCovered(deposits, [], 0)).toBe(false);
+  });
+
+  describe('pledge coverage (the tick next to the pledge deposits)', () => {
+    const cash = 200_000_000; // 20 % of 1,000,000,000
+    const pledge = 800_000_000;
+
+    it('is covered by an expensive deposit within 95 % of its balance and the 1.05 factor', () => {
+      expect(pledgeCovered(deposits, ['D-100'], ['D-300'], cash, pledge)).toBe(true);
+      expect(pledgeCovered(deposits, ['D-100'], ['D-200'], cash, pledge)).toBe(false);
+    });
+
+    it('is exact at the 95 % limit, rounding down as the backend does', () => {
+      const at = (balance: number): Deposit[] => [{ number: 'E', priceClass: 'EXPENSIVE', availableBalance: balance, allowedFor: ['PLEDGE'] }];
+      // 800,000,000 × 1.05 = 840,000,000 must fit in 95 % of the balance
+      expect(pledgeCovered(at(884_210_527), [], ['E'], cash, pledge)).toBe(true);
+      expect(pledgeCovered(at(884_210_526), [], ['E'], cash, pledge)).toBe(false);
+    });
+
+    it('sees only what the cash left in a deposit used for both, and adds up cheap deposits first', () => {
+      const both: Deposit[] = [
+        { number: 'X', priceClass: 'CHEAP', availableBalance: 900_000_000, allowedFor: ['CASH', 'PLEDGE'] },
+        { number: 'D-200', priceClass: 'CHEAP', availableBalance: 100_000_000, allowedFor: ['CASH', 'PLEDGE'] },
+      ];
+      expect(pledgeCovered(both, ['X'], ['X'], cash, pledge)).toBe(false); // 700,000,000 left
+      expect(pledgeCovered(both, ['X'], ['D-200', 'X'], cash, pledge)).toBe(true);
+      // the cash is taken in the order selected: D-200 first, so X keeps 800,000,000
+      expect(pledgeCovered(both, ['D-200', 'X'], ['X'], cash, pledge)).toBe(true);
+    });
+
+    it('is not shown when no pledge is needed, none is chosen, or a chosen number is unknown', () => {
+      expect(pledgeCovered(deposits, ['D-100'], ['D-300'], 1_000_000_000, 0)).toBe(false);
+      expect(pledgeCovered(deposits, ['D-100'], [], cash, pledge)).toBe(false);
+      expect(pledgeCovered(deposits, ['GONE', 'D-100', 'D-200'], ['GONE'], cash, pledge)).toBe(false);
+    });
+
+    it('gives nothing from a deposit the cash emptied', () => {
+      const small: Deposit[] = [{ number: 'S', priceClass: 'CHEAP', availableBalance: 150_000_000, allowedFor: ['CASH', 'PLEDGE'] }];
+      expect(pledgeCovered(small, ['S'], ['S'], cash, pledge)).toBe(false);
+    });
   });
 
   it('is ready to calculate only with a covered cash part and, below 100 percent, a pledge deposit', () => {

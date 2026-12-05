@@ -18,13 +18,17 @@ const result: CollateralResult = {
   ],
 };
 
-function setup(api: Record<string, unknown>) {
+function setupFixture(api: Record<string, unknown>) {
   TestBed.configureTestingModule({ providers: [{ provide: CustomerRequestsApi, useValue: api }] });
   const fixture = TestBed.createComponent(CollateralPanel);
   fixture.componentRef.setInput('requestId', 'r1');
   fixture.componentRef.setInput('amount', 1_000_000_000);
   fixture.detectChanges();
-  return fixture.componentInstance;
+  return fixture;
+}
+
+function setup(api: Record<string, unknown>) {
+  return setupFixture(api).componentInstance;
 }
 
 describe('CollateralPanel', () => {
@@ -57,6 +61,27 @@ describe('CollateralPanel', () => {
     expect(panel.rows()[1]).toMatchObject({ deposit: 'D-300', kind: 'توثیق سپرده', factor: '۱٫۰۵' });
     panel.setPercent(30);
     expect(panel.result()).toBeNull();
+  });
+
+  it('ticks the cash and pledge deposits once each part is covered', () => {
+    const fixture = setupFixture({ deposits: () => of([...deposits, { number: 'D-400', priceClass: 'CHEAP', availableBalance: 1_000, allowedFor: ['CASH', 'PLEDGE'] }]) });
+    const panel = fixture.componentInstance;
+    const ticks = () => [...(fixture.nativeElement as HTMLElement).querySelectorAll('sbui-badge')].filter((b) => b.textContent?.includes('پوشش کامل')).length;
+    const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+    panel.toggleCash(deposits[0]);
+    panel.togglePledge({ ...deposits[0], number: 'D-400' });
+    fixture.detectChanges();
+    expect(panel.cashOk()).toBe(true);
+    expect(panel.pledgeOk()).toBe(false);
+    expect(ticks()).toBe(1);
+    expect(text()).toContain('موجودی سپرده‌های انتخاب‌شده برای توثیق کافی نیست');
+
+    panel.togglePledge(deposits[1]);
+    fixture.detectChanges();
+    expect(panel.pledgeOk()).toBe(true);
+    expect(ticks()).toBe(3);
+    expect(text()).not.toContain('برای توثیق کافی نیست');
   });
 
   it('has no pledge at 100 percent and forgets the pledge deposits', () => {

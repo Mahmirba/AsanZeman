@@ -14,6 +14,7 @@ import {
   cashAmount,
   cashCovered,
   pledgeBase,
+  pledgeCovered,
   priceClassTexts,
   readyToCalculate,
   toggleSelection,
@@ -80,6 +81,9 @@ export class CollateralPanel implements OnInit {
   readonly pledgeEnabled = computed(() => this.percent() < 100);
   readonly cashDeposits = computed(() => this.deposits().filter(allowedForCash));
   readonly cashOk = computed(() => cashCovered(this.deposits(), this.cashSelected(), this.cashRequired()));
+  readonly pledgeOk = computed(() =>
+    pledgeCovered(this.deposits(), this.cashSelected(), this.pledgeSelected(), this.cashRequired(), this.pledgeRequired()),
+  );
   readonly ready = computed(() =>
     readyToCalculate(this.deposits(), this.amount(), {
       percent: this.percent(),
