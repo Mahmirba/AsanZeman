@@ -321,11 +321,4 @@ export const guestGuard: CanActivateFn = async () => {
   return (await auth.getUserInfo()) ? router.parseUrl(auth.homePath()) : true;
 };
 
-export function safeReturnUrl(value: string | null, fallback: string): string {
-  return value &&
-    value.startsWith('/') &&
-    !value.startsWith('//') &&
-    !/[\\\r\n]/u.test(value)
-    ? value
-    : fallback;
-}
+export { safeReturnUrl } from '@asanzeman/shared/auth/return-url';

@@ -1,0 +1,47 @@
+<main class="page">
+  <sbui-page-header title="دلایل رد" description="دلایلی که شعبه هنگام رد درخواست صدور یا ابطال انتخاب می‌کند." ariaLabel="مسیر صفحه" [items]="breadcrumbs" />
+
+  <sbui-my-grid
+    title="فهرست دلایل رد"
+    [columns]="columns"
+    [rowId]="rowId"
+    [dataSource]="dataSource"
+    [labels]="labels"
+    [searchable]="false"
+    [filtersEnabled]="false"
+    [selectable]="false"
+    [exportable]="false"
+    [toolbarActions]="toolbarActions"
+    [rowActions]="rowActions"
+    [showTotalCount]="true"
+  />
+
+  <sbui-modal [open]="formOpen()" size="md" ariaLabelledBy="reason-form-title" closeAriaLabel="بستن" (closed)="close()">
+    <section class="modal-dialog">
+      <div class="modal-dialog__header">
+        <h2 id="reason-form-title">{{ editingId() ? 'ویرایش دلیل رد' : 'افزودن دلیل رد' }}</h2>
+      </div>
+      <div class="modal-dialog__body stack">
+        @if (problem()) {
+          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+        }
+        <div class="field-grid">
+          <sbui-form-field controlId="reason-kind" label="نوع" [required]="true">
+            <sbui-select id="reason-kind" [options]="kindOptions" [ngModel]="draft().kind" (ngModelChange)="set('kind', $event)" />
+          </sbui-form-field>
+          <sbui-form-field controlId="reason-order" label="ترتیب">
+            <sbui-input id="reason-order" inputmode="numeric" dir="ltr" [ngModel]="draft().sortOrder" (ngModelChange)="set('sortOrder', $event)" />
+          </sbui-form-field>
+        </div>
+        <sbui-form-field controlId="reason-text" label="متن دلیل" [required]="true">
+          <sbui-textarea id="reason-text" [rows]="3" [maxlength]="500" [ngModel]="draft().text" (ngModelChange)="set('text', $event)" />
+        </sbui-form-field>
+        <sbui-switch [ngModel]="draft().active" (ngModelChange)="set('active', $event)" ariaLabel="دلیل فعال است">دلیل فعال است</sbui-switch>
+      </div>
+      <div class="modal-dialog__actions">
+        <sbui-button type="button" [loading]="saving()" [disabled]="saving()" (click)="save()">ذخیره</sbui-button>
+        <sbui-button type="button" variant="secondary" [disabled]="saving()" (click)="close()">انصراف</sbui-button>
+      </div>
+    </section>
+  </sbui-modal>
+</main>

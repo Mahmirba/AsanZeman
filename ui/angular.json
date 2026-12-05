@@ -73,6 +73,74 @@
       "projectType": "application",
       "root": "projects/public",
       "sourceRoot": "projects/public/src"
+    },
+    "bank": {
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "configurations": {
+            "development": {
+              "extractLicenses": false,
+              "optimization": false,
+              "sourceMap": true
+            },
+            "production": {
+              "outputHashing": "all"
+            }
+          },
+          "defaultConfiguration": "production",
+          "options": {
+            "assets": [
+              {
+                "glob": "favicon.ico",
+                "input": "projects/bank/src",
+                "output": "/"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/@sbui/foundation/assets",
+                "output": "assets"
+              }
+            ],
+            "browser": "projects/bank/src/main.ts",
+            "index": "projects/bank/src/index.html",
+            "outputPath": "dist/bank",
+            "styles": [
+              "projects/shared/styles.css"
+            ],
+            "tsConfig": "projects/bank/tsconfig.app.json"
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json",
+            "port": 4300
+          },
+          "configurations": {
+            "development": {
+              "buildTarget": "bank:build:development"
+            },
+            "production": {
+              "buildTarget": "bank:build:production"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/bank/tsconfig.spec.json",
+            "runner": "vitest",
+            "runnerConfig": "vitest.config.ts",
+            "buildTarget": "bank:build:development"
+          }
+        }
+      },
+      "prefix": "app",
+      "projectType": "application",
+      "root": "projects/bank",
+      "sourceRoot": "projects/bank/src"
     }
   },
   "version": 1,

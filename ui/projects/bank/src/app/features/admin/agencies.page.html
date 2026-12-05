@@ -1,0 +1,50 @@
+<main class="page">
+  <sbui-page-header title="آژانس‌ها" description="آژانس‌هایی که می‌توانند در پنل آژانس وارد شوند و درخواست ثبت کنند." ariaLabel="مسیر صفحه" [items]="breadcrumbs" />
+
+  <sbui-my-grid
+    title="فهرست آژانس‌ها"
+    [columns]="columns"
+    [rowId]="rowId"
+    [dataSource]="dataSource"
+    [labels]="labels"
+    [searchable]="false"
+    [filtersEnabled]="false"
+    [selectable]="false"
+    [exportable]="false"
+    [toolbarActions]="toolbarActions"
+    [rowActions]="rowActions"
+    [showTotalCount]="true"
+  />
+
+  <sbui-modal [open]="formOpen()" size="md" ariaLabelledBy="agency-form-title" closeAriaLabel="بستن" (closed)="close()">
+    <section class="modal-dialog">
+      <div class="modal-dialog__header">
+        <h2 id="agency-form-title">{{ editingId() ? 'ویرایش آژانس' : 'افزودن آژانس' }}</h2>
+      </div>
+      <div class="modal-dialog__body stack">
+        @if (problem()) {
+          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+        }
+        <div class="field-grid">
+          <sbui-form-field controlId="agency-name" label="نام آژانس" [required]="true">
+            <sbui-input id="agency-name" [ngModel]="draft().name" (ngModelChange)="set('name', $event)" />
+          </sbui-form-field>
+          <sbui-form-field controlId="agency-code" label="کد آژانس (چهار رقم)" [required]="true">
+            <sbui-input id="agency-code" inputmode="numeric" dir="ltr" [ngModel]="draft().code" (ngModelChange)="set('code', $event)" />
+          </sbui-form-field>
+          <sbui-form-field controlId="agency-cif" label="شمارهٔ مشتری (یاقوت)" [required]="true">
+            <sbui-input id="agency-cif" inputmode="numeric" dir="ltr" [ngModel]="draft().cif" (ngModelChange)="set('cif', $event)" />
+          </sbui-form-field>
+          <sbui-form-field controlId="agency-mobile" label="موبایل (اختیاری)">
+            <sbui-input id="agency-mobile" inputmode="numeric" dir="ltr" [ngModel]="draft().mobile" (ngModelChange)="set('mobile', $event)" />
+          </sbui-form-field>
+        </div>
+        <sbui-switch [ngModel]="draft().active" (ngModelChange)="set('active', $event)" ariaLabel="آژانس فعال است">آژانس فعال است</sbui-switch>
+      </div>
+      <div class="modal-dialog__actions">
+        <sbui-button type="button" [loading]="saving()" [disabled]="saving()" (click)="save()">ذخیره</sbui-button>
+        <sbui-button type="button" variant="secondary" [disabled]="saving()" (click)="close()">انصراف</sbui-button>
+      </div>
+    </section>
+  </sbui-modal>
+</main>

@@ -1,0 +1,219 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { FormFieldComponent, InputComponent, SelectComponent, TextareaComponent, type SelectOption } from '@sbui/forms';
+import { AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
+import { Observable } from 'rxjs';
+import { formatRials } from '@asanzeman/shared/amount';
+import { normalizeDigits } from '@asanzeman/shared/jalali';
+import { problemDetail } from '@asanzeman/shared/problem';
+import { BankSessionStore } from '../../auth/bank-session.store';
+import { BranchRequestDetails, BranchRequestsApi, ReviewResult } from '../../api/branch-requests.api';
+import { ReviewAction, abandonLabel, actionLabels, availableActions, guaranteeNumberError, heldByOther, statusVariant } from './review.model';
+
+type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
+
+/** Steps that need text from the user; the others only need a confirmation. */
+const formActions: readonly ReviewAction[] = ['reject', 'issue', 'forceRelease'];
+
+const confirmTexts: Partial<Record<ReviewAction, { title: string; description: string }>> = {
+  take: { title: 'اقدام روی درخواست', description: 'درخواست به نام شما در حال بررسی قرار می‌گیرد و دیگران فقط آن را می‌بینند.' },
+  approve: { title: 'تایید درخواست', description: 'درخواست برای امضای دیجیتال و ثبت در فرانگین در اختیار شما می‌ماند.' },
+  abandon: { title: 'بازگرداندن درخواست', description: 'درخواست به صف شعبه برمی‌گردد و دیگر در اختیار شما نیست.' },
+  completeRevocation: { title: 'تایید ابطال', description: 'ضمانت‌نامه در فرانگین ابطال شده است؛ درخواست ابطال تکمیل و ضمانت‌نامه ابطال‌شده ثبت می‌شود.' },
+};
+
+const kindLabels: Readonly<Record<string, string>> = { CASH: 'وجه نقد', PLEDGE: 'توثیق سپرده' };
+
+/**
+ * One request in a dialog over the inbox (4.1, 4.2): its facts, companions and collateral, and the steps this user may
+ * take. The backend decides every step; the dialog shows its Persian message when it refuses (for example 409 when
+ * someone else took the request first). `changed` fires after every step, so the inbox can refresh.
+ */
+@Component({
+  selector: 'app-review-dialog',
+  standalone: true,
+  imports: [AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, FormFieldComponent, FormsModule, InputComponent, LoadingStateComponent, ModalComponent, SelectComponent, TextareaComponent],
+  templateUrl: './review.dialog.html',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ReviewDialog {
+  private readonly api = inject(BranchRequestsApi);
+  private readonly session = inject(BankSessionStore);
+
+  readonly requestId = input<string | null>(null);
+  readonly closed = output<void>();
+  readonly changed = output<void>();
+
+  readonly open = computed(() => this.requestId() !== null);
+  readonly state = signal<LoadState>('loading');
+  readonly details = signal<BranchRequestDetails | null>(null);
+  readonly pending = signal<ReviewAction | null>(null);
+  readonly working = signal(false);
+  readonly problem = signal('');
+  readonly done = signal('');
+
+  readonly reasonOptions = signal<readonly SelectOption<string>[]>([]);
+  readonly reasonId = signal('');
+  readonly comment = signal('');
+  readonly guaranteeNumber = signal('');
+  readonly releaseReason = signal('');
+  readonly formError = signal('');
+
+  readonly row = computed(() => this.details()?.request ?? null);
+  readonly request = computed(() => this.row()?.request ?? null);
+  readonly companions = computed(() => this.details()?.companions ?? []);
+  readonly collateral = computed(() =>
+    (this.details()?.collateral ?? []).map((item) => ({
+      deposit: item.depositNumber ?? '',
+      kind: item.kind ? kindLabels[item.kind] : '',
+      allocated: formatRials(item.allocated),
+      collateral: formatRials(item.collateral),
+    })),
+  );
+  readonly title = computed(() => (this.request()?.trackingCode ? `درخواست ${this.request()?.trackingCode}` : 'جزئیات درخواست'));
+  readonly variant = computed(() => statusVariant(this.request()?.status));
+  readonly amount = computed(() => formatRials(this.request()?.amount));
+  readonly actions = computed(() => {
+    const row = this.row();
+    return row ? availableActions(row, this.session.user()) : [];
+  });
+  readonly readOnlyNote = computed(() => {
+    const row = this.row();
+    if (!row) return '';
+    if (heldByOther(row, this.session.user())) return `این درخواست در اختیار ${row.lockedBy} است و برای شما فقط قابل مشاهده است.`;
+    return row.canAct ? '' : 'این درخواست مربوط به شعبهٔ شما نیست و فقط قابل مشاهده است.';
+  });
+  readonly confirmText = computed(() => {
+    const action = this.pending();
+    return action && !formActions.includes(action) ? confirmTexts[action] ?? null : null;
+  });
+  readonly formAction = computed(() => {
+    const action = this.pending();
+    return action && formActions.includes(action) ? action : null;
+  });
+
+  constructor() {
+    effect(() => {
+      const id = this.requestId();
+      untracked(() => {
+        this.reset();
+        this.done.set('');
+        this.details.set(null);
+        if (id !== null) this.load();
+      });
+    });
+  }
+
+  label(action: ReviewAction): string {
+    const row = this.row();
+    return action === 'abandon' && row ? abandonLabel(row) : actionLabels[action];
+  }
+
+  load(): void {
+    const id = this.requestId();
+    if (id === null) return;
+    this.state.set('loading');
+    this.api.details(id).subscribe({
+      next: (details) => {
+        this.details.set(details);
+        this.state.set('ready');
+      },
+      error: (error: unknown) => this.state.set(error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error'),
+    });
+  }
+
+  private reset(): void {
+    this.pending.set(null);
+    this.problem.set('');
+    this.formError.set('');
+    this.reasonId.set('');
+    this.comment.set('');
+    this.guaranteeNumber.set('');
+    this.releaseReason.set('');
+  }
+
+  /** A button was pressed: a step with text opens its form; the others ask for a confirmation. */
+  start(action: ReviewAction): void {
+    this.reset();
+    this.done.set('');
+    this.pending.set(action);
+    if (action === 'reject') {
+      const kind = this.request()?.type === 'REVOCATION' ? 'REVOCATION' : 'ISSUANCE';
+      this.api.reasons(kind).subscribe({
+        next: (reasons) => this.reasonOptions.set(reasons.map((reason) => ({ label: reason.text, value: reason.id }))),
+        error: () => this.formError.set('دریافت دلایل رد ممکن نشد. بعداً دوباره تلاش کنید.'),
+      });
+    }
+  }
+
+  cancel(): void {
+    if (!this.working()) this.reset();
+  }
+
+  /** The text a form step needs, or a Persian message saying what is missing. */
+  private formProblem(action: ReviewAction): string | null {
+    if (action === 'reject') {
+      if (!this.reasonId()) return 'دلیل رد را انتخاب کنید.';
+      const comment = this.comment().trim();
+      if (!comment) return 'توضیح رد را بنویسید.';
+      return comment.length > 200 ? 'توضیح رد حداکثر ۲۰۰ نویسه است.' : null;
+    }
+    if (action === 'issue') return guaranteeNumberError(this.guaranteeNumber());
+    const reason = this.releaseReason().trim();
+    if (!reason) return 'دلیل آزادسازی را بنویسید.';
+    return reason.length > 200 ? 'دلیل آزادسازی حداکثر ۲۰۰ نویسه است.' : null;
+  }
+
+  confirm(): void {
+    const action = this.pending();
+    const id = this.requestId();
+    if (!action || id === null || this.working()) return;
+    if (formActions.includes(action)) {
+      const problem = this.formProblem(action);
+      this.formError.set(problem ?? '');
+      if (problem) return;
+    }
+    this.working.set(true);
+    this.call(action, id).subscribe({
+      next: (result) => {
+        this.working.set(false);
+        this.reset();
+        this.done.set(`${actionLabels[action]} انجام شد. وضعیت: ${result.statusLabel}`);
+        this.changed.emit();
+        this.load();
+      },
+      error: (error: unknown) => {
+        this.working.set(false);
+        this.pending.set(null);
+        this.problem.set(problemDetail(error) ?? 'انجام این کار ممکن نشد. بعداً دوباره تلاش کنید.');
+        // someone else may have taken or changed the request: show its current state
+        this.load();
+      },
+    });
+  }
+
+  private call(action: ReviewAction, id: string): Observable<ReviewResult> {
+    switch (action) {
+      case 'take':
+        return this.api.take(id);
+      case 'approve':
+        return this.api.approve(id);
+      case 'reject':
+        return this.api.reject(id, this.reasonId(), this.comment().trim());
+      case 'issue':
+        return this.api.issue(id, normalizeDigits(this.guaranteeNumber().trim()));
+      case 'completeRevocation':
+        return this.api.completeRevocation(id);
+      case 'abandon':
+        return this.api.abandon(id);
+      case 'forceRelease':
+        return this.api.forceRelease(id, this.releaseReason().trim());
+    }
+  }
+
+  close(): void {
+    if (this.working()) return;
+    this.closed.emit();
+  }
+}
