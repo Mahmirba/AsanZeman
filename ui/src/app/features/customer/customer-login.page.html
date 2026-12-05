@@ -1,0 +1,65 @@
+<main class="sbui-login" dir="rtl">
+  <section class="sbui-login__brand" aria-labelledby="login-system-name">
+    <img src="/assets/organization-logo.png" alt="نشان سازمان" width="171" height="55" />
+    <div class="sbui-login__identity">
+      <span class="sbui-login__eyebrow">پنل مشتریان</span>
+      <h1 id="login-system-name">{{ systemName }}</h1>
+      <p class="sbui-login__intro">پیگیری درخواست ضمانت‌نامهٔ بازگشت از سفر و انجام استعلام‌های لازم.</p>
+    </div>
+  </section>
+  <section class="sbui-login__main" aria-labelledby="login-title">
+    <div class="sbui-login__card">
+      @if (!challenge()) {
+        <div class="sbui-login__heading">
+          <span class="sbui-login__welcome">خوش آمدید</span>
+          <h2 id="login-title">ورود مشتری</h2>
+          <p id="login-description">با نام کاربری و گذرواژهٔ بانک وارد شوید؛ سپس کدی به موبایل شما پیامک می‌شود.</p>
+        </div>
+        <form class="sbui-login__form" aria-describedby="login-description" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="submitting()" novalidate>
+          <sbui-form-field #usernameField controlId="login-username" label="نام کاربری" [required]="true" [error]="usernameError()">
+            <sbui-input id="login-username" name="username" autocomplete="username" formControlName="username" size="md" [required]="true" [invalid]="!!usernameError()" [ariaDescribedBy]="usernameField.describedById()" />
+          </sbui-form-field>
+          <sbui-form-field #passwordField controlId="login-password" label="گذرواژه" [required]="true" [error]="passwordError()">
+            <sbui-input id="login-password" name="password" autocomplete="current-password" [type]="passwordVisible() ? 'text' : 'password'" formControlName="password" size="md" [required]="true" [invalid]="!!passwordError()" [ariaDescribedBy]="passwordField.describedById()" />
+          </sbui-form-field>
+          <sbui-checkbox [ngModel]="passwordVisible()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="passwordVisible.set($event)" ariaLabel="نمایش گذرواژه">نمایش گذرواژه</sbui-checkbox>
+          @if (errorMessage()) {
+            <p class="sbui-login__error" role="alert">{{ errorMessage() }}</p>
+          }
+          <sbui-button type="submit" size="md" [fullWidth]="true" [loading]="submitting()" [disabled]="submitting()">
+            {{ submitting() ? 'در حال بررسی' : 'دریافت کد تأیید' }}
+            <sbui-icon name="chevron-left" size="sm" />
+          </sbui-button>
+        </form>
+      } @else {
+        <div class="sbui-login__heading">
+          <span class="sbui-login__welcome">کد تأیید</span>
+          <h2 id="login-title">کد پیامک‌شده را وارد کنید</h2>
+          <p id="login-description">کد ۴ رقمی به موبایل شما ارسال شد.</p>
+        </div>
+        <form class="sbui-login__form" aria-describedby="login-description" [formGroup]="codeForm" (ngSubmit)="verify()" [attr.aria-busy]="submitting()" novalidate>
+          <sbui-form-field #codeField controlId="login-code" label="کد تأیید" [required]="true" [error]="codeError()">
+            <sbui-input id="login-code" name="code" inputmode="numeric" autocomplete="one-time-code" formControlName="code" size="md" [required]="true" [invalid]="!!codeError()" [ariaDescribedBy]="codeField.describedById()" />
+          </sbui-form-field>
+          <p class="otp-timer" role="status" aria-live="polite">
+            @if (expired()) {
+              زمان کد تمام شد؛ دوباره وارد شوید تا کد تازه بگیرید.
+            } @else {
+              زمان باقی‌مانده: <bdi>{{ remaining() }}</bdi>
+            }
+          </p>
+          @if (errorMessage()) {
+            <p class="sbui-login__error" role="alert">{{ errorMessage() }}</p>
+          }
+          <sbui-button type="submit" size="md" [fullWidth]="true" [loading]="submitting()" [disabled]="submitting() || expired()">
+            {{ submitting() ? 'در حال بررسی' : 'ورود به سامانه' }}
+            <sbui-icon name="chevron-left" size="sm" />
+          </sbui-button>
+          <sbui-button type="button" variant="ghost" size="md" [fullWidth]="true" [disabled]="submitting()" (click)="restart()">
+            بازگشت و دریافت کد جدید
+          </sbui-button>
+        </form>
+      }
+    </div>
+  </section>
+</main>

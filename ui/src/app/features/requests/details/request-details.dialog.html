@@ -1,0 +1,120 @@
+<sbui-modal
+  [open]="open()"
+  size="lg"
+  ariaLabelledBy="details-title"
+  ariaDescribedBy="details-description"
+  closeAriaLabel="بستن"
+  (closed)="close()"
+>
+  <section class="modal-dialog">
+    <div class="modal-dialog__header">
+      <div class="details__badges">
+        <sbui-badge variant="primary" size="sm">جزئیات درخواست</sbui-badge>
+        @if (request(); as r) {
+          <sbui-badge [variant]="variant()" size="sm">{{ r.statusLabel }}</sbui-badge>
+          <sbui-badge variant="neutral" appearance="soft" size="sm">{{ r.typeLabel }}</sbui-badge>
+        }
+      </div>
+      <div class="stack">
+        <h2 id="details-title">{{ title() }}</h2>
+        <p id="details-description">مشخصات، همراهان و عملیات این درخواست.</p>
+      </div>
+    </div>
+
+    <div class="modal-dialog__body stack">
+      @switch (state()) {
+        @case ('loading') {
+          <sbui-loading-state message="در حال دریافت درخواست" />
+        }
+        @case ('not-found') {
+          <sbui-error-state title="درخواست پیدا نشد" description="این درخواست وجود ندارد یا متعلق به آژانس شما نیست." />
+        }
+        @case ('error') {
+          <sbui-error-state title="دریافت درخواست ممکن نشد" description="بعداً دوباره تلاش کنید." />
+        }
+        @case ('ready') {
+          @if (request(); as r) {
+            @if (outcome(); as done) {
+              <sbui-alert variant="success" role="status">
+                @if (done.outcome === 'REVOCATION_REQUESTED') {
+                  درخواست ابطال ثبت شد.
+                  <button type="button" class="details__link" (click)="showRevocation(done.requestId)">مشاهدهٔ درخواست ابطال</button>
+                } @else {
+                  درخواست لغو شد.
+                }
+              </sbui-alert>
+            }
+            @if (problem()) {
+              <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+            }
+
+            <section class="surface details__card" aria-labelledby="details-facts">
+              <h3 id="details-facts" class="section-title">مشخصات درخواست</h3>
+              <dl class="details__facts">
+                <div><dt>نام مشتری</dt><dd>{{ r.customerName }}</dd></div>
+                <div><dt>کد ملی</dt><dd><bdi>{{ r.customerCode }}</bdi></dd></div>
+                <div><dt>شمارهٔ مشتری</dt><dd><bdi>{{ r.customerCif }}</bdi></dd></div>
+                <div><dt>موبایل مشتری</dt><dd><bdi>{{ r.customerMobile }}</bdi></dd></div>
+                <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ amount() }}</dd></div>
+                <div><dt>شعبه</dt><dd>{{ r.branchName || r.branchCode }}</dd></div>
+                <div><dt>تاریخ سررسید</dt><dd><bdi>{{ r.dueDate }}</bdi></dd></div>
+                <div><dt>تاریخ ثبت</dt><dd><bdi>{{ r.registeredAtJalali }}</bdi></dd></div>
+                <div><dt>آژانس</dt><dd>{{ r.agencyName }}</dd></div>
+              </dl>
+            </section>
+
+            <section class="surface details__card" aria-labelledby="details-companions">
+              <h3 id="details-companions" class="section-title">همراهان</h3>
+              @if (companions().length) {
+                <div class="details__table-wrap">
+                  <table class="details__table">
+                    <thead>
+                      <tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (c of companions(); track c.nationalCode) {
+                        <tr>
+                          <td>{{ c.fullName }}</td>
+                          <td><bdi>{{ c.nationalCode }}</bdi></td>
+                          <td><bdi>{{ c.birthDate }}</bdi></td>
+                          <td><bdi>{{ c.passportNumber }}</bdi></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p>همراهی ثبت نشده است.</p>
+              }
+            </section>
+          }
+        }
+      }
+    </div>
+
+    <div class="modal-dialog__actions">
+      @if (state() === 'error') {
+        <sbui-button type="button" (click)="load()">تلاش دوباره</sbui-button>
+      } @else if (texts(); as t) {
+        <sbui-button type="button" variant="destructive" (click)="ask()">{{ t.button }}</sbui-button>
+      } @else {
+        <span></span>
+      }
+      <sbui-button type="button" variant="secondary" (click)="close()">بستن</sbui-button>
+    </div>
+  </section>
+</sbui-modal>
+
+@if (texts(); as t) {
+  <sbui-confirm-dialog
+    [open]="confirmOpen()"
+    [title]="t.title"
+    [description]="t.description"
+    [confirmLabel]="t.confirm"
+    cancelLabel="انصراف"
+    [destructive]="true"
+    [busy]="working()"
+    (confirmed)="confirm()"
+    (cancelled)="dismiss()"
+  />
+}

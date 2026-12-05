@@ -1,0 +1,67 @@
+{
+  "application": {
+    "displayName": "AsanZeman",
+    "name": "asanzeman-ui",
+    "persianName": "آسان ضمان",
+    "version": "0.1.0"
+  },
+  "configuration": {},
+  "framework": {
+    "name": "angular",
+    "version": "22.0.4"
+  },
+  "resolvedBuildingBlocks": [
+    {
+      "addedBy": [
+        "template.application-shell",
+        "template.authentication"
+      ],
+      "id": "platform.auth",
+      "packageName": "@sbui/platform",
+      "requested": false,
+      "version": "1.0.2"
+    },
+    {
+      "addedBy": [
+        "platform.auth"
+      ],
+      "id": "platform.http",
+      "packageName": "@sbui/platform",
+      "requested": false,
+      "version": "1.0.2"
+    },
+    {
+      "addedBy": [
+        "template.application-shell",
+        "template.authentication"
+      ],
+      "id": "platform.permissions",
+      "packageName": "@sbui/platform",
+      "requested": false,
+      "version": "1.0.2"
+    },
+    {
+      "addedBy": [],
+      "id": "template.application-shell",
+      "packageName": "@sbui/templates",
+      "requested": true,
+      "version": "1.0.8"
+    },
+    {
+      "addedBy": [],
+      "id": "template.authentication",
+      "packageName": "@sbui/templates",
+      "requested": true,
+      "version": "1.0.8"
+    }
+  ],
+  "schemaVersion": "1.0",
+  "selectedBuildingBlocks": [
+    {
+      "id": "template.application-shell"
+    },
+    {
+      "id": "template.authentication"
+    }
+  ]
+}

@@ -1,0 +1,134 @@
+<sbui-modal
+  [open]="open()"
+  size="lg"
+  ariaLabelledBy="customer-request-title"
+  ariaDescribedBy="customer-request-description"
+  closeAriaLabel="بستن"
+  (closed)="close()"
+>
+  <section class="modal-dialog">
+    <div class="modal-dialog__header">
+      <div class="details__badges">
+        <sbui-badge variant="primary" size="sm">جزئیات درخواست</sbui-badge>
+        @if (request(); as r) {
+          <sbui-badge [variant]="variant()" size="sm">{{ r.statusLabel }}</sbui-badge>
+          <sbui-badge variant="neutral" appearance="soft" size="sm">{{ r.typeLabel }}</sbui-badge>
+        }
+      </div>
+      <div class="stack">
+        <h2 id="customer-request-title">{{ title() }}</h2>
+        <p id="customer-request-description">مشخصات درخواست و استعلام‌های لازم برای ادامهٔ آن.</p>
+      </div>
+    </div>
+
+    <div class="modal-dialog__body stack">
+      @switch (state()) {
+        @case ('loading') {
+          <sbui-loading-state message="در حال دریافت درخواست" />
+        }
+        @case ('not-found') {
+          <sbui-error-state title="درخواست پیدا نشد" description="این درخواست وجود ندارد یا متعلق به شما نیست." />
+        }
+        @case ('error') {
+          <sbui-error-state title="دریافت درخواست ممکن نشد" description="بعداً دوباره تلاش کنید." />
+        }
+        @case ('ready') {
+          @if (request(); as r) {
+            @if (problem()) {
+              <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+            }
+
+            <section class="surface details__card" aria-labelledby="customer-facts">
+              <h3 id="customer-facts" class="section-title">مشخصات درخواست</h3>
+              <dl class="details__facts">
+                <div><dt>کد رهگیری</dt><dd><bdi>{{ r.trackingCode }}</bdi></dd></div>
+                <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ amount() }}</dd></div>
+                <div><dt>شعبه</dt><dd>{{ r.branchName || r.branchCode }}</dd></div>
+                <div><dt>تاریخ سررسید</dt><dd><bdi>{{ r.dueDate }}</bdi></dd></div>
+                <div><dt>تاریخ ثبت</dt><dd><bdi>{{ r.registeredAtJalali }}</bdi></dd></div>
+                <div><dt>آژانس</dt><dd>{{ r.agencyName }}</dd></div>
+              </dl>
+            </section>
+
+            <section class="surface details__card" aria-labelledby="customer-companions">
+              <h3 id="customer-companions" class="section-title">همراهان</h3>
+              @if (companions().length) {
+                <div class="details__table-wrap">
+                  <table class="details__table">
+                    <thead>
+                      <tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (c of companions(); track c.nationalCode) {
+                        <tr>
+                          <td>{{ c.fullName }}</td>
+                          <td><bdi>{{ c.nationalCode }}</bdi></td>
+                          <td><bdi>{{ c.birthDate }}</bdi></td>
+                          <td><bdi>{{ c.passportNumber }}</bdi></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p>همراهی ثبت نشده است.</p>
+              }
+            </section>
+
+            @if (sent(); as done) {
+              <sbui-alert variant="success" role="status">درخواست شما به شعبه ارسال شد و در انتظار بررسی شعبه است.</sbui-alert>
+            }
+
+            @if (!sent() && (inquirable() || run())) {
+              <section class="surface details__card" aria-labelledby="customer-inquiries">
+                <h3 id="customer-inquiries" class="section-title">استعلام‌ها</h3>
+                @if (!run() && !running()) {
+                  <p>برای ادامهٔ درخواست، استعلام‌های لازم باید انجام شود. این کار چند لحظه طول می‌کشد.</p>
+                }
+                @if (finished() && message()) {
+                  <sbui-alert [variant]="decision() === 'PROCEED' ? 'success' : decision() === 'REJECT' ? 'danger' : 'warning'" role="status">{{ message() }}</sbui-alert>
+                }
+                <ul class="inquiry__list" aria-live="polite">
+                  @for (row of rows(); track row.type) {
+                    <li class="inquiry__item">
+                      <span class="inquiry__name">
+                        {{ row.title }}
+                        @if (row.note) {
+                          <span class="inquiry__note">{{ row.note }}</span>
+                        }
+                      </span>
+                      @if (row.result) {
+                        <sbui-badge [variant]="resultVariants[row.result]" size="sm">{{ resultTexts[row.result] }}</sbui-badge>
+                      } @else if (running()) {
+                        <span class="inquiry__progress"><sbui-icon name="refresh" size="sm" /> در حال انجام</span>
+                      } @else {
+                        <sbui-badge variant="neutral" appearance="soft" size="sm">هنوز انجام نشده</sbui-badge>
+                      }
+                    </li>
+                  }
+                </ul>
+              </section>
+            }
+
+            @if (!sent() && inquirable() && decision() === 'PROCEED') {
+              <app-collateral-panel [requestId]="r.id ?? ''" [amount]="r.amount ?? 0" (submitted)="submitted($event)" />
+            }
+          }
+        }
+      }
+    </div>
+
+    <div class="modal-dialog__actions">
+      @if (state() === 'error') {
+        <sbui-button type="button" (click)="load()">تلاش دوباره</sbui-button>
+      } @else if (state() === 'ready' && inquirable() && decision() !== 'PROCEED') {
+        <sbui-button type="button" [loading]="running()" [disabled]="running()" (click)="start()">
+          {{ finished() ? 'انجام دوبارهٔ استعلام' : 'شروع استعلام' }}
+        </sbui-button>
+      } @else {
+        <span></span>
+      }
+      <sbui-button type="button" variant="secondary" (click)="close()">بستن</sbui-button>
+    </div>
+  </section>
+</sbui-modal>
