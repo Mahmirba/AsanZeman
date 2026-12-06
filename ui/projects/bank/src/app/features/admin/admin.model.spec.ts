@@ -1,4 +1,4 @@
-import { agencyBody, agencyDraft, pageOf, reasonBody, reasonDraft } from './admin.model';
+import { agencyBody, agencyDraft, matching, pageOf, reasonBody, reasonDraft, toggledAgency, toggledReason } from './admin.model';
 
 describe('admin forms', () => {
   it('starts an agency form empty or from the agency', () => {
@@ -27,8 +27,34 @@ describe('admin forms', () => {
     expect(reasonBody({ kind: 'REVOCATION', text: ' Still in use ', sortOrder: '۲', active: false }))
       .toEqual({ kind: 'REVOCATION', text: 'Still in use', sortOrder: 2, active: false });
     expect(reasonBody({ kind: 'ISSUANCE', text: 'a', sortOrder: '', active: true })).toMatchObject({ sortOrder: 0 });
-    expect(reasonBody({ kind: 'ISSUANCE', text: '', sortOrder: '1', active: true })).toContain('متن دلیل');
+    expect(reasonBody({ kind: 'ISSUANCE', text: '', sortOrder: '1', active: true })).toContain('فیلد اجباری');
+    expect(reasonBody({ kind: 'ISSUANCE', text: 'x'.repeat(51), sortOrder: '1', active: true })).toContain('حداکثر');
+    expect(reasonBody({ kind: 'ISSUANCE', text: 'x'.repeat(50), sortOrder: '1', active: true })).toMatchObject({ text: 'x'.repeat(50) });
     expect(reasonBody({ kind: 'ISSUANCE', text: 'a', sortOrder: '-1', active: true })).toContain('ترتیب');
+  });
+
+  it('refuses the same reason twice in one kind, but not in the other kind or for the reason itself', () => {
+    const others = [{ id: 'r1', kind: 'ISSUANCE', text: 'وثیقه  معتبر نیست', sortOrder: 0, active: true }];
+    const draft = { kind: 'ISSUANCE' as const, text: ' وثیقه معتبر نیست ', sortOrder: '0', active: true };
+    expect(reasonBody(draft, others)).toBe('دلیل رد درخواست تکراری است.');
+    expect(reasonBody(draft, others, 'r1')).toMatchObject({ text: 'وثیقه معتبر نیست' });
+    expect(reasonBody({ ...draft, kind: 'REVOCATION' }, others)).toMatchObject({ kind: 'REVOCATION' });
+  });
+
+  it('switches an agency or a reason on and off, keeping the rest', () => {
+    expect(toggledAgency({ id: 'a', cif: '9001', code: '0042', name: 'Sky', mobile: null, active: true }))
+      .toEqual({ cif: '9001', code: '0042', name: 'Sky', mobile: null, active: false });
+    expect(toggledAgency({ id: 'a', active: false })).toEqual({ cif: '', code: '', name: '', mobile: null, active: true });
+    expect(toggledReason({ id: 'r', kind: 'REVOCATION', text: 't', sortOrder: 3, active: false }))
+      .toEqual({ kind: 'REVOCATION', text: 't', sortOrder: 3, active: true });
+    expect(toggledReason({ id: 'r' })).toEqual({ kind: 'ISSUANCE', text: '', sortOrder: 0, active: true });
+  });
+
+  it('searches a list by any field, with Persian digits too', () => {
+    const rows = [{ n: 'Sky Travel', c: '0042' }, { n: 'Blue', c: '0050' }];
+    expect(matching(rows, '۰۰۵', (r) => [r.n, r.c])).toEqual([rows[1]]);
+    expect(matching(rows, ' sky ', (r) => [r.n, null])).toEqual([rows[0]]);
+    expect(matching(rows, '', (r) => [r.n])).toEqual(rows);
   });
 
   it('pages a list on screen', () => {

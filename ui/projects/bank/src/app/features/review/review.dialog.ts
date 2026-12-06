@@ -9,7 +9,7 @@ import { normalizeDigits } from '@asanzeman/shared/jalali';
 import { problemDetail } from '@asanzeman/shared/problem';
 import { BankSessionStore } from '../../auth/bank-session.store';
 import { BranchRequestDetails, BranchRequestsApi, ReviewResult } from '../../api/branch-requests.api';
-import { ReviewAction, abandonLabel, actionLabels, availableActions, guaranteeNumberError, heldByOther, statusVariant } from './review.model';
+import { ReviewAction, actionLabel, availableActions, guaranteeNumberError, heldByOther, statusVariant } from './review.model';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
@@ -106,8 +106,7 @@ export class ReviewDialog {
   }
 
   label(action: ReviewAction): string {
-    const row = this.row();
-    return action === 'abandon' && row ? abandonLabel(row) : actionLabels[action];
+    return actionLabel(action, this.row());
   }
 
   load(): void {
@@ -179,7 +178,7 @@ export class ReviewDialog {
       next: (result) => {
         this.working.set(false);
         this.reset();
-        this.done.set(`${actionLabels[action]} انجام شد. وضعیت: ${result.statusLabel}`);
+        this.done.set(`${this.label(action)} انجام شد. وضعیت: ${result.statusLabel}`);
         this.changed.emit();
         this.load();
       },

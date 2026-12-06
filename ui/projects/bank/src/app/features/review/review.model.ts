@@ -51,6 +51,25 @@ export function abandonLabel(row: BranchRequest): string {
   return row.request?.status === 'UNDER_ACTION' ? 'لغو اقدام' : actionLabels.abandon;
 }
 
+/**
+ * The button text of a step on this request, as the SRS names it: «تایید/رد درخواست صدور» on an issuance request
+ * (UC-AZS-10), «تایید/رد درخواست ابطال» on a revocation request (UC-AZS-12).
+ */
+export function actionLabel(action: ReviewAction, row: BranchRequest | null): string {
+  if (!row) return actionLabels[action];
+  const kind = row.request?.type === 'REVOCATION' ? 'ابطال' : 'صدور';
+  switch (action) {
+    case 'abandon':
+      return abandonLabel(row);
+    case 'approve':
+      return `تایید درخواست ${kind}`;
+    case 'reject':
+      return `رد درخواست ${kind}`;
+    default:
+      return actionLabels[action];
+  }
+}
+
 /** The guarantee number: 1 to 30 letters, digits, `-`, `/` or `_` (the contract's rule). */
 export function guaranteeNumberError(value: string): string | null {
   const trimmed = normalizeDigits(value.trim());

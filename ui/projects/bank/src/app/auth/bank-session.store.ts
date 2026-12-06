@@ -9,7 +9,7 @@ import { ArcaptchaProvider } from '@asanzeman/shared/auth/arcaptcha';
 import { jwtClaims, tokenExpired } from '@asanzeman/shared/auth/jwt';
 
 export const LOGIN_PATH = '/login';
-export const HOME_PATH = '/requests';
+export const HOME_PATH = '/requests/issuance';
 
 export type BankRole = 'branch' | 'admin';
 

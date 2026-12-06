@@ -1,10 +1,5 @@
 <main class="page">
-  <sbui-page-header
-    title="کارتابل شعبه"
-    description="درخواست‌هایی که منتظر شعبه‌اند، در حال بررسی یا اقدام‌اند؛ با فیلترها هر درخواستی را جستجو کنید."
-    ariaLabel="مسیر صفحه"
-    [items]="breadcrumbs"
-  />
+  <sbui-page-header [title]="queue.title" [description]="queue.description" ariaLabel="مسیر صفحه" [items]="breadcrumbs" />
 
   <sbui-my-grid
     title="درخواست‌ها"
@@ -16,8 +11,7 @@
     [searchable]="false"
     [filtersEnabled]="true"
     [selectable]="false"
-    [exportable]="true"
-    [csvExport]="csvExport"
+    [exportable]="false"
     [rowActions]="rowActions"
     [showTotalCount]="true"
     (applyFilters)="apply()"
@@ -26,7 +20,7 @@
     <div sbuiMyGridFilters class="stack">
       <div class="field-grid">
         <sbui-form-field controlId="flt-status" label="وضعیت">
-          <sbui-select id="flt-status" placeholder="کارتابل (منتظر، در حال بررسی و اقدام)" [options]="statusOptions" [ngModel]="draft().status || null" (ngModelChange)="setFilter('status', $event)" />
+          <sbui-multiselect id="flt-status" label="وضعیت" [hideLabel]="true" placeholder="در انتظار، در حال بررسی و اقدام" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="queue.statuses" [ngModel]="draft().status" (ngModelChange)="setFilter('status', $event)" />
         </sbui-form-field>
         <sbui-form-field controlId="flt-tracking" label="کد رهگیری">
           <sbui-input id="flt-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
@@ -49,13 +43,6 @@
       }
     </div>
   </sbui-my-grid>
-
-  @if (exporting()) {
-    <p role="status">در حال ساخت فایل…</p>
-  }
-  @if (exportProblem()) {
-    <p class="problem" role="alert">{{ exportProblem() }}</p>
-  }
 
   <app-review-dialog [requestId]="reviewId()" (closed)="closeReview()" (changed)="changed()" />
 </main>

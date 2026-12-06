@@ -1,6 +1,6 @@
 import type { BankUser } from '../../auth/bank-session.store';
 import type { BranchRequest } from '../../api/branch-requests.api';
-import { abandonLabel, availableActions, guaranteeNumberError, heldByMe, heldByOther, statusVariant } from './review.model';
+import { abandonLabel, actionLabel, availableActions, guaranteeNumberError, heldByMe, heldByOther, statusVariant } from './review.model';
 
 const ali: BankUser = { id: 'u-1', name: 'ali', role: 'branch', branchCode: '0123' };
 const admin: BankUser = { id: 'u-9', name: 'boss', role: 'admin', branchCode: '0001' };
@@ -41,6 +41,18 @@ describe('review rules', () => {
   it('names the give-back step by the status (D44)', () => {
     expect(abandonLabel(row('UNDER_ACTION'))).toBe('لغو اقدام');
     expect(abandonLabel(row('UNDER_REVIEW'))).toBe('انصراف از درخواست');
+    expect(actionLabel('abandon', row('UNDER_ACTION'))).toBe('لغو اقدام');
+  });
+
+  it('names approval and rejection after the kind of request, as the SRS does', () => {
+    const issuance = row('UNDER_REVIEW');
+    const revocation = { ...issuance, request: { ...issuance.request, type: 'REVOCATION' as const } };
+    expect(actionLabel('approve', issuance)).toBe('تایید درخواست صدور');
+    expect(actionLabel('reject', issuance)).toBe('رد درخواست صدور');
+    expect(actionLabel('approve', revocation)).toBe('تایید درخواست ابطال');
+    expect(actionLabel('reject', revocation)).toBe('رد درخواست ابطال');
+    expect(actionLabel('take', issuance)).toBe('اقدام');
+    expect(actionLabel('approve', null)).toBe('تایید درخواست');
   });
 
   it('checks the guarantee number as the contract does, in any digit script', () => {
