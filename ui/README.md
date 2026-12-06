@@ -23,11 +23,15 @@ npm run start:bank   # the bank app on http://localhost:4300
 npm test             # unit and rendered-component tests of both apps (Vitest)
 npm run build        # both apps, to dist/public and dist/bank
 npm run api:types    # regenerate projects/shared/src/api/schema.ts from ../docs/api/openapi.yaml
-npm run e2e          # real-browser checks of the agency flow (needs the whole stack and Edge or Chrome)
+npm run e2e          # real-browser checks of the agency and customer flows (needs the whole stack and Edge or Chrome)
+npm run e2e:bank     # real-browser checks of the bank panel (needs the whole stack and `npm run start:bank`)
 ```
 
 Any username with the password `x` signs in as the demo agency against the fake services (the password `wrong` is
-refused on purpose). `BROWSER_PATH` and `UI_URL` configure `npm run e2e`; screenshots go to `e2e/out/`.
+refused on purpose). In the bank app any username signs in too: a name with `admin` in it is an Admin, any other a
+Branch user of branch 0123. `BROWSER_PATH` and `UI_URL` configure `npm run e2e` (`BANK_URL` for `e2e:bank`);
+screenshots go to `e2e/out/`. `e2e:bank` registers and completes three requests over REST before it opens the
+browser, so every run starts from fresh requests in `PENDING_BRANCH_REVIEW`.
 
 The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored in `vendor/sbui/` and referenced with
 `file:` paths in `package.json`.

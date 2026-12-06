@@ -1,0 +1,290 @@
+// Real-browser check of the bank panel against the running stack (backend :8080 with the fake services, `npm run start:bank`).
+// The fake AAA makes any user name with "admin" in it an Admin and anyone else a Branch user; the fake personnel service
+// puts them in branch 0123. The script prepares its own requests over REST (as the seed script does): the demo agency
+// registers them and the customer completes them, so each run has three fresh requests waiting for branch 0123.
+import puppeteer from 'puppeteer-core';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const OUT = fileURLToPath(new URL('./out', import.meta.url));
+mkdirSync(OUT, { recursive: true });
+
+const BASE = process.env.BANK_URL ?? 'http://localhost:4300';
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, extra = '') => { results.push({ name, ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
+
+// ---------------------------------------------------------------- setup over REST
+async function api(path, { token, body, method = body ? 'POST' : 'GET' } = {}) {
+  const response = await fetch(BASE + '/api' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  return { status: response.status, body: await response.json().catch(() => ({})) };
+}
+const login = async (kind, username) =>
+  (await api(`/auth/${kind}/login`, { body: { username, password: 'x', arcaptchaToken: 'e2e' } })).body.accessToken;
+
+// A valid national code (D30) from nine digits.
+const nationalCode = (nine) => {
+  const sum = [...nine].reduce((s, d, i) => s + Number(d) * (10 - i), 0) % 11;
+  return nine + (sum < 2 ? sum : 11 - sum);
+};
+// The fake Yaghut knows 1000000ddd as adult customers; these personas fail an inquiry or are not adults.
+const personas = new Set(['1000000028', '1000000036', '1000000044', '1000000125', '1000000141', '1000000214', '1000000281',
+  '1000000354', '1000000427', '1000000494', '1000000567', '1000000631', '1000000702']);
+const pool = Array.from({ length: 90 }, (_, i) => nationalCode('1000000' + String(i + 10).padStart(2, '0')))
+  .filter((code) => !personas.has(code))
+  .sort(() => Math.random() - 0.5);
+
+const agency = await login('agency', 'agency1');
+if (!agency) {
+  console.log('FAIL  agency login over REST: are the backend, the fake services and `npm run start:bank` running?');
+  process.exit(1);
+}
+
+/** Registers a request for the next free customer and walks it to PENDING_BRANCH_REVIEW as that customer. */
+async function pendingRequest() {
+  while (pool.length) {
+    const code = pool.pop();
+    const made = await api('/agency/requests', { token: agency, body: { nationalCode: code, branchCode: '0123', amount: 50000000, dueDate: '1406/01/20' } });
+    if (made.status === 409) continue; // this customer already has an open request
+    if (made.status !== 201) return { code, error: `register ${made.status}` };
+    const { id, trackingCode } = made.body;
+    const challenge = (await api('/auth/customer/login', { body: { username: code, password: 'x', arcaptchaToken: 'e2e' } })).body.challengeId;
+    const customer = (await api('/auth/customer/otp/verify', { body: { challengeId: challenge, code: '1234' } })).body.accessToken;
+    const run = (await api(`/customer/requests/${id}/inquiries`, { token: customer, method: 'POST' })).body.runId;
+    for (let i = 0; i < 15; i++) {
+      await sleep(1500);
+      if ((await api(`/customer/requests/${id}/inquiries/${run}`, { token: customer })).body.status === 'FINISHED') break;
+    }
+    const collateral = await api(`/customer/requests/${id}/collateral`, { token: customer, body: { cashPercent: 20, cashDeposits: ['D-100'], pledgeDeposits: ['D-300'] } });
+    const submit = await api(`/customer/requests/${id}/submit`, { token: customer, method: 'POST' });
+    return { code, id, trackingCode, error: collateral.status === 200 && submit.status === 200 ? '' : `collateral ${collateral.status} submit ${submit.status}` };
+  }
+  return { error: 'no free customer left in the pool' };
+}
+
+const toIssue = await pendingRequest();
+const toReject = await pendingRequest();
+const heldElsewhere = await pendingRequest();
+for (const [name, r] of [['to issue', toIssue], ['to reject', toReject], ['held by another user', heldElsewhere]]) {
+  check(`a request ${name} is waiting for the branch`, !r.error, r.error || `${r.trackingCode} (${r.code})`);
+}
+// another branch-0123 user takes the third one, so it is read-only for ours until an admin frees it
+const otherUser = 'e2e-branch-other';
+const other = await login('bank', otherUser);
+check('another branch user takes the third request', (await api(`/branch/requests/${heldElsewhere.id}/lock`, { token: other, method: 'POST' })).status === 200);
+
+// ---------------------------------------------------------------- the browser
+const browser = await puppeteer.launch({
+  executablePath: process.env.BROWSER_PATH ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  headless: true,
+  args: ['--no-sandbox'],
+  defaultViewport: { width: 1366, height: 800 },
+});
+const page = await browser.newPage();
+const errors = [];
+page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 300)); });
+page.on('pageerror', (e) => errors.push('pageerror: ' + String(e).slice(0, 300)));
+const shot = (name) => page.screenshot({ path: `${OUT}/${name}.png` });
+const text = () => page.evaluate(() => document.body.innerText);
+const dialogText = () => page.evaluate(() => document.querySelector('app-review-dialog .modal-dialog')?.innerText ?? '');
+const clickText = (scope, label, exact = false) => page.evaluate((scope, label, exact) => {
+  const root = document.querySelector(scope);
+  if (!root) return false;
+  const b = [...root.querySelectorAll('button')].find((x) => (exact ? x.textContent.trim() === label : x.textContent.trim().includes(label)) && !x.disabled);
+  b?.click();
+  return !!b;
+}, scope, label, exact);
+const typeInto = async (selector, value) => {
+  await page.focus(selector);
+  await page.$eval(selector, (input) => { input.value = ''; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.type(selector, value);
+};
+/** The action buttons in the dialog's footer, without «بستن». */
+const actionButtons = () => page.evaluate(() =>
+  [...document.querySelectorAll('app-review-dialog .modal-dialog__actions button')].map((b) => b.textContent.trim()).filter((t) => t !== 'بستن'));
+const waitForDone = (part) => page.waitForFunction(
+  (part) => document.querySelector('app-review-dialog sbui-alert[role=status]')?.textContent.includes(part), { timeout: 15000 }, part);
+
+async function signIn(username) {
+  await page.goto(BASE + '/login', { waitUntil: 'networkidle0' });
+  await typeInto('#login-username', username);
+  await typeInto('#login-password', 'x');
+  await page.click('button[type=submit]');
+  await page.waitForFunction(() => location.pathname === '/requests', { timeout: 15000 });
+  await sleep(2000);
+}
+async function signOut() {
+  const signOutButton = () => page.evaluate(() =>
+    [...document.querySelectorAll('.app-shell__profile-menu button')].some((b) => b.textContent.trim() === 'خروج از حساب کاربری' && b.offsetParent));
+  for (let i = 0; i < 3 && !(await signOutButton()); i++) {
+    await page.click('.app-shell__profile-trigger');
+    await sleep(600);
+  }
+  await clickText('.app-shell__profile-menu', 'خروج از حساب کاربری', true);
+  await page.waitForFunction(() => location.pathname === '/login', { timeout: 10000 });
+}
+/** Filters the inbox by tracking code (unique, unlike the national code: a customer may have older requests) and opens the one row. */
+async function openRequest({ trackingCode }) {
+  await typeInto('#flt-tracking', trackingCode);
+  await clickText('sbui-my-grid', 'اعمال فیلتر');
+  await sleep(1500);
+  const opened = await page.evaluate(() => {
+    const rows = [...document.querySelectorAll('sbui-my-grid tbody tr')];
+    [...(rows[0]?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('مشاهده'))?.click();
+    return rows.length;
+  });
+  await page.waitForSelector('app-review-dialog .modal-dialog dl', { timeout: 10000 });
+  await sleep(500);
+  return opened;
+}
+async function closeDialog() {
+  await clickText('app-review-dialog .modal-dialog__actions', 'بستن', true);
+  await sleep(1000);
+}
+/** Starts an action from the footer and confirms it in the confirmation dialog. */
+async function actAndConfirm(label) {
+  const started = await clickText('app-review-dialog .modal-dialog__actions', label, true);
+  await page.waitForSelector('sbui-confirm-dialog', { timeout: 5000 });
+  await sleep(300);
+  return started && clickText('sbui-confirm-dialog', label, true);
+}
+
+// --- signing in: an unsigned visitor is sent to the bank sign-in
+await page.goto(BASE + '/requests', { waitUntil: 'networkidle0' });
+await page.waitForFunction(() => location.pathname === '/login', { timeout: 10000 });
+check('an unsigned visitor is sent to the bank sign-in', (await text()).includes('ورود کاربران بانک'));
+await shot('b1-login');
+
+await signIn('e2e-branch');
+const inbox = await text();
+check('a branch user lands on the branch inbox', inbox.includes('کارتابل شعبه'));
+check('a branch user has no admin menu', !inbox.includes('مدیریت'));
+await shot('b2-inbox');
+
+// --- issue: take, approve, then the Farangin number
+check('the inbox finds the request by tracking code', (await openRequest(toIssue)) === 1);
+const facts = await dialogText();
+check('the dialog shows the customer, the companions and the collateral', facts.includes(toIssue.code) && facts.includes('همراهان') && facts.includes('D-100'));
+check('a pending request offers only «اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['اقدام']), JSON.stringify(await actionButtons()));
+await shot('b3-pending');
+
+check('takes the request after a confirmation', await actAndConfirm('اقدام'));
+await waitForDone('در حال بررسی');
+check('in review it offers approve, reject and give back', JSON.stringify(await actionButtons()) === JSON.stringify(['تایید درخواست', 'رد درخواست', 'انصراف از درخواست']), JSON.stringify(await actionButtons()));
+check('the dialog names this user as the holder', (await dialogText()).includes('e2e-branch'));
+
+check('approves the request after a confirmation', await actAndConfirm('تایید درخواست'));
+await waitForDone('در حال اقدام');
+check('in action it offers the guarantee number and «لغو اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['ثبت شمارهٔ ضمانت‌نامه', 'لغو اقدام']), JSON.stringify(await actionButtons()));
+await shot('b4-under-action');
+
+await clickText('app-review-dialog .modal-dialog__actions', 'ثبت شمارهٔ ضمانت‌نامه', true);
+await page.waitForSelector('#review-guarantee', { timeout: 5000 });
+await typeInto('#review-guarantee', 'شماره');
+await clickText('app-review-dialog .modal-dialog__body', 'ثبت شمارهٔ ضمانت‌نامه', true);
+await sleep(500);
+check('a guarantee number with Persian letters is refused on screen', (await page.$eval('app-review-dialog .problem', (p) => p.textContent).catch(() => '')).includes('حروف لاتین'));
+const guarantee = `E2E-${Date.now()}`;
+await typeInto('#review-guarantee', guarantee);
+await clickText('app-review-dialog .modal-dialog__body', 'ثبت شمارهٔ ضمانت‌نامه', true);
+await waitForDone('ضمانت‌نامه صادر شده');
+const issued = await dialogText();
+check('the issued request shows its guarantee number and offers nothing more', issued.includes(guarantee) && (await actionButtons()).length === 0);
+await shot('b5-issued');
+await closeDialog();
+// the inbox shows only what waits for the branch, so the issued request leaves it; the status filter still finds it
+const gridRows = () => page.evaluate(() => [...document.querySelectorAll('sbui-my-grid tbody tr')].map((r) => r.textContent));
+check('the issued request has left the inbox', !(await gridRows()).some((r) => r.includes(toIssue.trackingCode)));
+await page.click('#flt-status');
+await sleep(500);
+await page.evaluate(() => [...document.querySelectorAll('[role=option]')].find((o) => o.textContent.trim() === 'ضمانت‌نامه صادر شده')?.click());
+await clickText('sbui-my-grid', 'اعمال فیلتر');
+await sleep(1500);
+check('filtering by «ضمانت‌نامه صادر شده» finds it', (await gridRows()).some((r) => r.includes(toIssue.trackingCode) && r.includes('ضمانت‌نامه صادر شده')));
+await clickText('sbui-my-grid', 'پاک کردن فیلترها');
+await sleep(1200);
+
+// --- reject: take, then a reason and a comment
+await openRequest(toReject);
+check('takes the second request', await actAndConfirm('اقدام'));
+await waitForDone('در حال بررسی');
+await clickText('app-review-dialog .modal-dialog__actions', 'رد درخواست', true);
+await page.waitForSelector('#review-reason', { timeout: 5000 });
+await sleep(800);
+await clickText('app-review-dialog .modal-dialog__body', 'رد درخواست', true);
+await sleep(400);
+check('rejecting without a reason is refused on screen', !!(await page.$('app-review-dialog .problem')));
+await page.click('#review-reason');
+await sleep(500);
+check('the reason list offers the bank\'s reasons', await page.evaluate(() => {
+  const option = document.querySelector('[role=option]');
+  option?.click();
+  return !!option;
+}));
+await typeInto('#review-comment', 'مدارک کامل نیست');
+await clickText('app-review-dialog .modal-dialog__body', 'رد درخواست', true);
+await waitForDone('رد شده');
+const rejected = await dialogText();
+check('the rejected request shows the reason and the comment', rejected.includes('دلیل رد') && rejected.includes('مدارک کامل نیست'));
+await shot('b6-rejected');
+await closeDialog();
+
+// --- held by someone else: read-only, no actions
+await openRequest(heldElsewhere);
+const held = await dialogText();
+check('a request held by another user is read-only, naming the holder', held.includes(`در اختیار ${otherUser}`) && (await actionButtons()).length === 0, JSON.stringify(await actionButtons()));
+await shot('b7-held-elsewhere');
+await closeDialog();
+
+// --- the CSV report of the current filter
+await clickText('sbui-my-grid', 'پاک کردن فیلترها');
+await sleep(1200);
+const exported = page.waitForResponse((r) => r.url().includes('/export'), { timeout: 15000 }).catch(() => null);
+await clickText('sbui-my-grid', 'خروجی فایل');
+const report = await exported;
+check('the report is requested and answered 200 as text/csv', !!report && report.status() === 200 && (report.headers()['content-type'] ?? '').includes('text/csv'),
+  report ? `${report.status()} ${report.headers()['content-type']}` : 'no response');
+
+await signOut();
+check('sign-out returns to the bank sign-in', true);
+
+// --- the admin: frees the held request, and sees the reference lists
+await signIn('e2e-admin');
+check('an admin has the admin menu', (await text()).includes('مدیریت'));
+await openRequest(heldElsewhere);
+check('an admin is offered to free a request someone holds', (await actionButtons()).includes('آزادسازی درخواست'), JSON.stringify(await actionButtons()));
+await clickText('app-review-dialog .modal-dialog__actions', 'آزادسازی درخواست', true);
+await page.waitForSelector('#review-release', { timeout: 5000 });
+await typeInto('#review-release', 'کاربر در مرخصی است');
+await clickText('app-review-dialog .modal-dialog__body', 'آزادسازی درخواست', true);
+await waitForDone('انجام شد');
+await sleep(500);
+const freed = await dialogText();
+check('the freed request has no holder and can be taken again', !freed.includes(otherUser) && (await actionButtons()).includes('اقدام'), JSON.stringify(await actionButtons()));
+await shot('b8-released');
+await closeDialog();
+
+for (const [path, title] of [['/admin/agencies', 'آژانس‌ها'], ['/admin/reasons', 'دلایل رد']]) {
+  await page.goto(BASE + path, { waitUntil: 'networkidle0' });
+  await sleep(1500);
+  const rows = await page.evaluate(() => document.querySelectorAll('sbui-my-grid tbody tr').length);
+  check(`the admin page «${title}» lists rows`, (await text()).includes(title) && rows > 0, `${rows} rows`);
+  await shot(`b9-${path.split('/').pop()}`);
+}
+await signOut();
+
+// --- a branch user cannot open an admin page
+await signIn('e2e-branch');
+await page.goto(BASE + '/admin/agencies', { waitUntil: 'networkidle0' });
+await sleep(1000);
+check('a branch user is kept out of the admin pages', !(await page.evaluate(() => location.pathname)).startsWith('/admin'), await page.evaluate(() => location.pathname));
+
+check('no console errors', errors.length === 0, JSON.stringify(errors.slice(0, 3)));
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+process.exit(failed.length ? 1 : 0);
