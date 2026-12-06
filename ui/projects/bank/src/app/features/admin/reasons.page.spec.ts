@@ -81,5 +81,7 @@ describe('ReasonsPage', () => {
     page.confirmToggle();
     expect(page.failed()).toContain('ممکن نشد');
     expect(page.toggling()).toBeNull();
+    page.edit(null);
+    expect(page.failed()).toBe('');
   });
 });

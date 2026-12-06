@@ -89,6 +89,7 @@ export class ReasonsPage {
     this.draft.set({ ...reasonDraft(reason), kind: this.kind });
     this.problem.set('');
     this.done.set('');
+    this.failed.set('');
     this.formOpen.set(true);
   }
 

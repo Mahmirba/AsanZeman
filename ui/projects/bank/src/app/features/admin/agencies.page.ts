@@ -77,6 +77,7 @@ export class AgenciesPage {
     this.draft.set(agencyDraft(agency));
     this.problem.set('');
     this.done.set('');
+    this.failed.set('');
     this.formOpen.set(true);
   }
 

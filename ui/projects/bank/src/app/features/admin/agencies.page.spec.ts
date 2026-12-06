@@ -57,5 +57,7 @@ describe('AgenciesPage', () => {
     failing.page.askToggle(agencies[0]);
     failing.page.confirmToggle();
     expect(failing.page.failed()).toContain('ممکن نشد');
+    failing.page.edit(null);
+    expect(failing.page.failed()).toBe('');
   });
 });
