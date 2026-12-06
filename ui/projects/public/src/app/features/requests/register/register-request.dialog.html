@@ -30,7 +30,7 @@
         <sbui-button type="button" (click)="close()">بستن</sbui-button>
       </div>
     } @else {
-      <form class="modal-dialog__body stack" [formGroup]="form" (ngSubmit)="submit()" (click)="revealCalendar()" [attr.aria-busy]="submitting()" novalidate>
+      <form class="modal-dialog__body stack" [formGroup]="form" (ngSubmit)="submit()" (click)="revealCalendar()" (keyup.enter)="revealCalendar()" (keyup.space)="revealCalendar()" [attr.aria-busy]="submitting()" novalidate>
         <div class="lookup-row">
           <sbui-form-field controlId="reg-national-code" label="کد ملی مشتری" [required]="true" [error]="fieldError(form.controls.nationalCode)">
             <sbui-input id="reg-national-code" formControlName="nationalCode" inputmode="numeric" autocomplete="off" [required]="true" [invalid]="!!fieldError(form.controls.nationalCode)" />

@@ -163,7 +163,7 @@ export class RegisterRequestDialog {
     });
   }
 
-  /** A date picker was clicked: once its calendar is open, scroll the dialog so the whole calendar is visible. */
+  /** A date picker was opened (click, Enter or Space): once its calendar is open, scroll the dialog so the whole calendar is visible. */
   revealCalendar(): void {
     setTimeout(() => this.host?.nativeElement.querySelector('.calendar')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
   }

@@ -253,6 +253,18 @@ describe('RegisterRequestDialog calendar', () => {
     }
   });
 
+  it('reveals the calendar when a date picker is opened from the keyboard (Enter or Space), not only by a click', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: AgencyRegistrationApi, useValue: {} }] });
+    const fixture = TestBed.createComponent(RegisterRequestDialog);
+    fixture.componentRef.setInput('open', true);
+    fixture.detectChanges();
+    const reveal = vi.spyOn(fixture.componentInstance, 'revealCalendar').mockImplementation(() => undefined);
+    const form = document.querySelector('form.modal-dialog__body') as HTMLFormElement;
+    for (const key of ['Enter', ' ', 'a']) form.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true }));
+    form.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(reveal).toHaveBeenCalledTimes(3);
+  });
+
   it('does nothing when no calendar is open', async () => {
     vi.useFakeTimers();
     try {

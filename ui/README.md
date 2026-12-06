@@ -22,6 +22,7 @@ npm start            # the public app on http://localhost:4200 - /api is proxied
 npm run start:bank   # the bank app on http://localhost:4300
 npm test             # unit and rendered-component tests of both apps (Vitest)
 npm run build        # both apps, to dist/public and dist/bank
+npm run lint         # ESLint (angular-eslint) over both apps and the shared library: TypeScript and templates, with the accessibility rules
 npm run api:types    # regenerate projects/shared/src/api/schema.ts from ../docs/api/openapi.yaml
 npm run e2e          # real-browser checks of the agency and customer flows (needs the whole stack and Edge or Chrome)
 npm run e2e:bank     # real-browser checks of the bank panel (needs the whole stack and `npm run start:bank`)
