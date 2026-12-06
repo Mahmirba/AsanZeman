@@ -2,7 +2,9 @@ import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, 
 import { FormArray, FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AutocompleteComponent, DatePickerComponent, FormFieldComponent, InputComponent } from '@sbui/forms';
 import { BadgeComponent, ButtonComponent, IconComponent, ModalComponent } from '@sbui/ui';
-import { AgencyRegistrationApi, LookupCustomer, RegisteredRequest } from '../../../api/agency-registration.api';
+import { map } from 'rxjs';
+import { AgencyRegistrationApi, LookupCustomer, RegisterBody, RegisteredRequest } from '../../../api/agency-registration.api';
+import { formatRials } from '@asanzeman/shared/amount';
 import { normalizeDigits } from '@asanzeman/shared/jalali';
 import { ThousandsDirective } from '@asanzeman/shared/thousands.directive';
 import { problemDetail } from '@asanzeman/shared/problem';
@@ -43,9 +45,17 @@ export function fieldError(control: { touched: boolean; errors: Record<string, u
   return key ? messages[key] : '';
 }
 
+/** What «ادامه» shows before «ثبت نهایی» (SRS UC-AZS-8, step 10). */
+export interface RegistrationPreview {
+  readonly customer: LookupCustomer;
+  readonly body: RegisterBody;
+  readonly amount: string;
+  readonly branch: string;
+}
+
 /**
- * Registration of an issuance request (SRS UC-AZS-8, D52) in a dialog over the list: look the customer up,
- * then fill the request and send it. `registered` fires as soon as the server accepts it, so the list behind the
+ * Registration of an issuance request (SRS UC-AZS-8, D52) in a dialog: look the customer up («جستجو»), fill the
+ * request, «ادامه» to a preview, then «ثبت نهایی». Until then everything can still be edited. `registered` fires as soon as the server accepts it, so the list behind the
  * dialog can refresh; `closed` fires when the user leaves the dialog.
  */
 @Component({
@@ -91,8 +101,18 @@ export class RegisterRequestDialog {
   readonly submitProblem = signal('');
   readonly result = signal<RegisteredRequest | null>(null);
   readonly companionCount = signal(0);
+  /** The preview after «ادامه»; null while the form is being filled. */
+  readonly preview = signal<RegistrationPreview | null>(null);
+  /** The labels of the branches the list has offered, for the preview. */
+  private readonly branchLabels = new Map<string, string>();
 
-  readonly branchSearch = (query: string) => this.api.branches(query);
+  readonly branchSearch = (query: string) =>
+    this.api.branches(query).pipe(
+      map((options) => {
+        for (const option of options) this.branchLabels.set(option.value, option.label);
+        return options;
+      }),
+    );
 
   constructor() {
     // A customer found for one national code says nothing about another.
@@ -139,20 +159,40 @@ export class RegisterRequestDialog {
     });
   }
 
-  submit(): void {
-    if (this.submitting()) return;
+  /** «ادامه»: check the form and show what will be registered. */
+  next(): void {
     this.submitProblem.set('');
     this.form.markAllAsTouched();
-    if (!this.customer()) {
+    const customer = this.customer();
+    if (!customer) {
       this.submitProblem.set('ابتدا مشتری را با کد ملی جستجو کنید.');
       return;
     }
     if (this.form.invalid) return;
-    const value = this.form.getRawValue() as RegistrationValue & { companions: CompanionValue[] };
+    const body = toRegisterBody(this.form.getRawValue() as RegistrationValue & { companions: CompanionValue[] });
+    this.preview.set({
+      customer,
+      body,
+      amount: formatRials(body.amount),
+      branch: this.branchLabels.get(body.branchCode) ?? body.branchCode,
+    });
+  }
+
+  /** Back from the preview to the form, which keeps what was entered. */
+  edit(): void {
+    if (!this.submitting()) this.preview.set(null);
+  }
+
+  /** «ثبت نهایی»: send the previewed request. */
+  submit(): void {
+    const preview = this.preview();
+    if (this.submitting() || !preview) return;
+    this.submitProblem.set('');
     this.submitting.set(true);
-    this.api.register(toRegisterBody(value)).subscribe({
+    this.api.register(preview.body).subscribe({
       next: (result) => {
         this.result.set(result);
+        this.preview.set(null);
         this.submitting.set(false);
         this.registered.emit();
       },
@@ -175,6 +215,7 @@ export class RegisterRequestDialog {
     this.form.reset();
     this.customer.set(null);
     this.result.set(null);
+    this.preview.set(null);
     this.submitProblem.set('');
     this.lookupProblem.set('');
   }

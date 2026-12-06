@@ -12,7 +12,7 @@
       <div class="stack">
         <h2 id="register-title">ثبت درخواست ضمانت‌نامه بازگشت از سفر</h2>
         <p id="register-description">
-          ابتدا مشتری را با کد ملی جستجو کنید، سپس شعبه، مبلغ و تاریخ سررسید را وارد کنید.
+          ابتدا مشتری را با کد ملی جستجو کنید، سپس مبلغ، شعبه و تاریخ سررسید را وارد کنید و با «ادامه» پیش‌نمایش را ببینید.
         </p>
       </div>
     </div>
@@ -29,8 +29,53 @@
         <sbui-button type="button" variant="ghost" (click)="reset()">ثبت درخواست دیگر</sbui-button>
         <sbui-button type="button" (click)="close()">بستن</sbui-button>
       </div>
+    } @else if (preview(); as p) {
+      <div class="modal-dialog__body stack" role="region" aria-labelledby="preview-title">
+        <h3 id="preview-title" class="section-title">پیش‌نمایش درخواست</h3>
+        <p>اطلاعات زیر را بررسی کنید. پس از «ثبت نهایی» پیامک تکمیل درخواست برای مشتری ارسال می‌شود.</p>
+        <section class="customer-card" aria-label="اطلاعات مشتری">
+          <strong>اطلاعات مشتری</strong>
+          <span>نام و نام خانوادگی: {{ p.customer.fullName }}</span>
+          <span>کد ملی: <bdi>{{ p.customer.nationalCode }}</bdi></span>
+        </section>
+        <section class="customer-card" aria-label="اطلاعات ضمانت‌نامه">
+          <strong>اطلاعات ضمانت‌نامه</strong>
+          <span>مبلغ ضمانت‌نامه (ریال): {{ p.amount }}</span>
+          <span>نام و کد شعبه: {{ p.branch }}</span>
+          <span>تاریخ سررسید: <bdi>{{ p.body.dueDate }}</bdi></span>
+        </section>
+        <section class="customer-card" aria-label="اطلاعات همراهان">
+          <strong>اطلاعات همراهان (تعداد: {{ p.body.companions?.length ?? 0 }})</strong>
+          @if (p.body.companions?.length) {
+            <div class="details__table-wrap">
+              <table class="details__table">
+                <thead><tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr></thead>
+                <tbody>
+                  @for (c of p.body.companions; track c.nationalCode) {
+                    <tr>
+                      <td>{{ c.fullName }}</td>
+                      <td><bdi>{{ c.nationalCode }}</bdi></td>
+                      <td><bdi>{{ c.birthDate }}</bdi></td>
+                      <td><bdi class="latin">{{ c.passportNumber }}</bdi></td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <span>همراهی ثبت نشده است.</span>
+          }
+        </section>
+        @if (submitProblem()) {
+          <p class="problem" role="alert">{{ submitProblem() }}</p>
+        }
+      </div>
+      <div class="modal-dialog__actions">
+        <sbui-button type="button" variant="ghost" [disabled]="submitting()" (click)="edit()">ویرایش اطلاعات</sbui-button>
+        <sbui-button type="button" [loading]="submitting()" [disabled]="submitting()" (click)="submit()">ثبت نهایی</sbui-button>
+      </div>
     } @else {
-      <form class="modal-dialog__body stack" [formGroup]="form" (ngSubmit)="submit()" (click)="revealCalendar()" (keyup.enter)="revealCalendar()" (keyup.space)="revealCalendar()" [attr.aria-busy]="submitting()" novalidate>
+      <form class="modal-dialog__body stack" [formGroup]="form" (ngSubmit)="next()" (click)="revealCalendar()" (keyup.enter)="revealCalendar()" (keyup.space)="revealCalendar()" [attr.aria-busy]="submitting()" novalidate>
         <div class="lookup-row">
           <sbui-form-field controlId="reg-national-code" label="کد ملی مشتری" [required]="true" [error]="fieldError(form.controls.nationalCode)">
             <sbui-input id="reg-national-code" formControlName="nationalCode" inputmode="numeric" autocomplete="off" [required]="true" [invalid]="!!fieldError(form.controls.nationalCode)" />
@@ -117,7 +162,7 @@
       </form>
       <div class="modal-dialog__actions">
         <sbui-button type="button" variant="ghost" (click)="close()">انصراف</sbui-button>
-        <sbui-button type="button" [loading]="submitting()" [disabled]="submitting()" (click)="submit()">ثبت درخواست</sbui-button>
+        <sbui-button type="button" (click)="next()">ادامه</sbui-button>
       </div>
     }
   </section>
