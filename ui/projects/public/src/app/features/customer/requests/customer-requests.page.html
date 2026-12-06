@@ -1,24 +1,57 @@
 <main class="page">
   <sbui-page-header
-    title="درخواست‌های من"
-    description="درخواست‌های ضمانت‌نامهٔ بازگشت از سفر که آژانس‌ها برای شما ثبت کرده‌اند را ببینید و استعلام‌های لازم را انجام دهید."
+    title="تکمیل / پیگیری درخواست صدور ضمانت‌نامه بازگشت از سفر"
+    description="درخواستی که آژانس برای شما ثبت کرده است را با «ادامه عملیات» تکمیل کنید، یا وضعیت درخواست‌های قبلی را ببینید."
     ariaLabel="مسیر صفحه"
     [items]="breadcrumbs"
   />
 
+  @if (me(); as m) {
+    <section class="surface details__card" aria-label="مشخصات مشتری">
+      <dl class="details__facts">
+        <div><dt>نام و نام خانوادگی</dt><dd>{{ m.customerName }}</dd></div>
+        <div><dt>شمارهٔ مشتری</dt><dd><bdi>{{ m.customerCif }}</bdi></dd></div>
+        <div><dt>کد ملی</dt><dd><bdi>{{ m.customerCode }}</bdi></dd></div>
+      </dl>
+    </section>
+  }
+
   <sbui-my-grid
-    title="فهرست درخواست‌ها"
+    title="درخواست‌ها"
     [columns]="columns"
     [rowId]="rowId"
     [dataSource]="dataSource"
+    [filters]="applied()"
     [labels]="labels"
     [searchable]="false"
-    [filtersEnabled]="false"
+    [filtersEnabled]="true"
     [selectable]="false"
     [exportable]="false"
     [rowActions]="rowActions"
     [showTotalCount]="true"
-  />
+    (applyFilters)="apply()"
+    (resetFilters)="reset()"
+  >
+    <div sbuiMyGridFilters class="stack">
+      <div class="field-grid">
+        <sbui-form-field controlId="cf-status" label="وضعیت">
+          <sbui-multiselect id="cf-status" label="وضعیت" [hideLabel]="true" placeholder="همهٔ وضعیت‌ها" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="statusOptions" [ngModel]="draft().status" (ngModelChange)="setFilter('status', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="cf-tracking" label="کد رهگیری">
+          <sbui-input id="cf-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="cf-from" label="تاریخ ثبت درخواست از">
+          <sbui-date-picker id="cf-from" label="تاریخ ثبت درخواست از" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setDate('registeredFrom', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="cf-to" label="تاریخ ثبت درخواست تا">
+          <sbui-date-picker id="cf-to" label="تاریخ ثبت درخواست تا" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredTo" (ngModelChange)="setDate('registeredTo', $event)" />
+        </sbui-form-field>
+      </div>
+      @if (filterProblem()) {
+        <p class="problem" role="alert">{{ filterProblem() }}</p>
+      }
+    </div>
+  </sbui-my-grid>
 
-  <app-customer-request-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="changed()" />
+  <app-customer-request-dialog [requestId]="detailsId()" [mode]="mode()" (closed)="closeDetails()" (changed)="changed()" />
 </main>

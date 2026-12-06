@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ArcaptchaProvider } from '@asanzeman/shared/auth/arcaptcha';
+import { RequestSummary } from '../../api/agency-requests.api';
 import { CustomerRequestsApi } from '../../api/customer-requests.api';
 import { CustomerLoginPage } from './customer-login.page';
 import { CustomerRequestDialog } from './requests/customer-request.dialog';
@@ -29,7 +30,7 @@ const settle = async (fixture: { whenStable(): Promise<unknown>; detectChanges()
   fixture.detectChanges();
 };
 
-const summary = {
+const summary: RequestSummary = {
   id: 'r1',
   trackingCode: '012300420509080001',
   type: 'ISSUANCE',
@@ -41,6 +42,9 @@ const summary = {
   agencyName: 'آژانس نمونه',
   dueDate: '1405/11/15',
   registeredAtJalali: '1405/09/08 10:00:00',
+  customerName: 'علی رضایی',
+  customerCif: '55511',
+  customerCode: '1000000011',
 };
 
 describe('customer login page (rendered)', () => {
@@ -97,7 +101,9 @@ describe('customer requests page (rendered)', () => {
     const html = fixture.nativeElement as HTMLElement;
     expect(html.querySelector('main.page')).not.toBeNull();
     expect(html.querySelectorAll('h1')).toHaveLength(1);
-    expect(html.querySelector('sbui-page-header')?.textContent).toContain('درخواست‌های من');
+    expect(html.querySelector('sbui-page-header')?.textContent).toContain('تکمیل / پیگیری درخواست');
+    expect(html.querySelector('[aria-label="مشخصات مشتری"]')?.textContent).toContain('علی رضایی');
+    expect(html.textContent).toContain('ادامه عملیات');
     expect(html.textContent).toContain('012300420509080001');
     expect(html.textContent).toContain('۵٬۰۰۰٬۰۰۰');
     expect(visibleLatinWords(html)).toEqual([]);
@@ -106,12 +112,22 @@ describe('customer requests page (rendered)', () => {
   it('opens a request in a dialog over the list, never on another page', async () => {
     const fixture = render();
     await settle(fixture);
-    fixture.componentInstance.detailsId.set('r1');
+    fixture.componentInstance.show(summary, 'continue');
     await settle(fixture);
     const html = fixture.nativeElement as HTMLElement;
     expect(html.querySelector('app-customer-request-dialog sbui-modal .modal-dialog')).not.toBeNull();
     expect(html.textContent).toContain('شروع استعلام');
     expect(visibleLatinWords(html)).toEqual([]);
+  });
+
+  it('shows only the details with «مشاهده جزئیات»', async () => {
+    const fixture = render();
+    await settle(fixture);
+    fixture.componentInstance.show(summary, 'view');
+    await settle(fixture);
+    const html = fixture.nativeElement as HTMLElement;
+    expect(html.querySelector('app-customer-request-dialog .modal-dialog')).not.toBeNull();
+    expect(html.textContent).not.toContain('شروع استعلام');
   });
 });
 
@@ -138,8 +154,16 @@ describe('collateral step (rendered)', () => {
     await settle(fixture);
     fixture.componentInstance.start();
     await settle(fixture);
-    await settle(fixture);
     const html = fixture.nativeElement as HTMLElement;
+    // «شرایط و ضوابط» first: the collateral comes only after «قبول شرایط» and «ادامه» (UC-AZS-9, steps 5 and 6)
+    expect(html.textContent).toContain('شرایط و ضوابط');
+    expect(html.querySelector('app-collateral-panel')).toBeNull();
+    fixture.componentInstance.acceptTerms();
+    expect(fixture.componentInstance.termsAccepted()).toBe(false);
+    fixture.componentInstance.termsTicked.set(true);
+    fixture.componentInstance.acceptTerms();
+    await settle(fixture);
+    await settle(fixture);
     expect(html.querySelector('app-collateral-panel')).not.toBeNull();
     const text = html.textContent ?? '';
     for (const label of ['انتخاب وثیقه', 'سهم وجه نقد', 'سپرده‌های وجه نقد', 'سپرده‌های توثیق', 'محاسبهٔ وثیقه']) expect(text).toContain(label);
