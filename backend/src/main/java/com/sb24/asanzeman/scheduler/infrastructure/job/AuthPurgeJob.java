@@ -1,10 +1,11 @@
 package com.sb24.asanzeman.scheduler.infrastructure.job;
 
+import com.sb24.asanzeman.scheduler.infrastructure.config.JobsRunHere;
 import com.sb24.asanzeman.auth.domain.port.in.PurgeAuthDataUseCase;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +15,7 @@ import org.springframework.stereotype.Component;
  * stops the schedule.
  */
 @Component
-@ConditionalOnProperty(name = "azs.scheduler.enabled", havingValue = "true", matchIfMissing = true)
+@Conditional(JobsRunHere.class)
 public class AuthPurgeJob {
 
     static final String LOCK = "auth-purge";

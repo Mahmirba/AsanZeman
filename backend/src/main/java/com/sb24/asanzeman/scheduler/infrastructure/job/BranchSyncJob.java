@@ -1,10 +1,11 @@
 package com.sb24.asanzeman.scheduler.infrastructure.job;
 
+import com.sb24.asanzeman.scheduler.infrastructure.config.JobsRunHere;
 import com.sb24.asanzeman.request.domain.port.in.SyncBranchesUseCase;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -17,7 +18,7 @@ import org.springframework.stereotype.Component;
  * next run tries again, and nothing is changed (Yaghut is read completely before anything is written).
  */
 @Component
-@ConditionalOnProperty(name = "azs.scheduler.enabled", havingValue = "true", matchIfMissing = true)
+@Conditional(JobsRunHere.class)
 public class BranchSyncJob {
 
     static final String LOCK = "branch-sync";

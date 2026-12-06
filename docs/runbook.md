@@ -39,8 +39,8 @@ Oracle database.
   production**: it is the development and test default and serves both parts.
 * The application keeps **no state on the VM**: sessions, locks, the SMS outbox and job locks are all in Oracle. A VM can be
   rebuilt from the jar and its configuration file.
-* **Two or more VMs per part** may run at once. Every scheduled job runs on one VM at a time across **both** parts
-  (ShedLock, D41), so no VM is "the primary" and a job may run in either part.
+* **Two or more VMs per part** may run at once. The scheduled jobs run **only on the bank part's VMs** (D60), each on one
+  of them at a time (ShedLock, D41), so no VM is "the primary". A public VM runs no job.
 * Every VM of **both** parts needs the same **JWT key pair** (`azs.security.jwt.*-key-pem`). A token from one part reaches no
   endpoint of the other, because those endpoints do not exist there, and a refresh token is refused outside its own part.
 * Every VM needs correct time (NTP). Token expiry uses the VM's clock; job locks use the database's.
@@ -56,24 +56,25 @@ Oracle database.
 | Logs | standard output, one JSON line each (ECS format): the journal, or whatever collects it |
 | The UI | static files, served by the part's web server (section 2.1), not by the jar |
 
-The jar, the unit and the configuration template are the same in both parts. Only `azs.api.part` and the proxy
-addresses (`server.tomcat.remoteip.internal-proxies`) differ between a BANK and a PUBLIC VM.
+The jar, the unit and the configuration template are the same in both parts. Between a BANK and a PUBLIC VM, only
+`azs.api.part`, the proxy addresses (`server.tomcat.remoteip.internal-proxies`) and the secrets differ: each part needs
+only its own (D60, section 3), and the other part's stay `CHANGE_ME`.
 
 Needs Java **26** with `--enable-preview` (D9: not an LTS release, so ops must be able to install and patch it).
 Ports: **8080** to the part's own proxy only, **8081** to the monitoring system and the proxy's health probe only
 (`docs/ops-settings.md`).
 
-Network, by part. The scheduled jobs run in either part (section 1), so both need Yaghut (the nightly branch sync, with
-the technical account) and the Notifier (the SMS outbox):
+Network, by part. The scheduled jobs run only on the bank VMs (D60), so the bank part also needs Yaghut (the nightly
+branch sync, with the technical account) and the Notifier (the SMS outbox):
 
-| Service | Bank VMs | Public VMs | Used for |
-|---|---|---|---|
-| Oracle | yes | yes | everything |
-| AAA | yes | no | bank login (D33) |
-| API gateway | yes | yes | personnelInfo at bank login; the nine inquiries |
-| ARcaptcha | yes | yes | every login |
-| Yaghut | yes | yes | agency and customer logins, customer data and deposits; the branch sync job |
-| Notifier | yes | yes | the customer's OTP; the SMS outbox job |
+| Service | Bank VMs | Public VMs |
+|---|---|---|
+| Oracle | everything | everything |
+| AAA | bank login (D33) | no |
+| API gateway | personnelInfo at bank login | the nine inquiries |
+| ARcaptcha | bank login | agency and customer logins |
+| Yaghut | the branch sync job (technical account) | agency and customer logins, customer data and deposits |
+| Notifier | the SMS outbox job | the customer's OTP |
 
 ### 2.1 The UI
 
@@ -101,13 +102,20 @@ no bank endpoint, but it does not belong in the DMZ.
    `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem` and
    `openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem`. Put both PEM texts in the configuration file.
 3. Fill in the configuration file, once per part: `azs.api.part=BANK` for the bank VMs and `PUBLIC` for the public VMs,
-   and each part's own proxy addresses. A value left as `CHANGE_ME` stops the application from starting and names the
-   key. This check does not know the part, so a public VM needs the bank-only secrets too (AAA, the bank ARcaptcha keys):
-   see section 8.
+   each part's own proxy addresses, and the secrets **of that part only** (D60). A secret the part uses that is left as
+   `CHANGE_ME` stops the application from starting and names the key; the other part's secrets are not checked and stay
+   `CHANGE_ME`. **Do not copy the bank-only secrets to the public VMs.**
+
+   | Secrets | Bank VMs | Public VMs |
+   |---|---|---|
+   | datasource password, JWT key pair, API gateway, Yaghut base URL, Notifier | yes | yes |
+   | `azs.integration.aaa.*`, `personnel-info.*`, `arcaptcha.bank.*`, `yaghut.technical-user.*` | yes | **no** |
+   | `azs.integration.arcaptcha.agency.*`, `arcaptcha.customer.*`, `inquiry.*` | no | yes |
 4. Install the jar and the unit on every VM of both parts, and start the service. Check on each VM:
    * `curl -s localhost:8081/actuator/health` answers `{"status":"UP"}`;
    * the VM serves its own part and not the other (section 7.1).
-5. Load the branches: the nightly job does it at 02:00, or at startup when the table is empty (D32).
+5. Load the branches: the nightly job does it at 02:00, or when the first **bank** VM starts with the table empty (D32).
+   A public VM does not load them, so start the bank part first.
 6. Add the agencies through the admin API of the **bank part** (`POST /api/admin/agencies`) and set the rejection reasons.
 7. Point each part's proxy at port 8080 of its own VMs only, with the health probe on 8081, and set
    `server.tomcat.remoteip.internal-proxies` on those VMs to that proxy's addresses.
@@ -147,7 +155,8 @@ database and the tokens' signing key, so they must not stay on different version
 2. For each VM in turn, the bank part's VMs first, then the public part's: take it out of its proxy;
    `systemctl stop asanzeman` (requests in flight finish, up to 30 s: Spring's graceful-shutdown wait); replace the jar;
    `systemctl start asanzeman`; wait for `:8081/actuator/health` to be `UP`; check its part (section 7.1); put it back in
-   its proxy. Keep at least one VM of each part in its proxy the whole time.
+   its proxy. Keep at least one VM of each part in its proxy the whole time; on the bank part this also keeps the
+   scheduled jobs running.
 3. Replace each part's UI files with the new build. Put `index.html` last, so a browser never loads an `index.html` whose
    other files are not there yet.
 4. Smoke test through each proxy: on the bank part, log in as a branch user and open the branch inbox; on the public
@@ -218,12 +227,6 @@ answers 404.
   plan's §1 placed the agency panel under a path (`/agencies`); the public app is built for the site root and routes the
   agency under `/` and the customer under `/customer`. A path prefix means building with `--base-href` and routing `/api`
   on the same host.
-* **Secrets in the DMZ.** D59 gives both parts the same configuration, and the startup check requires every secret, so the
-  public VMs hold the AAA account and the bank ARcaptcha keys, which they never use. Making the check depend on the part
-  would keep those secrets on the intranet. That is a change to D59, for the product owner and security to decide.
-* **Jobs in the DMZ.** The scheduled jobs run in either part (D59), so a public VM may run the branch sync with Yaghut's
-  technical account. Running the jobs only in the bank part would keep that account off the DMZ, and is also a change to
-  D59.
 * The DBA's change process and the migration account.
 * Training material for branch users on the manual steps in Farangin (Phase 10).
 * The first real run of the plan's exit check: production deployment checklist signed off.
