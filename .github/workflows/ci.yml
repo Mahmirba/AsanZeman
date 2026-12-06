@@ -28,6 +28,30 @@ jobs:
         working-directory: backend
         run: ./mvnw -B verify -Dintegration=true
 
+  ui:
+    name: UI lint, test and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      # the @sbui/* packages come from the tarballs committed in ui/vendor/sbui (no registry yet, D57)
+      - name: Install
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      # unit and rendered-component tests of both apps (Vitest, jsdom); the real-browser e2e scripts need the whole stack
+      - name: Test
+        run: npm test
+      - name: Build
+        run: npm run build
+
   dependency-scan:
     name: Dependency vulnerability scan
     runs-on: ubuntu-latest
