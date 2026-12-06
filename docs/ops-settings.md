@@ -18,7 +18,8 @@ Health, metrics and Prometheus are on their own port, `management.server.port` (
 The audit log records the caller's address. Behind a reverse proxy that is the proxy's address unless the proxy's
 `X-Forwarded-For` is trusted, and it may be trusted **only from the proxy itself**: anyone else could forge it.
 
-Set, in the server's own configuration file, the regex of the proxy addresses:
+Set, in the server's own configuration file, the regex of the proxy addresses. With the two parts (D59), a bank VM lists
+the bank proxy and a public VM the public proxy, never both:
 
 ```
 server.tomcat.remoteip.internal-proxies=10\.1\.2\.(3|4)

@@ -1,21 +1,48 @@
 # Deployment and operations runbook
 
-For the runtime decided in D55: the executable jar on VMs, behind the bank's reverse proxy, against one Oracle database.
+For the runtime decided in D55: the executable jar on VMs, in two parts (D59) each behind its own reverse proxy, against one Oracle database.
 Items marked **To agree** are proposals that need the ops team's or the DBA's answer.
 
 ## 1. What runs where
 
+The system is deployed as **two parts** (D59): the **bank part** on the intranet (branch and admin users) and the **public
+part** reached from the DMZ (agencies and customers). Both run the **same jar**; the configuration key `azs.api.part`
+decides which part a VM serves. Each part has its own UI build, its own reverse proxy and its own VMs, and both share one
+Oracle database.
+
 ```
-panels ──► reverse proxy ──► VM 1: java -jar asanzeman.jar  ─┐
- (HTTPS)    (TLS 1.2+, HSTS)  VM 2: java -jar asanzeman.jar  ─┼──► Oracle (AZS_* schemas)
-                              (port 8080, API)                │      └─► bank services: Yaghut, AAA, Notifier, ARcaptcha, API gateway
-monitoring ───────────────────► port 8081 on each VM ─────────┘
+                 intranet                                              DMZ
+ branch / admin users                                    agencies / customers
+        │ HTTPS                                                 │ HTTPS
+        ▼                                                       ▼
+ bank reverse proxy                                     public reverse proxy
+  ├─ /      the bank UI (ui/dist/bank)                   ├─ /      the public UI (ui/dist/public)
+  └─ /api ► BANK VMs, port 8080                          └─ /api ► PUBLIC VMs, port 8080
+            azs.api.part=BANK                                      azs.api.part=PUBLIC
+                  │                                                      │
+                  └──────────────► Oracle (schema AZS) ◄─────────────────┘
+                                   bank services: Yaghut, AAA, Notifier, ARcaptcha, API gateway
+ monitoring ──► port 8081 on every VM of both parts
 ```
 
+| | Bank part | Public part |
+|---|---|---|
+| Who uses it | branch users and admins | travel agencies and customers |
+| Network | intranet only | reached from the DMZ |
+| `azs.api.part` | `BANK` | `PUBLIC` |
+| REST API it serves | `/api/auth/bank/login`, `/api/branch/**`, `/api/admin/**` | `/api/auth/agency/login`, `/api/auth/customer/**`, `/api/agency/**`, `/api/customer/**` |
+| Both also serve | `/api/auth/refresh`, `/api/auth/logout` | the same |
+| Refresh tokens it accepts | BRANCH and ADMIN | AGENCY (a customer session has none, D7) |
+| UI | `ui/dist/bank` | `ui/dist/public` |
+
+* Any other path is a **404** in that part, so a DMZ-facing VM serves no bank endpoint at all. **Never run `ALL` in
+  production**: it is the development and test default and serves both parts.
 * The application keeps **no state on the VM**: sessions, locks, the SMS outbox and job locks are all in Oracle. A VM can be
   rebuilt from the jar and its configuration file.
-* **Two or more VMs** may run at once. Scheduled jobs run on one of them at a time (ShedLock, D41), so no VM is "the primary".
-* Every VM needs the same **JWT key pair** (`azs.security.jwt.*-key-pem`): a token issued by one must be accepted by the others.
+* **Two or more VMs per part** may run at once. Every scheduled job runs on one VM at a time across **both** parts
+  (ShedLock, D41), so no VM is "the primary" and a job may run in either part.
+* Every VM of **both** parts needs the same **JWT key pair** (`azs.security.jwt.*-key-pem`). A token from one part reaches no
+  endpoint of the other, because those endpoints do not exist there, and a refresh token is refused outside its own part.
 * Every VM needs correct time (NTP). Token expiry uses the VM's clock; job locks use the database's.
 
 ## 2. A server
@@ -27,10 +54,45 @@ monitoring ───────────────────► port 808
 | Java options | `/etc/asanzeman/java.env`, optional (`JAVA_OPTS=-Xmx...`) |
 | The service | `deploy/vm/asanzeman.service` (systemd; **To agree:** the servers' operating system) |
 | Logs | standard output, one JSON line each (ECS format): the journal, or whatever collects it |
+| The UI | static files, served by the part's web server (section 2.1), not by the jar |
+
+The jar, the unit and the configuration template are the same in both parts. Only `azs.api.part` and the proxy
+addresses (`server.tomcat.remoteip.internal-proxies`) differ between a BANK and a PUBLIC VM.
 
 Needs Java **26** with `--enable-preview` (D9: not an LTS release, so ops must be able to install and patch it).
-Network: Oracle; Yaghut, AAA, Notifier, ARcaptcha and the API gateway (the URLs in the configuration file).
-Ports: **8080** to the proxy only, **8081** to the monitoring system and the proxy's health probe only (`docs/ops-settings.md`).
+Ports: **8080** to the part's own proxy only, **8081** to the monitoring system and the proxy's health probe only
+(`docs/ops-settings.md`).
+
+Network, by part. The scheduled jobs run in either part (section 1), so both need Yaghut (the nightly branch sync, with
+the technical account) and the Notifier (the SMS outbox):
+
+| Service | Bank VMs | Public VMs | Used for |
+|---|---|---|---|
+| Oracle | yes | yes | everything |
+| AAA | yes | no | bank login (D33) |
+| API gateway | yes | yes | personnelInfo at bank login; the nine inquiries |
+| ARcaptcha | yes | yes | every login |
+| Yaghut | yes | yes | agency and customer logins, customer data and deposits; the branch sync job |
+| Notifier | yes | yes | the customer's OTP; the SMS outbox job |
+
+### 2.1 The UI
+
+`npm ci && npm run build` in `ui/` writes the two apps, built for the site root (`<base href="/">`):
+
+* `ui/dist/public/browser/`: the agency and customer panels, for the public part
+* `ui/dist/bank/browser/`: the branch and admin panels, for the bank part
+
+Each part's web server (**To agree:** the reverse proxy itself or a web server behind it) must:
+
+1. Serve the files of its own app at `/`, and answer any other path that is not a file with `index.html`, because the
+   apps route in the browser (`/requests`, `/customer/login`, `/admin/agencies`).
+2. Forward `/api/` to its own part's VMs, on the **same host name** as the UI. The apps call `/api` on the address they
+   were loaded from: there is no CORS and no cookie (D5, D7).
+3. Send `index.html` with `Cache-Control: no-cache`. The other files have a content hash in their names and can be cached
+   for a long time.
+
+The bank app must never be published on the public proxy: it would only show the bank login, since the public part has
+no bank endpoint, but it does not belong in the DMZ.
 
 ## 3. First installation
 
@@ -38,11 +100,18 @@ Ports: **8080** to the proxy only, **8081** to the monitoring system and the pro
 2. Generate the JWT key pair once and copy it to every VM:
    `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem` and
    `openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem`. Put both PEM texts in the configuration file.
-3. Fill in the configuration file. A value left as `CHANGE_ME` stops the application from starting and names the key.
-4. Install the jar and the unit, start the service, and check `http://localhost:8081/actuator/health` answers `UP`.
+3. Fill in the configuration file, once per part: `azs.api.part=BANK` for the bank VMs and `PUBLIC` for the public VMs,
+   and each part's own proxy addresses. A value left as `CHANGE_ME` stops the application from starting and names the
+   key. This check does not know the part, so a public VM needs the bank-only secrets too (AAA, the bank ARcaptcha keys):
+   see section 8.
+4. Install the jar and the unit on every VM of both parts, and start the service. Check on each VM:
+   * `curl -s localhost:8081/actuator/health` answers `{"status":"UP"}`;
+   * the VM serves its own part and not the other (section 7.1).
 5. Load the branches: the nightly job does it at 02:00, or at startup when the table is empty (D32).
-6. Add the agencies through the admin API (`POST /api/admin/agencies`) and set the rejection reasons.
-7. Point the proxy at port 8080 of every VM, with the health probe on 8081, and set `server.tomcat.remoteip.internal-proxies`.
+6. Add the agencies through the admin API of the **bank part** (`POST /api/admin/agencies`) and set the rejection reasons.
+7. Point each part's proxy at port 8080 of its own VMs only, with the health probe on 8081, and set
+   `server.tomcat.remoteip.internal-proxies` on those VMs to that proxy's addresses.
+8. Publish each part's UI (section 2.1): the bank build behind the bank proxy, the public build behind the public proxy.
 
 ## 4. The database
 
@@ -71,14 +140,25 @@ Migrations are forward-fix only (D20). A risky one has a hand-written undo scrip
 Both versions run against the same database while a release rolls, so a migration must work for the old and the new jar
 (add first, remove in a later release).
 
-1. Database steps from section 4, if the release has migrations.
-2. For each VM in turn: take it out of the proxy; `systemctl stop asanzeman` (requests in flight finish, up to 30 s: Spring's graceful-shutdown wait);
-   replace the jar; `systemctl start asanzeman`; wait for `:8081/actuator/health` to be `UP`; put it back in the proxy.
-3. Smoke test through the proxy: log in to each panel, and open the branch inbox.
-4. Watch the logs (section 7) for a few minutes.
+Release **both parts together**, with the same jar and the UI builds made from the same commit. The two parts share the
+database and the tokens' signing key, so they must not stay on different versions longer than the rollout takes.
 
-**Rollback:** the same steps with the previous jar. A migration is not undone by this (forward-fix, D20); that is why it has to
-suit both versions.
+1. Database steps from section 4, if the release has migrations.
+2. For each VM in turn, the bank part's VMs first, then the public part's: take it out of its proxy;
+   `systemctl stop asanzeman` (requests in flight finish, up to 30 s: Spring's graceful-shutdown wait); replace the jar;
+   `systemctl start asanzeman`; wait for `:8081/actuator/health` to be `UP`; check its part (section 7.1); put it back in
+   its proxy. Keep at least one VM of each part in its proxy the whole time.
+3. Replace each part's UI files with the new build. Put `index.html` last, so a browser never loads an `index.html` whose
+   other files are not there yet.
+4. Smoke test through each proxy: on the bank part, log in as a branch user and open the branch inbox; on the public
+   part, log in as an agency and open the request list, then sign in as a customer.
+5. Watch the logs (section 7) for a few minutes.
+
+The bank part goes first because only branch staff use it: a problem shows up there before it reaches the agencies and
+customers.
+
+**Rollback:** the same steps with the previous jar and the previous UI builds, for both parts. A migration is not undone
+by this (forward-fix, D20); that is why it has to suit both versions.
 
 ## 6. Backups and recovery (plan 8-5)
 
@@ -107,10 +187,43 @@ Log lines that need a person (they are written at ERROR):
 
 Keep the statistics on `AZS.REQUEST` fresh (`docs/performance.md`): with stale ones the same load went from a 0.05 s to a 13 s P95 and requests failed.
 
+### 7.1 Which part a VM serves
+
+After every start, check on the VM itself that it serves its own part and not the other one. The check sends an empty
+body, so it logs nobody in and calls no bank service. A login that exists rejects the body (**400**); a login of the
+other part does not exist (**404**):
+
+```sh
+login() { curl -s -o /dev/null -w "%{http_code}" -X POST -H 'Content-Type: application/json' -d '{}' "localhost:8080/api/auth/$1/login"; }
+echo "bank $(login bank)  agency $(login agency)  customer $(login customer)"
+```
+
+| Part | Expected answer |
+|---|---|
+| BANK | `bank 400  agency 404  customer 404` |
+| PUBLIC | `bank 404  agency 400  customer 400` |
+
+Any other answer means a wrong `azs.api.part`: take the VM out of its proxy. A VM that answers `400` everywhere is running
+`ALL`, which serves both parts and must not run in production.
+
+Use the login paths for this check, not the other endpoints: without a token, an endpoint the part does not have answers
+**401**, like any protected endpoint, because the token is checked first. It is still not served: with a valid token it
+answers 404.
+
 ## 8. Open points
 
 * The servers' operating system, and whether Java 26 can be installed on them.
-* The proxy's addresses, and that it overwrites `X-Forwarded-For`.
+* Both proxies' addresses (bank and public), and that each overwrites `X-Forwarded-For`.
+* **Who serves the UI files** in each part (the reverse proxy itself, or a web server behind it), and the host names. The
+  plan's §1 placed the agency panel under a path (`/agencies`); the public app is built for the site root and routes the
+  agency under `/` and the customer under `/customer`. A path prefix means building with `--base-href` and routing `/api`
+  on the same host.
+* **Secrets in the DMZ.** D59 gives both parts the same configuration, and the startup check requires every secret, so the
+  public VMs hold the AAA account and the bank ARcaptcha keys, which they never use. Making the check depend on the part
+  would keep those secrets on the intranet. That is a change to D59, for the product owner and security to decide.
+* **Jobs in the DMZ.** The scheduled jobs run in either part (D59), so a public VM may run the branch sync with Yaghut's
+  technical account. Running the jobs only in the bank part would keep that account off the DMZ, and is also a change to
+  D59.
 * The DBA's change process and the migration account.
 * Training material for branch users on the manual steps in Farangin (Phase 10).
 * The first real run of the plan's exit check: production deployment checklist signed off.
