@@ -194,6 +194,11 @@ await clickText('app-review-dialog .modal-dialog__body', 'ثبت شمارهٔ ض
 await waitForDone('ضمانت‌نامه صادر شده');
 const issued = await dialogText();
 check('the issued request shows its guarantee number and offers nothing more', issued.includes(guarantee) && (await actionButtons()).length === 0);
+const guaranteeFont = await page.evaluate((number) => {
+  const cell = [...document.querySelectorAll('app-review-dialog dd bdi')].find((e) => e.textContent.trim() === number);
+  return cell ? getComputedStyle(cell).fontFamily : 'not found';
+}, guarantee);
+check('the guarantee number is drawn with Latin digits (not the Farsi-digit font)', !guaranteeFont.includes('IRANYekanXFaNum') && guaranteeFont !== 'not found', guaranteeFont);
 await shot('b5-issued');
 await closeDialog();
 // the inbox shows only what waits for the branch, so the issued request leaves it; the status filter still finds it

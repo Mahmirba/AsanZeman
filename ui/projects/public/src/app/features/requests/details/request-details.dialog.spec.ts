@@ -40,6 +40,14 @@ describe('RequestDetailsDialog loading', () => {
     expect(dialog.variant()).toBe('success');
   });
 
+  it('shows a companion\'s passport number in Latin digits', () => {
+    const withPassport: RequestDetails = { ...issued, companions: [{ fullName: 'Sara', nationalCode: '1000000028', passportNumber: 'P1234567' }] };
+    const { fixture } = setup({ details: vi.fn().mockReturnValue(of(withPassport)) });
+    fixture.detectChanges();
+    const cell = [...document.querySelectorAll('.latin')].find((e) => e.textContent?.trim() === 'P1234567');
+    expect(cell?.tagName).toBe('BDI');
+  });
+
   it('is loading, with nothing to show or do, until the answer comes', () => {
     const { dialog } = setup({ details: () => NEVER });
     expect(dialog.state()).toBe('loading');

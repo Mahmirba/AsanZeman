@@ -90,7 +90,7 @@
                   <sbui-date-picker [id]="'c' + i + '-birth'" label="تاریخ تولد" [hideLabel]="true" formControlName="birthDate" calendar="persian" locale="fa" [max]="today" [invalid]="!!fieldError(group.controls.birthDate)" />
                 </sbui-form-field>
                 <sbui-form-field [controlId]="'c' + i + '-passport'" label="شمارهٔ گذرنامه" [required]="true" [error]="fieldError(group.controls.passportNumber)">
-                  <sbui-input [id]="'c' + i + '-passport'" formControlName="passportNumber" autocomplete="off" [required]="true" [invalid]="!!fieldError(group.controls.passportNumber)" />
+                  <sbui-input [id]="'c' + i + '-passport'" class="latin" dir="ltr" formControlName="passportNumber" autocomplete="off" [required]="true" [invalid]="!!fieldError(group.controls.passportNumber)" />
                 </sbui-form-field>
               </div>
               <div>
