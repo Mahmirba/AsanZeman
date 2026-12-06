@@ -42,8 +42,9 @@ The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored
 | Screen | What it does |
 |---|---|
 | Sign in | `POST /auth/agency/login` with an ARcaptcha token; refresh and logout; no cookies (D5, D7) |
-| Request list | Filters (tracking code, name, national code, customer number, type, Jalali date range), paging, the server-built file, and the grid's pinned operations column |
-| Register a request | A modal over the list: customer lookup, branch autocomplete, amount, due date, up to 5 companions (D52) |
+| «ثبت درخواست صدور» (`/register`) | UC-AZS-8: customer lookup, branch autocomplete, amount, due date, up to 5 companions (D52), then «ادامه» to a preview with «ویرایش اطلاعات» and «ثبت نهایی» |
+| «ثبت درخواست ابطال» (`/revocation`) | UC-AZS-12: issuance requests only; «ثبت درخواست ابطال» on a row that can still be cancelled or revoked, after the SRS confirmation (D11) |
+| «پیگیری درخواست‌ها» (`/requests`) | UC-AZS-13: filters (tracking code, name, national code, customer number, type, Jalali date range), paging, the server-built file, the grid's pinned operations column, and «ثبت درخواست جدید» as a modal |
 | Request details | A modal over the list: facts, companions, and cancel / revoke with a confirmation (D11) |
 | Header | The agency's name and code from `GET /agency/profile`, and sign out |
 
@@ -55,8 +56,19 @@ against the fake Notifier). Against the fakes, customer `1000000011` passes ever
 | Screen | What it does |
 |---|---|
 | Sign in | Two steps: `POST /auth/customer/login` (password, ARcaptcha) then `POST /auth/customer/otp/verify` (the 4-digit code, with a countdown). One 30-minute token, **no refresh token** (D7, D53): a 401 ends the session |
-| My requests | `GET /customer/requests`; the contract has no paging, so the grid pages on screen |
-| Request and inquiries | A modal over the list: facts, companions, and while the request waits (`REGISTERED_AT_AGENCY`) the inquiries (start, poll, the nine results, the decision: proceed / blocked, nobody rejected / rejected), then the collateral (cash share, deposits for cash and pledge, the backend's calculation) and sending the request to the branch |
+| «تکمیل / پیگیری درخواست» | UC-AZS-9: the customer's name, customer number and national code; a search by status, tracking code and dates (on screen: the contract has no paging or filters); «ادامه عملیات» on an issuance request that waits for the customer, «مشاهده جزئیات» on every row |
+| «ادامه عملیات» | A modal over the list: facts, companions, the inquiries (start, poll, the nine results, the decision: proceed / blocked / rejected), then «شرایط و ضوابط» with «قبول شرایط» and «ادامه», then the collateral (cash share, deposits for cash and pledge, the backend's calculation) and sending the request to the branch |
+| «مشاهده جزئیات» | The same modal, read-only |
+
+## The bank panel (`projects/bank`, `npm run start:bank`)
+
+| Screen | Who | What it does |
+|---|---|---|
+| «بررسی درخواست صدور» (`/requests/issuance`) | Branch, Admin | UC-AZS-10: the issuance requests waiting for or held by the branch, a status filter, «بررسی» opens the review modal: «اقدام», «تایید/رد درخواست صدور», «انصراف از درخواست», the guarantee number, «لغو اقدام», and for an Admin «آزادسازی درخواست» |
+| «بررسی درخواست ابطال» (`/requests/revocation`) | Branch, Admin | UC-AZS-11: the same for revocation requests, with «تایید/رد درخواست ابطال» |
+| «گزارش درخواست‌ها» (`/report`) | Branch, Admin | UC-AZS-14: every status by default; type, status and agency (`GET /branch/agencies`) multiselects, tracking code, name, national code, customer number, dates; the CSV of the current filter |
+| «آژانس‌های هواپیمایی مجاز» (`/admin/agencies`) | Admin | UC-AZS-7: search, add, edit, «فعال/غیرفعال‌سازی» after a confirmation |
+| «دلایل رد درخواست صدور / ابطال» (`/admin/reasons/issuance`, `/admin/reasons/revocation`) | Admin | UC-AZS-5 and 6: search, add, edit (at most 50 characters, no duplicates), «فعال/غیرفعال‌سازی» after a confirmation |
 
 The role in the token picks the menu, the sign-in path and the home page; a user of one panel who opens the other's URL is
 sent to their own.
@@ -85,5 +97,11 @@ sent to their own.
   backend accepts. Production needs the bank's ARcaptcha widget and the site key for the agency panel.
 - A customer who comes back to a request after the inquiries passed starts them again (a passed inquiry is reused for an hour): the deposits are only offered after a passing run, so the panel does not read them speculatively.
 - The file export is built by the backend (its column titles and file format are the backend's).
+- Not built, each needing a decision or backend work first:
+  - UC-AZS-4 «ثبت اطلاعات شعبه»: D32 keeps branches as a nightly sync from Yaghut with no form.
+  - UC-AZS-7 «استعلام آژانس با شناسهٔ ملی» from Yaghut: there is no backend endpoint for it; the admin types the agency's details.
+  - UC-AZS-13/14 extra report columns (rejection, completion, issue and revocation times, the last inquiry status) and the inquiries table in the details: the list contract does not carry them.
+  - The creator and creation time of each rejection reason (UC-AZS-5/6): the reason contract does not carry them.
+  - The fee in «شرایط و ضوابط»: the SRS leaves the amount blank.
 
 Durable generation metadata is in `.sbui/manifest.json`.

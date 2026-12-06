@@ -114,7 +114,7 @@ async function signIn(username) {
   await typeInto('#login-username', username);
   await typeInto('#login-password', 'x');
   await page.click('button[type=submit]');
-  await page.waitForFunction(() => location.pathname === '/requests', { timeout: 15000 });
+  await page.waitForFunction(() => location.pathname === '/requests/issuance', { timeout: 15000 });
   await sleep(2000);
 }
 async function signOut() {
@@ -134,7 +134,7 @@ async function openRequest({ trackingCode }) {
   await sleep(1500);
   const opened = await page.evaluate(() => {
     const rows = [...document.querySelectorAll('sbui-my-grid tbody tr')];
-    [...(rows[0]?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('مشاهده'))?.click();
+    [...(rows[0]?.querySelectorAll('button') ?? [])].find((b) => /بررسی|مشاهده/u.test(b.textContent))?.click();
     return rows.length;
   });
   await page.waitForSelector('app-review-dialog .modal-dialog dl', { timeout: 10000 });
@@ -161,8 +161,9 @@ await shot('b1-login');
 
 await signIn('e2e-branch');
 const inbox = await text();
-check('a branch user lands on the branch inbox', inbox.includes('کارتابل شعبه'));
-check('a branch user has no admin menu', !inbox.includes('مدیریت'));
+check('a branch user lands on the issuance review queue (UC-AZS-10)', inbox.includes('بررسی درخواست صدور ضمانت‌نامه'));
+check('the menu has both review queues and the report', ['بررسی درخواست صدور', 'بررسی درخواست ابطال', 'گزارش درخواست‌ها'].every((t) => inbox.includes(t)));
+check('a branch user has no base-data menu', !inbox.includes('اطلاعات پایه'));
 await shot('b2-inbox');
 
 // --- issue: take, approve, then the Farangin number
@@ -174,10 +175,10 @@ await shot('b3-pending');
 
 check('takes the request after a confirmation', await actAndConfirm('اقدام'));
 await waitForDone('در حال بررسی');
-check('in review it offers approve, reject and give back', JSON.stringify(await actionButtons()) === JSON.stringify(['تایید درخواست', 'رد درخواست', 'انصراف از درخواست']), JSON.stringify(await actionButtons()));
+check('in review it offers approve, reject and give back', JSON.stringify(await actionButtons()) === JSON.stringify(['تایید درخواست صدور', 'رد درخواست صدور', 'انصراف از درخواست']), JSON.stringify(await actionButtons()));
 check('the dialog names this user as the holder', (await dialogText()).includes('e2e-branch'));
 
-check('approves the request after a confirmation', await actAndConfirm('تایید درخواست'));
+check('approves the request after a confirmation', await actAndConfirm('تایید درخواست صدور'));
 await waitForDone('در حال اقدام');
 check('in action it offers the guarantee number and «لغو اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['ثبت شمارهٔ ضمانت‌نامه', 'لغو اقدام']), JSON.stringify(await actionButtons()));
 await shot('b4-under-action');
@@ -204,9 +205,15 @@ await closeDialog();
 // the inbox shows only what waits for the branch, so the issued request leaves it; the status filter still finds it
 const gridRows = () => page.evaluate(() => [...document.querySelectorAll('sbui-my-grid tbody tr')].map((r) => r.textContent));
 check('the issued request has left the inbox', !(await gridRows()).some((r) => r.includes(toIssue.trackingCode)));
-await page.click('#flt-status');
+// the status filter is a multiselect: open it, tick the status, close it
+await page.click('#flt-status button.trigger');
 await sleep(500);
-await page.evaluate(() => [...document.querySelectorAll('[role=option]')].find((o) => o.textContent.trim() === 'ضمانت‌نامه صادر شده')?.click());
+// the panel lives in the CDK overlay, outside the multiselect
+for (const option of await page.$$('.cdk-overlay-container .option')) {
+  if ((await option.evaluate((e) => e.textContent.trim())) === 'ضمانت‌نامه صادر شده') { await option.click(); break; }
+}
+await page.keyboard.press('Escape');
+await sleep(300);
 await clickText('sbui-my-grid', 'اعمال فیلتر');
 await sleep(1500);
 check('filtering by «ضمانت‌نامه صادر شده» finds it', (await gridRows()).some((r) => r.includes(toIssue.trackingCode) && r.includes('ضمانت‌نامه صادر شده')));
@@ -217,10 +224,10 @@ await sleep(1200);
 await openRequest(toReject);
 check('takes the second request', await actAndConfirm('اقدام'));
 await waitForDone('در حال بررسی');
-await clickText('app-review-dialog .modal-dialog__actions', 'رد درخواست', true);
+await clickText('app-review-dialog .modal-dialog__actions', 'رد درخواست صدور', true);
 await page.waitForSelector('#review-reason', { timeout: 5000 });
 await sleep(800);
-await clickText('app-review-dialog .modal-dialog__body', 'رد درخواست', true);
+await clickText('app-review-dialog .modal-dialog__body', 'رد درخواست صدور', true);
 await sleep(400);
 check('rejecting without a reason is refused on screen', !!(await page.$('app-review-dialog .problem')));
 await page.click('#review-reason');
@@ -231,7 +238,7 @@ check('the reason list offers the bank\'s reasons', await page.evaluate(() => {
   return !!option;
 }));
 await typeInto('#review-comment', 'مدارک کامل نیست');
-await clickText('app-review-dialog .modal-dialog__body', 'رد درخواست', true);
+await clickText('app-review-dialog .modal-dialog__body', 'رد درخواست صدور', true);
 await waitForDone('رد شده');
 const rejected = await dialogText();
 check('the rejected request shows the reason and the comment', rejected.includes('دلیل رد') && rejected.includes('مدارک کامل نیست'));
@@ -245,21 +252,40 @@ check('a request held by another user is read-only, naming the holder', held.inc
 await shot('b7-held-elsewhere');
 await closeDialog();
 
-// --- the CSV report of the current filter
-await clickText('sbui-my-grid', 'پاک کردن فیلترها');
-await sleep(1200);
+// --- the report (UC-AZS-14): every status by default, the agency list, and the CSV of the current filter
+await page.goto(BASE + '/report', { waitUntil: 'networkidle0' });
+await sleep(1500);
+check('the report lists finished requests too', await page.evaluate((tracking) =>
+  [...document.querySelectorAll('sbui-my-grid tbody tr')].some((r) => r.textContent.includes(tracking) && r.textContent.includes('رد شده')), toReject.trackingCode));
+await shot('b7b-report');
 const exported = page.waitForResponse((r) => r.url().includes('/export'), { timeout: 15000 }).catch(() => null);
-await clickText('sbui-my-grid', 'خروجی فایل');
+await clickText('sbui-my-grid', 'گزارش اکسل');
 const report = await exported;
 check('the report is requested and answered 200 as text/csv', !!report && report.status() === 200 && (report.headers()['content-type'] ?? '').includes('text/csv'),
   report ? `${report.status()} ${report.headers()['content-type']}` : 'no response');
+
+// --- revocation (UC-AZS-12): the agency asks to revoke the request in action; it joins the revocation queue
+const revoked = await api(`/agency/requests/${toIssue.id}/cancel`, { token: agency, method: 'POST' });
+check('the agency asks for the revocation of the request in action', revoked.status === 200 && revoked.body.outcome === 'REVOCATION_REQUESTED', JSON.stringify(revoked.body));
+const revocation = (await api(`/agency/requests/${revoked.body.requestId}`, { token: agency })).body.request ?? {};
+await page.goto(BASE + '/requests/revocation', { waitUntil: 'networkidle0' });
+await sleep(1200);
+check('the revocation queue has its own title', (await text()).includes('بررسی درخواست ابطال ضمانت‌نامه'));
+check('the revocation queue finds the new revocation', (await openRequest({ trackingCode: revocation.trackingCode ?? '?' })) === 1);
+await shot('b7c-revocation');
+check('a waiting revocation offers «اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['اقدام']), JSON.stringify(await actionButtons()));
+check('takes the revocation after a confirmation', await actAndConfirm('اقدام'));
+await waitForDone('در حال بررسی');
+check('in review it offers «تایید درخواست ابطال» and «رد درخواست ابطال»',
+  JSON.stringify(await actionButtons()) === JSON.stringify(['تایید درخواست ابطال', 'رد درخواست ابطال', 'انصراف از درخواست']), JSON.stringify(await actionButtons()));
+await closeDialog();
 
 await signOut();
 check('sign-out returns to the bank sign-in', true);
 
 // --- the admin: frees the held request, and sees the reference lists
 await signIn('e2e-admin');
-check('an admin has the admin menu', (await text()).includes('مدیریت'));
+check('an admin has the base-data menu', (await text()).includes('اطلاعات پایه'));
 await openRequest(heldElsewhere);
 check('an admin is offered to free a request someone holds', (await actionButtons()).includes('آزادسازی درخواست'), JSON.stringify(await actionButtons()));
 await clickText('app-review-dialog .modal-dialog__actions', 'آزادسازی درخواست', true);
@@ -273,13 +299,42 @@ check('the freed request has no holder and can be taken again', !freed.includes(
 await shot('b8-released');
 await closeDialog();
 
-for (const [path, title] of [['/admin/agencies', 'آژانس‌ها'], ['/admin/reasons', 'دلایل رد']]) {
+for (const [path, title] of [['/admin/agencies', 'تعریف آژانس‌های هواپیمایی مجاز'], ['/admin/reasons/issuance', 'تعریف دلایل رد درخواست صدور'], ['/admin/reasons/revocation', 'تعریف دلایل رد درخواست ابطال']]) {
   await page.goto(BASE + path, { waitUntil: 'networkidle0' });
   await sleep(1500);
   const rows = await page.evaluate(() => document.querySelectorAll('sbui-my-grid tbody tr').length);
   check(`the admin page «${title}» lists rows`, (await text()).includes(title) && rows > 0, `${rows} rows`);
-  await shot(`b9-${path.split('/').pop()}`);
+  await shot(`b9-${path.split('/').slice(2).join('-')}`);
 }
+
+// --- base data (UC-AZS-6): add a revocation reason, refuse it twice, switch it off after the confirmation
+await page.goto(BASE + '/admin/reasons/revocation', { waitUntil: 'networkidle0' });
+await sleep(1200);
+const reasonText = 'آزمون ' + Date.now().toString().slice(-6);
+const addReason = async () => {
+  await clickText('sbui-my-grid', 'افزودن دلیل');
+  await page.waitForSelector('#reason-text', { timeout: 5000 });
+  await page.type('#reason-text', reasonText);
+  await clickText('sbui-modal .modal-dialog__actions', 'ثبت', true);
+  await sleep(1500);
+};
+await addReason();
+check('the admin adds a revocation reason', (await text()).includes('عملیات با موفقیت انجام شد') && (await text()).includes(reasonText));
+await addReason();
+check('the same reason twice is refused', (await text()).includes('دلیل رد درخواست تکراری است'));
+await clickText('sbui-modal .modal-dialog__actions', 'بستن', true);
+await sleep(800);
+await page.evaluate((t) => {
+  const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes(t));
+  [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('فعال/غیرفعال'))?.click();
+}, reasonText);
+await page.waitForSelector('sbui-confirm-dialog', { timeout: 5000 });
+check('switching asks «آیا از فعال/غیرفعال‌سازی مطمئن هستید؟»', (await text()).includes('آیا از فعال/غیرفعال‌سازی مطمئن هستید؟'));
+await clickText('sbui-confirm-dialog', 'تأیید', true);
+await sleep(1500);
+check('the reason is switched off and the page says so', (await text()).includes('عملیات فعال/غیرفعال‌سازی با موفقیت انجام شد') && await page.evaluate((t) =>
+  [...document.querySelectorAll('sbui-my-grid tbody tr')].some((r) => r.textContent.includes(t) && r.textContent.includes('غیرفعال')), reasonText));
+await shot('b9b-reason-switched-off');
 await signOut();
 
 // --- a branch user cannot open an admin page
