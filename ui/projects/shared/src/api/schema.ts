@@ -1041,6 +1041,12 @@ export interface paths {
                     nationalCode?: string;
                     customerNumber?: string;
                     trackingCode?: string;
+                    /** @description The review queues: issuance (UC-AZS-10) or revocation (UC-AZS-12) */
+                    type?: ("ISSUANCE" | "REVOCATION")[];
+                    /** @description Part of the customer's full name */
+                    name?: string;
+                    /** @description Agency codes (UC-AZS-14); several allowed */
+                    agency?: string[];
                     registeredFrom?: string;
                     registeredTo?: string;
                     page?: number;
@@ -1098,6 +1104,12 @@ export interface paths {
                     nationalCode?: string;
                     customerNumber?: string;
                     trackingCode?: string;
+                    /** @description The review queues: issuance (UC-AZS-10) or revocation (UC-AZS-12) */
+                    type?: ("ISSUANCE" | "REVOCATION")[];
+                    /** @description Part of the customer's full name */
+                    name?: string;
+                    /** @description Agency codes (UC-AZS-14); several allowed */
+                    agency?: string[];
                     /** @description Jalali yyyy/MM/dd */
                     registeredFrom?: string;
                     /** @description Jalali yyyy/MM/dd */
@@ -1180,6 +1192,45 @@ export interface paths {
                     };
                 };
                 404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branch/agencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Code and name of every agency, for the report's agency list (UC-AZS-14) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Every agency, switched off ones too. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            code?: string;
+                            name?: string;
+                        }[];
+                    };
+                };
             };
         };
         put?: never;

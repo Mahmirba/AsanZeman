@@ -44,9 +44,7 @@ public class BranchQueryService implements BranchQueryUseCase {
         if (size < 1 || size > MAX_PAGE_SIZE) {
             throw new InvalidRequestDataException("the page size is 1 to " + MAX_PAGE_SIZE);
         }
-        var scoped = new BranchSearchCriteria(user.admin() ? null : user.branchCode(), c.statuses(), c.customerCode(),
-                c.customerCif(), c.trackingCode(), c.registeredFrom(), c.registeredTo());
-        return queries.search(scoped, page, size);
+        return queries.search(c.forBranch(user.admin() ? null : user.branchCode()), page, size);
     }
 
     @Override

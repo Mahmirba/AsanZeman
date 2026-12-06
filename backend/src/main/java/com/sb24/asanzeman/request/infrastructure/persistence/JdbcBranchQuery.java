@@ -5,6 +5,7 @@ import com.sb24.asanzeman.request.domain.model.BranchSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.Companion;
 import com.sb24.asanzeman.request.domain.model.PageResult;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
+import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.out.BranchQueryPort;
 import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
@@ -89,6 +90,18 @@ public class JdbcBranchQuery implements BranchQueryPort {
         if (JdbcRequestQuery.notBlank(c.trackingCode())) {
             conditions.add("r.tracking_code = :tracking");
             params.put("tracking", c.trackingCode().trim());
+        }
+        if (!c.types().isEmpty()) {
+            conditions.add("r.request_type IN (:types)");
+            params.put("types", c.types().stream().map(RequestType::name).sorted().toList());
+        }
+        if (JdbcRequestQuery.notBlank(c.name())) {
+            conditions.add("r.customer_full_name LIKE :name ESCAPE '\\'");
+            params.put("name", "%" + JdbcRequestQuery.escapeLike(c.name().trim()) + "%");
+        }
+        if (!c.agencyCodes().isEmpty()) {
+            conditions.add("a.code IN (:agencies)");
+            params.put("agencies", c.agencyCodes().stream().sorted().toList());
         }
         if (c.registeredFrom() != null) {
             conditions.add("r.registered_at >= :from");

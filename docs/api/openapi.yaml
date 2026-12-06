@@ -502,6 +502,9 @@ paths:
         - { name: nationalCode, in: query, schema: { type: string } }
         - { name: customerNumber, in: query, schema: { type: string } }
         - { name: trackingCode, in: query, schema: { type: string } }
+        - { name: type, in: query, schema: { type: array, items: { type: string, enum: [ISSUANCE, REVOCATION] } }, explode: true, description: "The review queues: issuance (UC-AZS-10) or revocation (UC-AZS-12)" }
+        - { name: name, in: query, schema: { type: string }, description: "Part of the customer's full name" }
+        - { name: agency, in: query, schema: { type: array, items: { type: string, pattern: "^[0-9]{4}$" } }, explode: true, description: "Agency codes (UC-AZS-14); several allowed" }
         - { name: registeredFrom, in: query, schema: { type: string, example: "1405/09/01" } }
         - { name: registeredTo, in: query, schema: { type: string, example: "1405/09/30" } }
         - { name: page, in: query, schema: { type: integer, default: 0 } }
@@ -533,6 +536,9 @@ paths:
         - { name: nationalCode, in: query, required: false, schema: { type: string } }
         - { name: customerNumber, in: query, required: false, schema: { type: string } }
         - { name: trackingCode, in: query, required: false, schema: { type: string } }
+        - { name: type, in: query, schema: { type: array, items: { type: string, enum: [ISSUANCE, REVOCATION] } }, explode: true, description: "The review queues: issuance (UC-AZS-10) or revocation (UC-AZS-12)" }
+        - { name: name, in: query, schema: { type: string }, description: "Part of the customer's full name" }
+        - { name: agency, in: query, schema: { type: array, items: { type: string, pattern: "^[0-9]{4}$" } }, explode: true, description: "Agency codes (UC-AZS-14); several allowed" }
         - { name: registeredFrom, in: query, required: false, schema: { type: string }, description: "Jalali yyyy/MM/dd" }
         - { name: registeredTo, in: query, required: false, schema: { type: string }, description: "Jalali yyyy/MM/dd" }
       responses:
@@ -578,6 +584,22 @@ paths:
                         allocated: { type: integer, format: int64 }
                         collateral: { type: integer, format: int64 }
         "404": { $ref: "#/components/responses/Problem" }
+  /branch/agencies:
+    get:
+      tags: [branch]
+      summary: "Code and name of every agency, for the report's agency list (UC-AZS-14)"
+      responses:
+        "200":
+          description: Every agency, switched off ones too.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    code: { type: string }
+                    name: { type: string }
   /branch/rejection-reasons:
     get:
       tags: [branch]

@@ -31,7 +31,7 @@ final class RequestFilters {
                 blankToNull(trackingCode), blankToNull(name), startOf(registeredFrom, 0), startOf(registeredTo, 1));
     }
 
-    private static Set<RequestType> types(List<String> types) {
+    static Set<RequestType> types(List<String> types) {
         if (types == null) {
             return Set.of();
         }
