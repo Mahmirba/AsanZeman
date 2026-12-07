@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D61**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D62**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.0.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -50,7 +50,7 @@ Inside a module, use **hexagonal architecture** (D49, ADR-017):
 
 Rules enforced by ArchUnit and the Modulith verification test (build fails otherwise): `domain` imports only `domain` and the JDK; `application` never imports `infrastructure`; another module is reached only through its `port/in`; `JpaRepository` is injected only inside `persistence`. JPA entities and domain models are separate classes with a mapper.
 
-Resources: one `src/main/resources/application.properties` (D36) — no profile files; secrets are `CHANGE_ME` in git. Migrations in `src/main/resources/db/migration/oracle/V001__…sql`; DBA-only scripts (schema users, grants, branch replacement) in `db/dba/`; manual undo scripts in `db/undo/`.
+Resources: one `src/main/resources/application.properties` (D36) — no profile files; secrets are `CHANGE_ME` in git. The schema is one Flyway migration, `src/main/resources/db/migration/oracle/V001__schema.sql` (D62); DBA-only scripts (schema users, grants, branch replacement) in `db/dba/`; manual undo scripts in `db/undo/`.
 
 ## Conventions that are easy to get wrong
 
@@ -70,6 +70,7 @@ Resources: one `src/main/resources/application.properties` (D36) — no profile 
 - **Branches** (D32, D45): synced nightly from Yaghut; `parent_branch` set only by DBA script; `can_act = user.branch == request.branch_code || user.branch == parent_branch(request.branch_code)`. **Not cached** — read the table.
 - **National code** (D30): `@IranianNationalCode` — normalise Persian/Arabic digits, exactly 10 digits, reject repeated digits, checksum. Always on.
 - **Reports** (D42): CSV only (UTF-8 with BOM), streamed row by row from paged queries. No Excel, no POI.
+- **One migration** (D62): until the first deployment that keeps data, every schema change edits `V001__schema.sql` (the column goes into its `CREATE TABLE`); never add a `V002`. A database built before the change is dropped with `db/undo/U001__schema.sql` and rebuilt. After that deployment D62 ends: changes are new versioned migrations, forward-fix only (D20).
 - **Tables are not partitioned** (D43). `audit_log` is append-only; the app user has INSERT-only grants on it.
 - **TLS** (D38): verify by default; `azs.integration.<service>.tls.skip-verify` per client only; never touch JVM-wide trust.
 - **Errors** (decided 1405/08/25): RFC 7807 Problem Details via `ProblemDetail` / `@RestControllerAdvice`; Persian messages from `messages_fa.properties` (SRS texts, «شماه» corrected to «شماره»). Technical failures are 503 "بعداً تلاش کنید", never 400.

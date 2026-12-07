@@ -1,4 +1,4 @@
--- H2 stand-in for migration V003 (Oracle), used only by the JDBC adapter tests. Same tables and columns;
+-- H2 stand-in for migration V001 (Oracle), used only by the JDBC adapter tests. Same tables and columns;
 -- RAW(16) becomes VARBINARY(16) and VARCHAR2(n CHAR) becomes VARCHAR(n). The real migration runs in FlywayMigrationIT.
 CREATE SCHEMA IF NOT EXISTS azs;
 
@@ -19,7 +19,7 @@ CREATE TABLE azs.app_user (
     updated_by         VARCHAR(100),
     CONSTRAINT pk_app_user PRIMARY KEY (id),
     CONSTRAINT ux_app_user_account_name UNIQUE (account_name)
-    -- ck_app_user_role (role IN ('BRANCH', 'ADMIN')) exists in V003; H2 cannot evaluate a CHECK on a column named role
+    -- ck_app_user_role (role IN ('BRANCH', 'ADMIN')) exists in V001; H2 cannot evaluate a CHECK on a column named role
 );
 
 CREATE TABLE azs.refresh_tokens (
@@ -90,7 +90,7 @@ CREATE TABLE azs.inquiry_result (
     CONSTRAINT pk_inquiry_result PRIMARY KEY (run_id, inquiry_type)
 );
 
--- stand-in for AZS.agency (V002), only what the login reads
+-- stand-in for AZS.agency (V001), only what the login reads
 CREATE SCHEMA IF NOT EXISTS azs;
 CREATE TABLE azs.agency (
     id     VARBINARY(16) NOT NULL,
@@ -112,7 +112,7 @@ CREATE TABLE azs.agency (
     CONSTRAINT ux_agency_national_id UNIQUE (national_id)
 );
 
--- stand-in for AZS.branch (V002), as the branch sync uses it
+-- stand-in for AZS.branch (V001), as the branch sync uses it
 CREATE TABLE azs.branch (
     branch_code     VARCHAR(10)   NOT NULL,
     name            VARCHAR(200)  NOT NULL,
@@ -152,7 +152,7 @@ CREATE TABLE azs.rejection_reason (
     CONSTRAINT pk_rejection_reason PRIMARY KEY (id)
 );
 
--- stand-in for AZS.request and request_companion (V005, V011): same columns, no CHECK constraints
+-- stand-in for AZS.request and request_companion (V001): same columns, no CHECK constraints
 CREATE TABLE azs.request (
     id                        VARBINARY(16)  NOT NULL,
     tracking_code             VARCHAR(20)    NOT NULL,
@@ -229,7 +229,7 @@ CREATE TABLE azs.request_companion (
     CONSTRAINT ux_companion_order UNIQUE (request_id, sort_order)
 );
 
--- stand-in for AZS.tracking_counter (V002)
+-- stand-in for AZS.tracking_counter (V001)
 CREATE TABLE azs.tracking_counter (
     branch_code  VARCHAR(10) NOT NULL,
     agency_code  VARCHAR(4)  NOT NULL,
@@ -238,7 +238,7 @@ CREATE TABLE azs.tracking_counter (
     CONSTRAINT pk_tracking_counter PRIMARY KEY (branch_code, agency_code, day)
 );
 
--- stand-in for AZS.outbox_message (V006): same columns, no CHECK constraints
+-- stand-in for AZS.outbox_message (V001): same columns, no CHECK constraints
 CREATE SCHEMA IF NOT EXISTS azs;
 CREATE TABLE azs.outbox_message (
     id               VARBINARY(16)  NOT NULL,
