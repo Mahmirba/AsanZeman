@@ -75,16 +75,22 @@ class AdminReferenceControllerTest {
 
     @Test
     void listsTheAgenciesAndTheReasons() throws Exception {
-        when(admin.agencies()).thenReturn(List.of(new AdminAgency(ID, AGENCY)));
+        when(admin.agencies()).thenReturn(List.of(new AdminAgency(ID, AGENCY, "maryam", NOW), new AdminAgency(ID, AGENCY)));
         when(admin.reasons()).thenReturn(List.of(new AdminReason(ID, new ReasonData("REVOCATION", "Still in use",
-                false, 2))));
+                false, 2), "maryam", NOW)));
 
+        // who entered each row and when, in Tehran time (1405/09/02 13:30 is 2026-11-23 10:00 UTC)
         mvc.perform(get("/api/admin/agencies")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].code").value("0042")).andExpect(jsonPath("$[0].active").value(true))
-                .andExpect(jsonPath("$[0].mobile").value("09121234567"));
+                .andExpect(jsonPath("$[0].mobile").value("09121234567"))
+                .andExpect(jsonPath("$[0].createdBy").value("maryam"))
+                .andExpect(jsonPath("$[0].createdAtJalali").value("1405/09/02 13:30:00"))
+                .andExpect(jsonPath("$[1].createdBy").doesNotExist())
+                .andExpect(jsonPath("$[1].createdAtJalali").doesNotExist());
         mvc.perform(get("/api/admin/rejection-reasons")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].kind").value("REVOCATION")).andExpect(jsonPath("$[0].active").value(false))
-                .andExpect(jsonPath("$[0].sortOrder").value(2));
+                .andExpect(jsonPath("$[0].sortOrder").value(2)).andExpect(jsonPath("$[0].createdBy").value("maryam"))
+                .andExpect(jsonPath("$[0].createdAtJalali").value("1405/09/02 13:30:00"));
     }
 
     @Test

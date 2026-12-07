@@ -3,6 +3,8 @@ package com.sb24.asanzeman.request.infrastructure.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sb24.asanzeman.request.domain.model.AdminAgency;
+import com.sb24.asanzeman.request.domain.model.AdminReason;
 import com.sb24.asanzeman.request.domain.model.AgencyData;
 import com.sb24.asanzeman.request.domain.model.AgencyDuplicateException;
 import com.sb24.asanzeman.request.domain.model.ReasonData;
@@ -61,8 +63,10 @@ class JdbcAdminReferenceTest {
 
         reference.updateAgency(id, new AgencyData("9001", "0043", "Sky Travel", false, null), "ali", T0.plusSeconds(5));
 
-        assertThat(reference.findAgency(id).orElseThrow().data())
-                .isEqualTo(new AgencyData("9001", "0043", "Sky Travel", false, null));
+        var agency = reference.findAgency(id).orElseThrow();
+        assertThat(agency.data()).isEqualTo(new AgencyData("9001", "0043", "Sky Travel", false, null));
+        // who entered it and when stay as they were
+        assertThat(agency).extracting(AdminAgency::createdBy, AdminAgency::createdAt).containsExactly("root", T0);
     }
 
     @Test
@@ -97,8 +101,9 @@ class JdbcAdminReferenceTest {
 
         assertThat(reference.reasons()).extracting(r -> r.data().text())
                 .containsExactly("First", "Second, off", "Still in use");
-        assertThat(reference.findReason(second).orElseThrow().data())
-                .isEqualTo(new ReasonData("ISSUANCE", "Second, off", false, 3));
+        var reason = reference.findReason(second).orElseThrow();
+        assertThat(reason.data()).isEqualTo(new ReasonData("ISSUANCE", "Second, off", false, 3));
+        assertThat(reason).extracting(AdminReason::createdBy, AdminReason::createdAt).containsExactly("root", T0);
         assertThat(reference.findReason(UUID.randomUUID())).isEmpty();
     }
 }

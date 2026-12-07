@@ -971,6 +971,8 @@ components:
         nationalId: { type: string, nullable: true, description: "null for an agency defined before D61" }
         address: { type: string, nullable: true }
         phone: { type: string, nullable: true }
+        createdBy: { type: string, nullable: true, description: "The admin who entered it" }
+        createdAtJalali: { type: string, nullable: true, description: "When it was entered: yyyy/MM/dd HH:mm:ss, Tehran time" }
     AdminReasonBody:
       type: object
       required: [kind, text]
@@ -987,6 +989,8 @@ components:
         text: { type: string }
         active: { type: boolean }
         sortOrder: { type: integer }
+        createdBy: { type: string, nullable: true, description: "The admin who entered it" }
+        createdAtJalali: { type: string, nullable: true, description: "When it was entered: yyyy/MM/dd HH:mm:ss, Tehran time" }
     CancelResult:
       type: object
       properties:

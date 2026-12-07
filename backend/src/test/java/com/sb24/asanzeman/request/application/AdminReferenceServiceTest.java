@@ -117,6 +117,7 @@ class AdminReferenceServiceTest {
         var expected = new AgencyData("9001", "0007", "Sky Travel", true, "09121234567", NATIONAL_ID, "Tehran",
                 "02188776655");
         assertThat(created.data()).isEqualTo(expected);
+        assertThat(created).extracting(AdminAgency::createdBy, AdminAgency::createdAt).containsExactly("root", NOW);
         verify(reference).insertAgency(created.id(), expected, "root", NOW);
         assertThat(audited()).extracting(AuditEntry::userId, AuditEntry::userRole, AuditEntry::entityType,
                 AuditEntry::entityId, AuditEntry::action, AuditEntry::oldValue, AuditEntry::ipAddress,
@@ -139,10 +140,13 @@ class AdminReferenceServiceTest {
     void anEditKeepsTheCodeAndWhatYaghutSaidAndAuditsTheOldAndTheNewValue() {
         UUID id = UUID.randomUUID();
         var before = new AgencyData("9001", "0042", "Old name", true, null, NATIONAL_ID, "Tehran", "021");
-        when(reference.findAgency(id)).thenReturn(Optional.of(new AdminAgency(id, before)));
+        Instant created = NOW.minusSeconds(3600);
+        when(reference.findAgency(id)).thenReturn(Optional.of(new AdminAgency(id, before, "maryam", created)));
 
         AdminAgency updated = service.updateAgency(ADMIN, id, new AgencyData("9002", "9999", "New name", true,
                 "09121234567"));
+        assertThat(updated).extracting(AdminAgency::createdBy, AdminAgency::createdAt)
+                .containsExactly("maryam", created);
 
         var after = new AgencyData("9002", "0042", "New name", true, "09121234567", NATIONAL_ID, "Tehran", "021");
         assertThat(updated.data()).isEqualTo(after);
@@ -189,6 +193,7 @@ class AdminReferenceServiceTest {
     void createsAReasonAndAuditsIt() {
         AdminReason created = service.createReason(ADMIN, REASON);
 
+        assertThat(created).extracting(AdminReason::createdBy, AdminReason::createdAt).containsExactly("root", NOW);
         verify(reference).insertReason(created.id(), REASON, "root", NOW);
         assertThat(audited()).extracting(AuditEntry::entityType, AuditEntry::action, AuditEntry::newValue)
                 .containsExactly("REJECTION_REASON", "CREATE", REASON.toString());
@@ -198,11 +203,14 @@ class AdminReferenceServiceTest {
     void updatesAReasonAndAuditsTheOldAndTheNewValue() {
         UUID id = UUID.randomUUID();
         var before = new ReasonData("ISSUANCE", "Old", true, 1);
-        when(reference.findReason(id)).thenReturn(Optional.of(new AdminReason(id, before)));
+        Instant created = NOW.minusSeconds(3600);
+        when(reference.findReason(id)).thenReturn(Optional.of(new AdminReason(id, before, "maryam", created)));
         var off = new ReasonData("ISSUANCE", "Old", false, 1);
 
-        service.updateReason(ADMIN, id, off);
+        AdminReason updated = service.updateReason(ADMIN, id, off);
 
+        assertThat(updated).extracting(AdminReason::createdBy, AdminReason::createdAt)
+                .containsExactly("maryam", created);
         verify(reference).updateReason(id, off, "root", NOW);
         assertThat(audited()).extracting(AuditEntry::action, AuditEntry::oldValue, AuditEntry::newValue)
                 .containsExactly("UPDATE", before.toString(), off.toString());
