@@ -4,13 +4,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sb24.asanzeman.request.domain.model.Companion;
 import com.sb24.asanzeman.request.domain.model.CustomerSnapshot;
+import com.sb24.asanzeman.request.domain.model.LastInquiry;
 import com.sb24.asanzeman.request.domain.model.PageResult;
 import com.sb24.asanzeman.request.domain.model.Request;
+import com.sb24.asanzeman.request.domain.model.RequestMilestones;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
 import com.sb24.asanzeman.shared.model.JalaliDate;
+import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
 import com.sb24.asanzeman.support.H2Auth;
 import java.sql.Types;
@@ -104,6 +107,29 @@ class JdbcRequestQueryTest {
         assertThat(row.registeredAt()).isEqualTo(T0);
         assertThat(row.agencyName()).isEqualTo("Sky Travel");
         assertThat(row.customerMobile()).isEqualTo("09121234567");
+        assertThat(row.milestones()).isEqualTo(RequestMilestones.NONE);
+    }
+
+    @Test
+    void aRowCarriesItsMilestonesTheRejectionAndTheLastInquiry() {
+        Request saved = save(agency, 1, "1000000011", "555", "Ali Rezaei", T0, List.of());
+        UUID reason = UUID.randomUUID();
+        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text, active, sort_order) "
+                + "VALUES (:id, 'ISSUANCE', 'Incomplete', 1, 1)").param("id", RawUuid.toBytes(reason), Types.VARBINARY)
+                .update();
+        jdbc.sql("""
+                UPDATE azs.request SET submitted_at = :s, rejected_at = :r, issued_at = :i, revoked_at = :v,
+                       rejection_reason_id = :reason, rejection_comment = 'needs a stamp', last_inquiry = 'PASSED'
+                 WHERE id = :id""")
+                .param("s", DbTime.toDb(T0.plusSeconds(1))).param("r", DbTime.toDb(T0.plusSeconds(2)))
+                .param("i", DbTime.toDb(T0.plusSeconds(3))).param("v", DbTime.toDb(T0.plusSeconds(4)))
+                .param("reason", RawUuid.toBytes(reason), Types.VARBINARY)
+                .param("id", RawUuid.toBytes(saved.id()), Types.VARBINARY).update();
+
+        RequestSummary row = query.search(criteria(), 0, 20).items().get(0);
+
+        assertThat(row.milestones()).isEqualTo(new RequestMilestones(T0.plusSeconds(1), T0.plusSeconds(2),
+                T0.plusSeconds(3), T0.plusSeconds(4), "Incomplete", "needs a stamp", LastInquiry.PASSED));
     }
 
     @Test

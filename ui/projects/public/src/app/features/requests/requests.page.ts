@@ -36,6 +36,15 @@ export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
   { id: 'branch', header: 'شعبه', value: (row) => row.branchName ?? row.branchCode ?? '', width: '9rem' },
   { id: 'dueDate', header: 'تاریخ سررسید', value: (row) => row.dueDate ?? '', width: '9rem' },
   { id: 'registeredAt', header: 'تاریخ ثبت', value: (row) => (row.registeredAtJalali ?? '').split(' ')[0], width: '9rem' },
+  // what happened since (SRS UC-AZS-13): empty until it did
+  { id: 'submittedAt', header: 'زمان تکمیل توسط مشتری', value: (row) => row.submittedAtJalali ?? '', width: '11rem' },
+  { id: 'rejectedAt', header: 'زمان رد توسط شعبه', value: (row) => row.rejectedAtJalali ?? '', width: '11rem' },
+  { id: 'rejectionReason', header: 'علت رد', value: (row) => row.rejectionReason ?? '', width: '12rem' },
+  { id: 'rejectionComment', header: 'توضیحات رد', value: (row) => row.rejectionComment ?? '', width: '12rem' },
+  { id: 'issuedAt', header: 'زمان صدور', value: (row) => row.issuedAtJalali ?? '', width: '11rem' },
+  { id: 'revokedAt', header: 'زمان ابطال', value: (row) => row.revokedAtJalali ?? '', width: '11rem' },
+  { id: 'lastInquiry', header: 'آخرین وضعیت استعلام', value: (row) => row.lastInquiryLabel ?? '', width: '11rem' },
+  { id: 'mobile', header: 'موبایل مشتری', value: (row) => row.customerMobile ?? '', width: '9rem' },
 ];
 
 export const typeOptions: readonly SelectOption<string>[] = [

@@ -4,16 +4,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sb24.asanzeman.request.domain.model.Companion;
+import com.sb24.asanzeman.request.domain.model.LastInquiry;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
 import com.sb24.asanzeman.shared.model.JalaliDate;
 import com.sb24.asanzeman.shared.model.Rials;
+import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
 import com.sb24.asanzeman.support.H2Auth;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -149,6 +152,44 @@ class JdbcRequestRepositoryTest {
                 .isEqualTo(RequestStatus.CANCELLED);
         assertThat(jdbc.sql("SELECT version FROM azs.request WHERE tracking_code = :c")
                 .param("c", saved.trackingCode().value()).query(Integer.class).single()).isEqualTo(1);
+    }
+
+    @Test
+    void theFirstSendToTheBranchIsTheCompletionTimeAndALaterOneKeepsIt() {
+        Request saved = request(8, List.of());
+        repository.insert(saved);
+
+        repository.updateStatus(saved.id(), RequestStatus.PENDING_BRANCH_REVIEW, NOW.plusSeconds(60));
+        repository.updateStatus(saved.id(), RequestStatus.PENDING_BRANCH_REVIEW, NOW.plusSeconds(120));
+        repository.updateStatus(saved.id(), RequestStatus.CANCELLED, NOW.plusSeconds(180));
+
+        assertThat(column(saved, "submitted_at", LocalDateTime.class)).isEqualTo(DbTime.toDb(NOW.plusSeconds(60)));
+    }
+
+    @Test
+    void anotherStatusLeavesTheCompletionTimeEmpty() {
+        Request saved = request(9, List.of());
+        repository.insert(saved);
+
+        repository.updateStatus(saved.id(), RequestStatus.REJECTED, NOW.plusSeconds(60));
+
+        assertThat(column(saved, "submitted_at", LocalDateTime.class)).isNull();
+    }
+
+    @Test
+    void theLastInquiryIsRecordedAndReplacedByTheNextRun() {
+        Request saved = request(10, List.of());
+        repository.insert(saved);
+
+        repository.recordLastInquiry(saved.id(), LastInquiry.BLOCKED);
+        assertThat(column(saved, "last_inquiry", String.class)).isEqualTo("BLOCKED");
+        repository.recordLastInquiry(saved.id(), LastInquiry.PASSED);
+        assertThat(column(saved, "last_inquiry", String.class)).isEqualTo("PASSED");
+    }
+
+    private <T> T column(Request request, String column, Class<T> type) {
+        return jdbc.sql("SELECT " + column + " FROM azs.request WHERE id = :id")
+                .param("id", RawUuid.toBytes(request.id()), Types.VARBINARY).query(type).optional().orElse(null);
     }
 
     @Test

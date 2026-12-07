@@ -1,5 +1,6 @@
 package com.sb24.asanzeman.request.domain.port.out;
 
+import com.sb24.asanzeman.request.domain.model.LastInquiry;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import java.time.Instant;
@@ -24,6 +25,9 @@ public interface RequestRepositoryPort {
 
     /** Sets the status of a request whose row this transaction holds. */
     void updateStatus(UUID id, RequestStatus status, Instant at);
+
+    /** Records how the request's latest inquiry run ended («آخرین وضعیت استعلام»). */
+    void recordLastInquiry(UUID id, LastInquiry outcome);
 
     /** The ids of issuance requests still at the agency step that were registered at or before {@code before}, oldest first. */
     List<UUID> incompleteSince(Instant before);

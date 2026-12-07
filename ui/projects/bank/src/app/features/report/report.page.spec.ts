@@ -5,7 +5,7 @@ import { firstValueFrom, of, throwError } from 'rxjs';
 import { BankSessionStore } from '../../auth/bank-session.store';
 import { BranchFilters, BranchRequestsApi, emptyBranchFilters } from '../../api/branch-requests.api';
 import { FileSaver } from '@asanzeman/shared/download';
-import { reportStatuses } from '../requests.model';
+import { reportColumns, reportStatuses } from '../requests.model';
 import { ReportPage } from './report.page';
 
 function setup(api: Record<string, unknown>) {
@@ -61,5 +61,25 @@ describe('ReportPage', () => {
     page.csvExport.handler?.({ rows: [], columns: [], query: query(emptyBranchFilters), fileName: 'r.csv', selectedOnly: false });
     expect(page.exportProblem()).toContain('بعداً');
     expect(page.exporting()).toBe(false);
+  });
+});
+
+describe('report columns (UC-AZS-14)', () => {
+  const value = (id: string, row: object) => reportColumns.find((c) => c.id === id)?.value?.(row);
+
+  it('shows when the request was completed, rejected, issued and revoked, and its last inquiry', () => {
+    const row = {
+      request: {
+        submittedAtJalali: '1405/09/08 11:00:00',
+        rejectedAtJalali: '1405/09/09 09:00:00',
+        issuedAtJalali: '1405/09/10 09:00:00',
+        revokedAtJalali: '1405/09/11 09:00:00',
+        lastInquiryLabel: 'موفق',
+      },
+    };
+    expect(['submittedAt', 'rejectedAt', 'issuedAt', 'revokedAt', 'lastInquiry'].map((id) => value(id, row))).toEqual([
+      '1405/09/08 11:00:00', '1405/09/09 09:00:00', '1405/09/10 09:00:00', '1405/09/11 09:00:00', 'موفق',
+    ]);
+    expect(['submittedAt', 'rejectedAt', 'issuedAt', 'revokedAt', 'lastInquiry'].map((id) => value(id, {}))).toEqual(['', '', '', '', '']);
   });
 });

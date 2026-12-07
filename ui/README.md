@@ -66,7 +66,7 @@ against the fake Notifier). Against the fakes, customer `1000000011` passes ever
 |---|---|---|
 | «بررسی درخواست صدور» (`/requests/issuance`) | Branch, Admin | UC-AZS-10: the issuance requests waiting for or held by the branch, a status filter, «بررسی» opens the review modal: «اقدام», «تایید/رد درخواست صدور», «انصراف از درخواست», the guarantee number, «لغو اقدام», and for an Admin «آزادسازی درخواست» |
 | «بررسی درخواست ابطال» (`/requests/revocation`) | Branch, Admin | UC-AZS-11: the same for revocation requests, with «تایید/رد درخواست ابطال» |
-| «گزارش درخواست‌ها» (`/report`) | Branch, Admin | UC-AZS-14: every status by default; type, status and agency (`GET /branch/agencies`) multiselects, tracking code, name, national code, customer number, dates; the CSV of the current filter |
+| «گزارش درخواست‌ها» (`/report`) | Branch, Admin | UC-AZS-14: every status by default; type, status and agency (`GET /branch/agencies`) multiselects, tracking code, name, national code, customer number, dates; the completion, rejection, issue and revocation times and the last inquiry status (empty for requests that passed a step before V015); the CSV of the current filter in the SRS column order |
 | «آژانس‌های هواپیمایی مجاز» (`/admin/agencies`) | Admin | UC-AZS-7: search, add, edit, «فعال/غیرفعال‌سازی» after a confirmation |
 | «دلایل رد درخواست صدور / ابطال» (`/admin/reasons/issuance`, `/admin/reasons/revocation`) | Admin | UC-AZS-5 and 6: search, add, edit (at most 50 characters, no duplicates), «فعال/غیرفعال‌سازی» after a confirmation |
 
@@ -100,7 +100,7 @@ sent to their own.
 - Not built, each needing a decision or backend work first:
   - UC-AZS-4 «ثبت اطلاعات شعبه»: D32 keeps branches as a nightly sync from Yaghut with no form.
   - UC-AZS-7 «استعلام آژانس با شناسهٔ ملی» from Yaghut: there is no backend endpoint for it; the admin types the agency's details.
-  - UC-AZS-13/14 extra report columns (rejection, completion, issue and revocation times, the last inquiry status) and the inquiries table in the details: the list contract does not carry them.
+  - UC-AZS-14 the inquiries table (stage, result, date) in the branch details: the inquiry module has no use case that lists a request's results to the bank yet.
   - The creator and creation time of each rejection reason (UC-AZS-5/6): the reason contract does not carry them.
   - The fee in «شرایط و ضوابط»: the SRS leaves the amount blank.
 
