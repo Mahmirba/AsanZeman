@@ -288,7 +288,7 @@ class YaghutClientTest {
                         {"result": {"cif": "555", "code": "0012345678", "firstName": "Ali", "lastName": "Rezaei",
                          "fatherName": "Reza", "birthDate": "1990-05-17T00:00:00IRST",
                          "mobile": "09121234567", "ssn": "123", "certificateSerial": "S", "certificateSeries": "T",
-                         "personalityType": "ACTUAL", "gender": "MALE", "address": "Tehran"}}"""));
+                         "personalityType": "ACTUAL", "gender": "MALE", "postalAddress": "Tehran"}}"""));
 
         YaghutCustomer customer = client.customerDetailInfo(new YaghutSession("S1", null), "0012345678");
 

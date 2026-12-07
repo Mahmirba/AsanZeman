@@ -83,7 +83,7 @@ public class FakeServices {
             // an agency, as the admin looks it up (D61): a company with a title, an address and its contact number, mobile (D63)
             reply(x, 200, "{\"success\":true,\"result\":{\"cif\":\"9" + code.substring(8) + "\",\"code\":\"" + code
                     + "\",\"title\":\"آژانس مسافرتی نمونه " + code.substring(8) + "\",\"personalityType\":\"LEGAL\","
-                    + "\"address\":\"تهران، خیابان آزادی، پلاک " + code.substring(8) + "\",\"mobile\":\"0912000" + code.substring(7) + "\"}}", null);
+                    + "\"postalAddress\":\"تهران، خیابان آزادی، پلاک " + code.substring(8) + "\",\"mobile\":\"0912000" + code.substring(7) + "\"}}", null);
             return;
         }
         if ("1000000036".equals(code)) {

@@ -19,7 +19,13 @@ SELECT 'REVOCATION', 'The guarantee is still in use', 1 FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM azs.rejection_reason WHERE kind = 'REVOCATION' AND text = 'The guarantee is still in use');
 COMMIT;
 
--- The agency's contact number (Yaghut's mobile for an agency registered by lookup, D63); a 09 number gets the SMS
--- about its revocation requests.
-UPDATE azs.agency SET mobile = '09129990000' WHERE code = '0042' AND mobile IS NULL;
+-- The agency as Yaghut knows it (D61, D63), the same as the fake Yaghut answers for national ID 10100000001:
+-- its national ID, postal address and contact number (Yaghut's mobile; a 09 number gets the SMS about its
+-- revocation requests). Fills only what is still empty, so an agency set up earlier is completed too.
+UPDATE azs.agency
+   SET national_id = NVL(national_id, '10100000001'),
+       address     = NVL(address, 'تهران، خیابان آزادی، پلاک 001'),
+       mobile      = NVL(mobile, '09120000001'),
+       updated_at  = SYSTIMESTAMP
+ WHERE cif = '9001';
 COMMIT;

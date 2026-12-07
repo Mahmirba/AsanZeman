@@ -103,7 +103,7 @@ public class YaghutClient {
         return new YaghutCustomer(text(r, "cif"), text(r, "code"), text(r, "firstName"), text(r, "lastName"),
                 fullName(r), text(r, "fatherName"), birthDate(text(r, "birthDate")), text(r, "mobile"),
                 text(r, "ssn"), text(r, "certificateSerial"), text(r, "certificateSeries"),
-                text(r, "personalityType"), text(r, "gender"), text(r, "address"));
+                text(r, "personalityType"), text(r, "gender"), text(r, "postalAddress"));
     }
 
     /**
