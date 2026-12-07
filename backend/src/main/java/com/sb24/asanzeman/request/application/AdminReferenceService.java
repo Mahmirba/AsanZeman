@@ -17,6 +17,7 @@ import com.sb24.asanzeman.shared.audit.domain.model.AuditEntry;
 import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
 import com.sb24.asanzeman.shared.model.NationalCode;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -71,9 +72,10 @@ public class AdminReferenceService implements AdminReferenceUseCase {
         AgencyProfile profile = lookupAgency(nationalId);
         AgencyData data = AgencyData.of(profile, reference.nextAgencyCode(), mobile);
         UUID id = UUID.randomUUID();
-        reference.insertAgency(id, data, actor.name(), clock.instant());
+        Instant now = clock.instant();
+        reference.insertAgency(id, data, actor.name(), now);
         record(actor, AGENCY, id, "CREATE", null, data.toString());
-        return new AdminAgency(id, data);
+        return new AdminAgency(id, data, actor.name(), now);
     }
 
     @Override
@@ -89,7 +91,7 @@ public class AdminReferenceService implements AdminReferenceUseCase {
             // a switched-off agency is logged out of every session at once, not after its 8-hour refresh tokens
             sessions.revokeAllOf(id);
         }
-        return new AdminAgency(id, after);
+        return new AdminAgency(id, after, before.createdBy(), before.createdAt());
     }
 
     @Override
@@ -101,9 +103,10 @@ public class AdminReferenceService implements AdminReferenceUseCase {
     @Override
     public AdminReason createReason(AdminActor actor, ReasonData data) {
         UUID id = UUID.randomUUID();
-        reference.insertReason(id, data, actor.name(), clock.instant());
+        Instant now = clock.instant();
+        reference.insertReason(id, data, actor.name(), now);
         record(actor, REASON, id, "CREATE", null, data.toString());
-        return new AdminReason(id, data);
+        return new AdminReason(id, data, actor.name(), now);
     }
 
     @Override
@@ -111,7 +114,7 @@ public class AdminReferenceService implements AdminReferenceUseCase {
         AdminReason before = reference.findReason(id).orElseThrow(AdminItemNotFoundException::new);
         reference.updateReason(id, data, actor.name(), clock.instant());
         record(actor, REASON, id, "UPDATE", before.data().toString(), data.toString());
-        return new AdminReason(id, data);
+        return new AdminReason(id, data, before.createdBy(), before.createdAt());
     }
 
     private void record(AdminActor actor, String entity, UUID id, String action, String from, String to) {

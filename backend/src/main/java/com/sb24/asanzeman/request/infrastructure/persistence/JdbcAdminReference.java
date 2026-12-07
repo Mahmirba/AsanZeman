@@ -8,8 +8,11 @@ import com.sb24.asanzeman.request.domain.model.ReasonData;
 import com.sb24.asanzeman.request.domain.port.out.AdminReferencePort;
 import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,19 +29,24 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class JdbcAdminReference implements AdminReferencePort {
 
-    private static final String AGENCIES =
-            "SELECT id, cif, code, name, active, mobile, national_id, address, phone FROM azs.agency";
-    private static final String REASONS = "SELECT id, kind, text, active, sort_order FROM azs.rejection_reason";
+    private static final String AGENCIES = "SELECT id, cif, code, name, active, mobile, national_id, address, phone, "
+            + "created_by, created_at FROM azs.agency";
+    private static final String REASONS = "SELECT id, kind, text, active, sort_order, created_by, created_at "
+            + "FROM azs.rejection_reason";
 
     private static final RowMapper<AdminAgency> AGENCY = (rs, row) -> new AdminAgency(RawUuid.fromBytes(rs.getBytes("id")),
             new AgencyData(rs.getString("cif"), rs.getString("code"), rs.getString("name"),
                     rs.getInt("active") == 1, rs.getString("mobile"), rs.getString("national_id"),
-                    rs.getString("address"), rs.getString("phone")));
+                    rs.getString("address"), rs.getString("phone")), rs.getString("created_by"), createdAt(rs));
     private static final RowMapper<AdminReason> REASON = (rs, row) -> new AdminReason(RawUuid.fromBytes(rs.getBytes("id")),
             new ReasonData(rs.getString("kind"), rs.getString("text"), rs.getInt("active") == 1,
-                    rs.getInt("sort_order")));
+                    rs.getInt("sort_order")), rs.getString("created_by"), createdAt(rs));
 
     private final JdbcClient jdbc;
+
+    private static Instant createdAt(ResultSet rs) throws SQLException {
+        return DbTime.fromDb(rs.getObject("created_at", LocalDateTime.class));
+    }
 
     public JdbcAdminReference(JdbcClient jdbc) {
         this.jdbc = jdbc;
@@ -60,10 +68,11 @@ public class JdbcAdminReference implements AdminReferencePort {
     public void insertAgency(UUID id, AgencyData data, String by, Instant at) {
         try {
             jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active, mobile, national_id, address, phone, "
-                    + "created_by, updated_by) "
-                    + "VALUES (:id, :cif, :code, :name, :active, :mobile, :nationalId, :address, :phone, :by, :by)")
+                    + "created_by, updated_by, created_at, updated_at) "
+                    + "VALUES (:id, :cif, :code, :name, :active, :mobile, :nationalId, :address, :phone, :by, :by, "
+                    + ":at, :at)")
                     .param("id", RawUuid.toBytes(id), Types.VARBINARY).params(agencyParams(data))
-                    .param("by", by, Types.VARCHAR).update();
+                    .param("by", by, Types.VARCHAR).param("at", DbTime.toDb(at), Types.TIMESTAMP).update();
         } catch (DuplicateKeyException e) {
             throw new AgencyDuplicateException();
         }
@@ -120,8 +129,9 @@ public class JdbcAdminReference implements AdminReferencePort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void insertReason(UUID id, ReasonData data, String by, Instant at) {
-        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text, active, sort_order, created_by, updated_by) "
-                + "VALUES (:id, :kind, :text, :active, :order, :by, :by)")
+        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text, active, sort_order, created_by, updated_by, "
+                + "created_at, updated_at) VALUES (:id, :kind, :text, :active, :order, :by, :by, :at, :at)")
+                .param("at", DbTime.toDb(at), Types.TIMESTAMP)
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("kind", data.kind(), Types.VARCHAR)
                 .param("text", data.text(), Types.VARCHAR).param("active", data.active() ? 1 : 0)
                 .param("order", data.sortOrder()).param("by", by, Types.VARCHAR).update();

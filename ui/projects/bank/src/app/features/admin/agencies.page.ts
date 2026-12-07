@@ -19,6 +19,8 @@ export const agencyColumns: readonly MyGridColumn<AdminAgency>[] = [
   { id: 'phone', header: 'تلفن', value: (row) => row.phone ?? '', width: '9rem' },
   { id: 'nationalId', header: 'شناسهٔ ملی', value: (row) => row.nationalId ?? '', width: '9rem' },
   { id: 'mobile', header: 'موبایل', value: (row) => row.mobile ?? '', width: '9rem' },
+  { id: 'createdBy', header: 'ایجادکننده', value: (row) => row.createdBy ?? '', width: '9rem' },
+  { id: 'createdAt', header: 'تاریخ ایجاد', value: (row) => row.createdAtJalali ?? '', width: '11rem' },
   { id: 'active', header: 'وضعیت', value: (row) => (row.active ? 'فعال' : 'غیرفعال'), width: '7rem' },
 ];
 

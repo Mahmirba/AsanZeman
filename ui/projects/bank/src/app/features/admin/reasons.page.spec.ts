@@ -2,10 +2,10 @@ import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute } from '@angular/router';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { AdminApi, AdminReason, AdminReasonBody } from '../../api/admin.api';
-import { ReasonsPage } from './reasons.page';
+import { ReasonsPage, reasonColumns } from './reasons.page';
 
 const reasons: AdminReason[] = [
-  { id: 'i1', kind: 'ISSUANCE', text: 'وثیقه معتبر نیست', sortOrder: 0, active: true },
+  { id: 'i1', kind: 'ISSUANCE', text: 'وثیقه معتبر نیست', sortOrder: 0, active: true, createdBy: 'maryam', createdAtJalali: '1405/09/02 13:30:00' },
   { id: 'i2', kind: 'ISSUANCE', text: 'شرایط اولیه ندارد', sortOrder: 1, active: false },
   { id: 'v1', kind: 'REVOCATION', text: 'سایر', sortOrder: 0, active: true },
 ];
@@ -25,6 +25,12 @@ function setup(kind: string, save: (id: string | null, body: AdminReasonBody) =>
 }
 
 describe('ReasonsPage', () => {
+  it('shows who entered each reason and when (UC-AZS-5, 6)', () => {
+    expect(reasonColumns.map((c) => c.header)).toEqual(['دلیل رد درخواست', 'ایجادکننده', 'تاریخ ایجاد', 'وضعیت']);
+    expect(reasonColumns.map((c) => c.value?.(reasons[0]))).toEqual(['وثیقه معتبر نیست', 'maryam', '1405/09/02 13:30:00', 'فعال']);
+    expect(reasonColumns.map((c) => c.value?.(reasons[2]))).toEqual(['سایر', '', '', 'فعال']);
+  });
+
   it('lists only its own kind and searches it (UC-AZS-5)', async () => {
     const { page, load } = setup('ISSUANCE');
     expect(page.title).toContain('صدور');

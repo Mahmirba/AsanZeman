@@ -2016,6 +2016,10 @@ export interface components {
             nationalId?: string | null;
             address?: string | null;
             phone?: string | null;
+            /** @description The admin who entered it */
+            createdBy?: string | null;
+            /** @description When it was entered: yyyy/MM/dd HH:mm:ss, Tehran time */
+            createdAtJalali?: string | null;
         };
         AdminReasonBody: {
             /** @enum {string} */
@@ -2033,6 +2037,10 @@ export interface components {
             text?: string;
             active?: boolean;
             sortOrder?: number;
+            /** @description The admin who entered it */
+            createdBy?: string | null;
+            /** @description When it was entered: yyyy/MM/dd HH:mm:ss, Tehran time */
+            createdAtJalali?: string | null;
         };
         CancelResult: {
             /** Format: uuid */

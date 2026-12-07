@@ -62,13 +62,14 @@ public class AdminReferenceController {
         }
     }
 
+    /** An agency, with the admin who entered it and when (Jalali, Tehran time). */
     public record AgencyResponse(UUID id, String cif, String code, String name, boolean active, String mobile,
-            String nationalId, String address, String phone) {
+            String nationalId, String address, String phone, String createdBy, String createdAtJalali) {
 
         static AgencyResponse from(AdminAgency a) {
             var d = a.data();
             return new AgencyResponse(a.id(), d.cif(), d.code(), d.name(), d.active(), d.mobile(), d.nationalId(),
-                    d.address(), d.phone());
+                    d.address(), d.phone(), a.createdBy(), RequestSummaryResponse.jalaliOrNull(a.createdAt()));
         }
     }
 
@@ -80,11 +81,14 @@ public class AdminReferenceController {
         }
     }
 
-    public record ReasonResponse(UUID id, String kind, String text, boolean active, int sortOrder) {
+    /** A rejection reason, with the admin who entered it and when (Jalali, Tehran time). */
+    public record ReasonResponse(UUID id, String kind, String text, boolean active, int sortOrder, String createdBy,
+            String createdAtJalali) {
 
         static ReasonResponse from(AdminReason r) {
             var d = r.data();
-            return new ReasonResponse(r.id(), d.kind(), d.text(), d.active(), d.sortOrder());
+            return new ReasonResponse(r.id(), d.kind(), d.text(), d.active(), d.sortOrder(), r.createdBy(),
+                    RequestSummaryResponse.jalaliOrNull(r.createdAt()));
         }
     }
 

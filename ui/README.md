@@ -99,7 +99,6 @@ sent to their own.
 - The file export is built by the backend (its column titles and file format are the backend's).
 - Not built, each needing a decision or backend work first:
   - UC-AZS-4 «ثبت اطلاعات شعبه»: D32 keeps branches as a nightly sync from Yaghut with no form.
-  - The creator and creation time of each rejection reason (UC-AZS-5/6): the reason contract does not carry them.
   - The fee in «شرایط و ضوابط»: the SRS leaves the amount blank.
 
 Durable generation metadata is in `.sbui/manifest.json`.

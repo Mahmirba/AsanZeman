@@ -21,6 +21,8 @@ export const reasonTitles: Readonly<Record<Kind, string>> = {
 
 export const reasonColumns: readonly MyGridColumn<AdminReason>[] = [
   { id: 'text', header: 'دلیل رد درخواست', value: (row) => row.text ?? '' },
+  { id: 'createdBy', header: 'ایجادکننده', value: (row) => row.createdBy ?? '', width: '9rem' },
+  { id: 'createdAt', header: 'تاریخ ایجاد', value: (row) => row.createdAtJalali ?? '', width: '11rem' },
   { id: 'active', header: 'وضعیت', value: (row) => (row.active ? 'فعال' : 'غیرفعال'), width: '8rem' },
 ];
 
