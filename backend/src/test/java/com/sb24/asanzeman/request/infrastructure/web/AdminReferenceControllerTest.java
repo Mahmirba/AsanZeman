@@ -70,7 +70,7 @@ class AdminReferenceControllerTest {
     }
 
     private static final String AGENCY_JSON = """
-            {"cif":"9001","code":"0042","name":"Sky Travel","mobile":"09121234567"}""";
+            {"cif":"9001","code":"0042","name":"Sky Travel"}""";
     private static final AgencyData AGENCY = new AgencyData("9001", "0042", "Sky Travel", true, "09121234567");
 
     @Test
@@ -101,7 +101,7 @@ class AdminReferenceControllerTest {
         mvc.perform(get("/api/admin/agencies/lookup").param("nationalId", "10101234567"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.cif").value("9001"))
                 .andExpect(jsonPath("$.name").value("Sky Travel")).andExpect(jsonPath("$.address").value("Tehran"))
-                .andExpect(jsonPath("$.phone").value("02188776655"))
+                .andExpect(jsonPath("$.mobile").value("02188776655")).andExpect(jsonPath("$.phone").doesNotExist())
                 .andExpect(jsonPath("$.nationalId").value("10101234567"));
     }
 
@@ -116,21 +116,22 @@ class AdminReferenceControllerTest {
 
     @Test
     void registersAnAgencyByItsNationalIdAsTheAdminFromTheToken() throws Exception {
-        var data = new AgencyData("9001", "0007", "Sky Travel", true, "09121234567", "10101234567", "Tehran",
-                "02188776655");
-        when(admin.registerAgency(any(), eq("10101234567"), eq("09121234567"))).thenReturn(new AdminAgency(ID, data));
+        var data = new AgencyData("9001", "0007", "Sky Travel", true, "02188776655", "10101234567", "Tehran");
+        when(admin.registerAgency(any(), eq("10101234567"))).thenReturn(new AdminAgency(ID, data));
 
+        // the body is the national ID alone: the contact number comes from Yaghut (D63)
         mvc.perform(post("/api/admin/agencies").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"nationalId\":\"10101234567\",\"mobile\":\"09121234567\"}")
+                .content("{\"nationalId\":\"10101234567\"}")
                 .header("User-Agent", "Firefox").with(r -> {
                     r.setRemoteAddr("10.0.0.9");
                     return r;
                 })).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(ID.toString()))
                 .andExpect(jsonPath("$.code").value("0007")).andExpect(jsonPath("$.nationalId").value("10101234567"))
-                .andExpect(jsonPath("$.address").value("Tehran")).andExpect(jsonPath("$.phone").value("02188776655"));
+                .andExpect(jsonPath("$.address").value("Tehran")).andExpect(jsonPath("$.mobile").value("02188776655"))
+                .andExpect(jsonPath("$.phone").doesNotExist());
 
         var actor = ArgumentCaptor.forClass(AdminActor.class);
-        verify(admin).registerAgency(actor.capture(), eq("10101234567"), eq("09121234567"));
+        verify(admin).registerAgency(actor.capture(), eq("10101234567"));
         assertThat(actor.getValue()).isEqualTo(new AdminActor(ADMIN, "root", "10.0.0.9", "Firefox"));
     }
 
@@ -168,7 +169,7 @@ class AdminReferenceControllerTest {
 
     @Test
     void aTakenAgencyIsA409AndAnUnknownOneA404() throws Exception {
-        when(admin.registerAgency(any(), any(), any())).thenThrow(new AgencyDuplicateException());
+        when(admin.registerAgency(any(), any())).thenThrow(new AgencyDuplicateException());
         when(admin.updateAgency(any(), eq(ID), any())).thenThrow(new AdminItemNotFoundException());
 
         mvc.perform(post("/api/admin/agencies").contentType(MediaType.APPLICATION_JSON).content(AGENCY_JSON))

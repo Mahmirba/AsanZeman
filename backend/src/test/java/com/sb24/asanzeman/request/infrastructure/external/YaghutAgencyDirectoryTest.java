@@ -42,10 +42,10 @@ class YaghutAgencyDirectoryTest {
     }
 
     @Test
-    void asksYaghutWithTheTechnicalAccountAndKeepsTheNameAddressAndPhone() {
+    void asksYaghutWithTheTechnicalAccountAndKeepsTheNameAddressAndMobileAsTheContactNumber() {
         when(client.customerDetailInfo(TECHNICAL, NATIONAL_ID)).thenReturn(new YaghutCustomer("9001", NATIONAL_ID,
-                null, null, "Sky Travel Co", null, null, null, null, null, null, "LEGAL", null, "Tehran, Azadi St",
-                "02188776655"));
+                null, null, "Sky Travel Co", null, null, "02188776655", null, null, null, "LEGAL", null,
+                "Tehran, Azadi St"));
 
         assertThat(directory.find(NATIONAL_ID)).contains(new AgencyProfile(NATIONAL_ID, "9001", "Sky Travel Co",
                 "Tehran, Azadi St", "02188776655"));

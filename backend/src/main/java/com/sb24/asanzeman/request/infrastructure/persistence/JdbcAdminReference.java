@@ -29,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class JdbcAdminReference implements AdminReferencePort {
 
-    private static final String AGENCIES = "SELECT id, cif, code, name, active, mobile, national_id, address, phone, "
+    private static final String AGENCIES = "SELECT id, cif, code, name, active, mobile, national_id, address, "
             + "created_by, created_at FROM azs.agency";
     private static final String REASONS = "SELECT id, kind, text, active, sort_order, created_by, created_at "
             + "FROM azs.rejection_reason";
@@ -37,7 +37,7 @@ public class JdbcAdminReference implements AdminReferencePort {
     private static final RowMapper<AdminAgency> AGENCY = (rs, row) -> new AdminAgency(RawUuid.fromBytes(rs.getBytes("id")),
             new AgencyData(rs.getString("cif"), rs.getString("code"), rs.getString("name"),
                     rs.getInt("active") == 1, rs.getString("mobile"), rs.getString("national_id"),
-                    rs.getString("address"), rs.getString("phone")), rs.getString("created_by"), createdAt(rs));
+                    rs.getString("address")), rs.getString("created_by"), createdAt(rs));
     private static final RowMapper<AdminReason> REASON = (rs, row) -> new AdminReason(RawUuid.fromBytes(rs.getBytes("id")),
             new ReasonData(rs.getString("kind"), rs.getString("text"), rs.getInt("active") == 1,
                     rs.getInt("sort_order")), rs.getString("created_by"), createdAt(rs));
@@ -67,9 +67,9 @@ public class JdbcAdminReference implements AdminReferencePort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void insertAgency(UUID id, AgencyData data, String by, Instant at) {
         try {
-            jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active, mobile, national_id, address, phone, "
+            jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active, mobile, national_id, address, "
                     + "created_by, updated_by, created_at, updated_at) "
-                    + "VALUES (:id, :cif, :code, :name, :active, :mobile, :nationalId, :address, :phone, :by, :by, "
+                    + "VALUES (:id, :cif, :code, :name, :active, :mobile, :nationalId, :address, :by, :by, "
                     + ":at, :at)")
                     .param("id", RawUuid.toBytes(id), Types.VARBINARY).params(agencyParams(data))
                     .param("by", by, Types.VARCHAR).param("at", DbTime.toDb(at), Types.TIMESTAMP).update();
@@ -111,7 +111,6 @@ public class JdbcAdminReference implements AdminReferencePort {
         params.put("mobile", data.mobile());
         params.put("nationalId", data.nationalId());
         params.put("address", data.address());
-        params.put("phone", data.phone());
         return params;
     }
 

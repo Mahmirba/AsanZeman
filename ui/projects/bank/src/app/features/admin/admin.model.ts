@@ -1,11 +1,10 @@
 import { normalizeDigits } from '@asanzeman/shared/jalali';
-import type { AdminAgency, AdminAgencyBody, AdminAgencyRegistration, AdminReason, AdminReasonBody } from '../../api/admin.api';
+import type { AdminAgency, AdminAgencyBody, AdminReason, AdminReasonBody } from '../../api/admin.api';
 
 export interface AgencyDraft {
   cif: string;
   code: string;
   name: string;
-  mobile: string;
   active: boolean;
 }
 
@@ -23,7 +22,6 @@ export function agencyDraft(agency: AdminAgency | null): AgencyDraft {
     cif: agency?.cif ?? '',
     code: agency?.code ?? '',
     name: agency?.name ?? '',
-    mobile: agency?.mobile ?? '',
     active: agency?.active ?? true,
   };
 }
@@ -39,17 +37,15 @@ export function reasonDraft(reason: AdminReason | null): ReasonDraft {
 
 /**
  * A change to an agency as the API takes it, or a Persian message saying what is wrong (the contract's rules). The code
- * is the system's (D61) and is sent back as it is.
+ * is the system's (D61) and is sent back as it is; the contact number is Yaghut's and is not edited here (D63).
  */
 export function agencyBody(draft: AgencyDraft): AdminAgencyBody | string {
   const cif = normalizeDigits(draft.cif.trim());
   const code = normalizeDigits(draft.code.trim());
   const name = draft.name.trim();
-  const mobile = normalizeDigits(draft.mobile.trim());
   if (!cif || cif.length > 20) return 'شمارهٔ مشتری آژانس را وارد کنید (حداکثر ۲۰ نویسه).';
   if (!name || name.length > 200) return 'نام آژانس را وارد کنید (حداکثر ۲۰۰ نویسه).';
-  if (mobile && !/^09[0-9]{9}$/u.test(mobile)) return 'شمارهٔ موبایل باید ۱۱ رقم و با ۰۹ شروع شود.';
-  return { cif, code, name, active: draft.active, mobile: mobile || null };
+  return { cif, code, name, active: draft.active };
 }
 
 /**
@@ -61,13 +57,6 @@ export function nationalIdOf(text: string): { nationalId: string } | string {
   if (!nationalId) return 'شناسهٔ ملی آژانس را وارد کنید.';
   if (!/^[0-9]{10,11}$/u.test(nationalId)) return 'شناسهٔ ملی باید ۱۰ یا ۱۱ رقم باشد.';
   return { nationalId };
-}
-
-/** «ثبت» of the agency found under {@code nationalId}, with the optional mobile told about revocations. */
-export function registrationBody(nationalId: string, mobileText: string): AdminAgencyRegistration | string {
-  const mobile = normalizeDigits(mobileText.trim());
-  if (mobile && !/^09[0-9]{9}$/u.test(mobile)) return 'شمارهٔ موبایل باید ۱۱ رقم و با ۰۹ شروع شود.';
-  return { nationalId, mobile: mobile || null };
 }
 
 /** The longest reason the SRS allows (UC-AZS-5, UC-AZS-6). */
@@ -110,7 +99,6 @@ export function toggledAgency(agency: AdminAgency): AdminAgencyBody {
     cif: agency.cif ?? '',
     code: agency.code ?? '',
     name: agency.name ?? '',
-    mobile: agency.mobile ?? null,
     active: !agency.active,
   };
 }

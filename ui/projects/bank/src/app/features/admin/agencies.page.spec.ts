@@ -5,10 +5,10 @@ import { AdminAgency, AdminAgencyBody, AdminAgencyProfile, AdminAgencyRegistrati
 import { AgenciesPage, agencyColumns } from './agencies.page';
 
 const agencies: AdminAgency[] = [
-  { id: 'a1', cif: '9001', code: '0042', name: 'Sky Travel', mobile: null, active: true, nationalId: '10101234567', address: 'Tehran', phone: '021' },
+  { id: 'a1', cif: '9001', code: '0042', name: 'Sky Travel', mobile: '02188776655', active: true, nationalId: '10101234567', address: 'Tehran' },
   { id: 'a2', cif: '9002', code: '0050', name: 'Blue Tours', mobile: '09121234567', active: false, createdBy: 'maryam', createdAtJalali: '1405/09/02 13:30:00' },
 ];
-const profile: AdminAgencyProfile = { nationalId: '10101234560', cif: '9003', name: 'New Air', address: 'Shiraz', phone: '071' };
+const profile: AdminAgencyProfile = { nationalId: '10101234560', cif: '9003', name: 'New Air', address: 'Shiraz', mobile: '09171234567' };
 
 interface Fakes {
   update?: () => Observable<unknown>;
@@ -44,11 +44,12 @@ const problem = (detail: string) => () => throwError(() => new HttpErrorResponse
 
 describe('AgenciesPage', () => {
   it('shows the columns of UC-AZS-7, customer number first', () => {
-    expect(agencyColumns.map((c) => c.id)).toEqual(['cif', 'name', 'address', 'code', 'phone', 'nationalId', 'mobile', 'createdBy', 'createdAt', 'active']);
-    expect(agencyColumns.map((c) => c.value?.(agencies[1]))).toEqual(['9002', 'Blue Tours', '', '0050', '', '', '09121234567', 'maryam', '1405/09/02 13:30:00', 'غیرفعال']);
+    expect(agencyColumns.map((c) => c.id)).toEqual(['cif', 'name', 'address', 'code', 'mobile', 'nationalId', 'createdBy', 'createdAt', 'active']);
+    expect(agencyColumns.find((c) => c.id === 'mobile')?.header).toBe('شماره تماس');
+    expect(agencyColumns.map((c) => c.value?.(agencies[1]))).toEqual(['9002', 'Blue Tours', '', '0050', '09121234567', '', 'maryam', '1405/09/02 13:30:00', 'غیرفعال']);
   });
 
-  it('searches by name, code, customer number, mobile or national ID (UC-AZS-7)', async () => {
+  it('searches by name, code, customer number, contact number or national ID (UC-AZS-7)', async () => {
     const { load } = setup();
     expect((await load()).total).toBe(2);
     expect((await load('۰۰۵۰')).rows.map((a) => a.id)).toEqual(['a2']);
@@ -69,12 +70,9 @@ describe('AgenciesPage', () => {
     expect(lookups).toEqual(['10101234560']);
     expect(page.found()).toEqual(profile);
 
-    page.setRegisterMobile('0912');
+    // the national ID alone: the contact number comes from Yaghut (D63)
     page.register();
-    expect(page.problem()).toContain('موبایل');
-    page.setRegisterMobile(null);
-    page.register();
-    expect(registrations).toEqual([{ nationalId: '10101234560', mobile: null }]);
+    expect(registrations).toEqual([{ nationalId: '10101234560' }]);
     expect(page.registerOpen()).toBe(false);
     expect(page.done()).toBe('عملیات با موفقیت انجام شد. کد آژانس: 0051');
   });
@@ -148,7 +146,7 @@ describe('AgenciesPage', () => {
     expect(page.editing()).toBe(agencies[0]);
     page.set('name', 'Sky Air');
     page.save();
-    expect(updates[0]).toEqual({ id: 'a1', body: { cif: '9001', code: '0042', name: 'Sky Air', mobile: null, active: true } });
+    expect(updates[0]).toEqual({ id: 'a1', body: { cif: '9001', code: '0042', name: 'Sky Air', active: true } });
     expect(page.done()).toContain('موفقیت');
   });
 
@@ -161,7 +159,7 @@ describe('AgenciesPage', () => {
     expect(updates).toEqual([]);
     page.askToggle(agencies[1]);
     page.confirmToggle();
-    expect(updates[0]).toEqual({ id: 'a2', body: { cif: '9002', code: '0050', name: 'Blue Tours', mobile: '09121234567', active: true } });
+    expect(updates[0]).toEqual({ id: 'a2', body: { cif: '9002', code: '0050', name: 'Blue Tours', active: true } });
     expect(page.done()).toContain('فعال/غیرفعال‌سازی');
 
     TestBed.resetTestingModule();

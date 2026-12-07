@@ -19,6 +19,7 @@ SELECT 'REVOCATION', 'The guarantee is still in use', 1 FROM dual
  WHERE NOT EXISTS (SELECT 1 FROM azs.rejection_reason WHERE kind = 'REVOCATION' AND text = 'The guarantee is still in use');
 COMMIT;
 
--- The agency's mobile, for the SMS about its revocation requests (optional).
+-- The agency's contact number (Yaghut's mobile for an agency registered by lookup, D63); a 09 number gets the SMS
+-- about its revocation requests.
 UPDATE azs.agency SET mobile = '09129990000' WHERE code = '0042' AND mobile IS NULL;
 COMMIT;

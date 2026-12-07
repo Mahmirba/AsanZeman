@@ -58,7 +58,7 @@ class OutboxCustomerNotifierTest {
     }
 
     @Test
-    void tellsTheAgencyHowItsRevocationEndedAndSkipsAnAgencyWithoutAMobile() {
+    void tellsTheAgencyHowItsRevocationEndedAndSkipsAnAgencyWithoutAMobileNumber() {
         UUID request = UUID.randomUUID();
         var notifier = new OutboxCustomerNotifier(sms);
 
@@ -66,6 +66,8 @@ class OutboxCustomerNotifierTest {
         notifier.agencyRevocationRejected(request, "09129990000", "012300420509020021", "Valiasr", "1405/09/02");
         notifier.agencyRevocationCompleted(request, null, "012300420509020021", "Valiasr", "1405/09/02");
         notifier.agencyRevocationRejected(request, " ", "012300420509020021", "Valiasr", "1405/09/02");
+        // the contact number is Yaghut's and may be a landline, which cannot get an SMS (D63)
+        notifier.agencyRevocationCompleted(request, "02188776655", "012300420509020021", "Valiasr", "1405/09/02");
 
         verify(sms).enqueue(new EnqueueSmsCommand("09129990000", SmsTemplate.AGENCY_REVOCATION_COMPLETED,
                 List.of("012300420509020021", "Valiasr", "1405/09/02"), request));

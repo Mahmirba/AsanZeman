@@ -33,14 +33,14 @@ class JdbcAdminReferenceTest {
     }
 
     @Test
-    void anAgencyFromYaghutKeepsItsNationalIdAddressAndPhone() {
+    void anAgencyFromYaghutKeepsItsContactNumberNationalIdAndAddress() {
         UUID id = UUID.randomUUID();
-        var data = new AgencyData("9001", "0001", "Sky", true, null, "10101234567", "Tehran", "02188776655");
+        var data = new AgencyData("9001", "0001", "Sky", true, "02188776655", "10101234567", "Tehran");
         reference.insertAgency(id, data, "root", T0);
 
         assertThat(reference.findAgency(id).orElseThrow().data()).isEqualTo(data);
         assertThatThrownBy(() -> reference.insertAgency(UUID.randomUUID(),
-                new AgencyData("9002", "0002", "Air", true, null, "10101234567", null, null), "root", T0))
+                new AgencyData("9002", "0002", "Air", true, null, "10101234567", null), "root", T0))
                 .isInstanceOf(AgencyDuplicateException.class);
     }
 

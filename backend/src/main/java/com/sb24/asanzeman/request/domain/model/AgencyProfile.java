@@ -8,7 +8,7 @@ package com.sb24.asanzeman.request.domain.model;
  * @param cif        its customer number in the bank: the identity its users log in with (D35)
  * @param name       its name
  * @param address    its address, if Yaghut has one
- * @param phone      its phone number, if Yaghut has one
+ * @param mobile     its contact number («شماره تماس»): Yaghut's {@code mobile}, if it has one (D63)
  */
-public record AgencyProfile(String nationalId, String cif, String name, String address, String phone) {
+public record AgencyProfile(String nationalId, String cif, String name, String address, String mobile) {
 }

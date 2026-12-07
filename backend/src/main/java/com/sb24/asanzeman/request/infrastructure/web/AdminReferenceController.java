@@ -42,15 +42,18 @@ public class AdminReferenceController {
         this.admin = admin;
     }
 
-    /** «ثبت» of a new agency (D61): its national ID, and the mobile number told about revocations (optional). */
-    public record RegisterAgencyBody(String nationalId, String mobile) {
+    /** «ثبت» of a new agency (D61): its national ID; everything else comes from Yaghut (D63). */
+    public record RegisterAgencyBody(String nationalId) {
     }
 
-    /** An edit of an agency; {@code active} is on unless it says otherwise. The code and Yaghut's details are kept. */
-    public record AgencyBody(String cif, String code, String name, Boolean active, String mobile) {
+    /**
+     * An edit of an agency; {@code active} is on unless it says otherwise. The code and Yaghut's details (contact number,
+     * national ID, address) are kept.
+     */
+    public record AgencyBody(String cif, String code, String name, Boolean active) {
 
         AgencyData toData() {
-            return new AgencyData(cif, code, name, active == null || active, mobile);
+            return new AgencyData(cif, code, name, active == null || active, null);
         }
     }
 
@@ -62,22 +65,22 @@ public class AdminReferenceController {
         }
     }
 
-    /** An agency, with the admin who entered it and when (Jalali, Tehran time). */
+    /** An agency, with the admin who entered it and when (Jalali, Tehran time); {@code mobile} is «شماره تماس» (D63). */
     public record AgencyResponse(UUID id, String cif, String code, String name, boolean active, String mobile,
-            String nationalId, String address, String phone, String createdBy, String createdAtJalali) {
+            String nationalId, String address, String createdBy, String createdAtJalali) {
 
         static AgencyResponse from(AdminAgency a) {
             var d = a.data();
             return new AgencyResponse(a.id(), d.cif(), d.code(), d.name(), d.active(), d.mobile(), d.nationalId(),
-                    d.address(), d.phone(), a.createdBy(), RequestSummaryResponse.jalaliOrNull(a.createdAt()));
+                    d.address(), a.createdBy(), RequestSummaryResponse.jalaliOrNull(a.createdAt()));
         }
     }
 
-    /** What «جستجو» shows (SRS UC-AZS-7, step 4). */
-    public record AgencyProfileResponse(String nationalId, String cif, String name, String address, String phone) {
+    /** What «جستجو» shows (SRS UC-AZS-7, step 4); {@code mobile} is «شماره تماس» (D63). */
+    public record AgencyProfileResponse(String nationalId, String cif, String name, String address, String mobile) {
 
         static AgencyProfileResponse from(AgencyProfile p) {
-            return new AgencyProfileResponse(p.nationalId(), p.cif(), p.name(), p.address(), p.phone());
+            return new AgencyProfileResponse(p.nationalId(), p.cif(), p.name(), p.address(), p.mobile());
         }
     }
 
@@ -108,7 +111,7 @@ public class AdminReferenceController {
     @ResponseStatus(HttpStatus.CREATED)
     public AgencyResponse registerAgency(@AuthenticationPrincipal Jwt jwt, @RequestBody RegisterAgencyBody body,
             HttpServletRequest http) {
-        return AgencyResponse.from(admin.registerAgency(actor(jwt, http), body.nationalId(), body.mobile()));
+        return AgencyResponse.from(admin.registerAgency(actor(jwt, http), body.nationalId()));
     }
 
     @PutMapping("/agencies/{id}")

@@ -6,6 +6,7 @@ import com.sb24.asanzeman.notification.domain.port.in.SmsTemplate;
 import com.sb24.asanzeman.request.domain.port.out.CustomerNotifierPort;
 import java.util.List;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,6 +15,8 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class OutboxCustomerNotifier implements CustomerNotifierPort {
+
+    private static final Pattern MOBILE = Pattern.compile("09[0-9]{9}");
 
     private final EnqueueSmsUseCase sms;
 
@@ -66,10 +69,13 @@ public class OutboxCustomerNotifier implements CustomerNotifierPort {
         toAgency(SmsTemplate.AGENCY_REVOCATION_REJECTED, requestId, agencyMobile, trackingCode, branchName, sentDate);
     }
 
-    /** An agency without a mobile number is simply not told. */
+    /**
+     * The agency's contact number is Yaghut's (D63) and may be a landline: only a mobile number ({@code 09xxxxxxxxx}) is
+     * texted, and an agency without one is simply not told.
+     */
     private void toAgency(SmsTemplate template, UUID requestId, String mobile, String trackingCode, String branchName,
             String sentDate) {
-        if (mobile != null && !mobile.isBlank()) {
+        if (mobile != null && MOBILE.matcher(mobile).matches()) {
             sms.enqueue(new EnqueueSmsCommand(mobile, template, List.of(trackingCode, branchName, sentDate),
                     requestId));
         }

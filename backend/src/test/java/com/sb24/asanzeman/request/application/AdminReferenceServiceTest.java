@@ -102,20 +102,20 @@ class AdminReferenceServiceTest {
         when(directory.find(NATIONAL_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.lookupAgency(NATIONAL_ID)).isInstanceOf(AgencyNotBankCustomerException.class);
-        assertThatThrownBy(() -> service.registerAgency(ADMIN, NATIONAL_ID, null))
+        assertThatThrownBy(() -> service.registerAgency(ADMIN, NATIONAL_ID))
                 .isInstanceOf(AgencyNotBankCustomerException.class);
         verify(reference, never()).insertAgency(any(), any(), any(), any());
     }
 
     @Test
-    void registersTheAgencyYaghutKnowsUnderTheNextCodeAndAuditsIt() {
+    void registersTheAgencyYaghutKnowsWithItsContactNumberUnderTheNextCodeAndAuditsIt() {
         when(directory.find(NATIONAL_ID)).thenReturn(Optional.of(PROFILE));
         when(reference.nextAgencyCode()).thenReturn("0007");
 
-        AdminAgency created = service.registerAgency(ADMIN, NATIONAL_ID, "09121234567");
+        AdminAgency created = service.registerAgency(ADMIN, NATIONAL_ID);
 
-        var expected = new AgencyData("9001", "0007", "Sky Travel", true, "09121234567", NATIONAL_ID, "Tehran",
-                "02188776655");
+        // the contact number is Yaghut's mobile, not something the admin types (D63)
+        var expected = new AgencyData("9001", "0007", "Sky Travel", true, "02188776655", NATIONAL_ID, "Tehran");
         assertThat(created.data()).isEqualTo(expected);
         assertThat(created).extracting(AdminAgency::createdBy, AdminAgency::createdAt).containsExactly("root", NOW);
         verify(reference).insertAgency(created.id(), expected, "root", NOW);
@@ -131,15 +131,15 @@ class AdminReferenceServiceTest {
         when(reference.nextAgencyCode()).thenReturn("0007");
         Mockito.doThrow(new AgencyDuplicateException()).when(reference).insertAgency(any(), any(), any(), any());
 
-        assertThatThrownBy(() -> service.registerAgency(ADMIN, NATIONAL_ID, null))
+        assertThatThrownBy(() -> service.registerAgency(ADMIN, NATIONAL_ID))
                 .isInstanceOf(AgencyDuplicateException.class);
         verifyNoInteractions(audit);
     }
 
     @Test
-    void anEditKeepsTheCodeAndWhatYaghutSaidAndAuditsTheOldAndTheNewValue() {
+    void anEditKeepsTheCodeAndWhatYaghutSaidIncludingTheContactNumberAndAuditsTheOldAndTheNewValue() {
         UUID id = UUID.randomUUID();
-        var before = new AgencyData("9001", "0042", "Old name", true, null, NATIONAL_ID, "Tehran", "021");
+        var before = new AgencyData("9001", "0042", "Old name", true, "02188776655", NATIONAL_ID, "Tehran");
         Instant created = NOW.minusSeconds(3600);
         when(reference.findAgency(id)).thenReturn(Optional.of(new AdminAgency(id, before, "maryam", created)));
 
@@ -148,7 +148,7 @@ class AdminReferenceServiceTest {
         assertThat(updated).extracting(AdminAgency::createdBy, AdminAgency::createdAt)
                 .containsExactly("maryam", created);
 
-        var after = new AgencyData("9002", "0042", "New name", true, "09121234567", NATIONAL_ID, "Tehran", "021");
+        var after = new AgencyData("9002", "0042", "New name", true, "02188776655", NATIONAL_ID, "Tehran");
         assertThat(updated.data()).isEqualTo(after);
         verify(reference).updateAgency(id, after, "root", NOW);
         assertThat(audited()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::oldValue,
