@@ -1,10 +1,11 @@
 package com.sb24.asanzeman.scheduler.infrastructure.job;
 
+import com.sb24.asanzeman.scheduler.infrastructure.config.JobsRunHere;
 import com.sb24.asanzeman.request.domain.port.in.BranchReviewUseCase;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -15,7 +16,7 @@ import org.springframework.stereotype.Component;
  * A failure is logged and never stops the schedule.
  */
 @Component
-@ConditionalOnProperty(name = "azs.scheduler.enabled", havingValue = "true", matchIfMissing = true)
+@Conditional(JobsRunHere.class)
 public class ReviewIdleReleaseJob {
 
     static final String LOCK = "review-idle-release";

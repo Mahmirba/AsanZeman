@@ -33,4 +33,26 @@ class SchedulerConfigurationTest {
         runner.withPropertyValues("azs.scheduler.enabled=false")
                 .run(context -> assertThat(context).doesNotHaveBean(LockProvider.class));
     }
+
+    @Test
+    void jobsRunOnTheBankPartOnly() {
+        runner.withPropertyValues("azs.api.part=BANK").run(context -> assertThat(context).hasSingleBean(LockProvider.class));
+        runner.withPropertyValues("azs.api.part=ALL").run(context -> assertThat(context).hasSingleBean(LockProvider.class));
+        runner.withPropertyValues("azs.api.part=PUBLIC").run(context -> assertThat(context).doesNotHaveBean(LockProvider.class));
+        runner.withPropertyValues("azs.api.part=BANK", "azs.scheduler.enabled=false")
+                .run(context -> assertThat(context).doesNotHaveBean(LockProvider.class));
+    }
+
+    @Test
+    void aJobBeanExistsOnlyWhereJobsRun() {
+        var jobs = new ApplicationContextRunner().withUserConfiguration(OneJob.class);
+        jobs.withPropertyValues("azs.api.part=BANK").run(context -> assertThat(context).hasSingleBean(OneJob.class));
+        jobs.withPropertyValues("azs.api.part=PUBLIC").run(context -> assertThat(context).doesNotHaveBean(OneJob.class));
+    }
+
+    /** Stands for a job class: the six jobs carry the same condition. */
+    @Configuration(proxyBeanMethods = false)
+    @org.springframework.context.annotation.Conditional(JobsRunHere.class)
+    static class OneJob {
+    }
 }
