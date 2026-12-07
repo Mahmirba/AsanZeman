@@ -141,7 +141,7 @@ For every release that has migrations (the scripts are `backend/src/main/resourc
 
 With `spring.flyway.enabled=false` the application does not check the schema version at startup, so step 4 matters.
 **To agree:** the DBA's own change process, and the migration account's name.
-Migrations are forward-fix only (D20). A risky one has a hand-written undo script in `db/undo/`, run by the DBA.
+Until the first deployment that keeps data, the schema is one migration, `V001__schema.sql`, and every change edits it (D62): an existing database is dropped with `db/undo/U001__schema.sql` and built again, so it loses its data. After that first deployment, migrations are forward-fix only (D20); a risky one has a hand-written undo script in `db/undo/`, run by the DBA.
 
 ## 5. A release
 

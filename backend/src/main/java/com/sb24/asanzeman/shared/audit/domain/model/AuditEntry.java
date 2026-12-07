@@ -4,7 +4,7 @@ import java.util.UUID;
 
 /**
  * One row of the append-only audit log (6-5, {@code AZS.audit_log}). Who did what to which entity, and why.
- * Nothing is masked (D22). Field limits mirror the column sizes of migration V002.
+ * Nothing is masked (D22). Field limits mirror the column sizes of migration V001.
  *
  * @param userId        acting user, or {@code null} for system actions (scheduler jobs)
  * @param userName      acting user's display name ({@code accountName} for bank users, D33)

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sb24.asanzeman.support.OracleTestContainer;
 import com.sb24.asanzeman.support.TestKeys;
+import java.util.Arrays;
 import javax.sql.DataSource;
 import org.assertj.core.api.Assertions;
 import org.flywaydb.core.Flyway;
@@ -43,6 +44,13 @@ class FlywayMigrationIT {
         assertThat(info.pending()).isEmpty();
         assertThat(info.applied()).extracting(m -> m.getVersion().toString()).isNotEmpty().isSorted();
         assertThat(flyway.validateWithResult().validationSuccessful).isTrue();
+    }
+
+    @Test
+    void theWholeSchemaIsTheOneMigrationV001() {
+        // D62: until the first deployment that keeps data, a schema change edits V001__schema.sql; no V002 is added
+        assertThat(Arrays.stream(flyway.info().all()).map(m -> m.getScript()).filter(s -> s.endsWith(".sql")))
+                .containsExactly("V001__schema.sql");
     }
 
     @Test
