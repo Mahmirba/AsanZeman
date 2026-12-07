@@ -7,23 +7,28 @@ import type { MyGridColumn, MyGridDataSource, MyGridRowAction, MyGridToolbarActi
 import { AlertComponent, ButtonComponent, ConfirmDialogComponent, ModalComponent } from '@sbui/ui';
 import { map } from 'rxjs';
 import { problemDetail } from '@asanzeman/shared/problem';
-import { AdminAgency, AdminApi } from '../../api/admin.api';
+import { AdminAgency, AdminAgencyProfile, AdminApi } from '../../api/admin.api';
 import { gridLabels } from '../grid-labels';
-import { AgencyDraft, agencyBody, agencyDraft, matching, pageOf, toggleTexts, toggledAgency } from './admin.model';
+import { AgencyDraft, agencyBody, agencyDraft, matching, nationalIdOf, pageOf, registrationBody, toggleTexts, toggledAgency } from './admin.model';
 
 export const agencyColumns: readonly MyGridColumn<AdminAgency>[] = [
-  { id: 'code', header: 'کد آژانس', value: (row) => row.code ?? '', width: '8rem' },
+  { id: 'cif', header: 'شمارهٔ مشتری', value: (row) => row.cif ?? '', width: '9rem' },
   { id: 'name', header: 'نام آژانس', value: (row) => row.name ?? '' },
-  { id: 'cif', header: 'شمارهٔ مشتری', value: (row) => row.cif ?? '', width: '10rem' },
-  { id: 'mobile', header: 'موبایل', value: (row) => row.mobile ?? '', width: '10rem' },
+  { id: 'address', header: 'آدرس', value: (row) => row.address ?? '' },
+  { id: 'code', header: 'کد آژانس', value: (row) => row.code ?? '', width: '7rem' },
+  { id: 'phone', header: 'تلفن', value: (row) => row.phone ?? '', width: '9rem' },
+  { id: 'nationalId', header: 'شناسهٔ ملی', value: (row) => row.nationalId ?? '', width: '9rem' },
+  { id: 'mobile', header: 'موبایل', value: (row) => row.mobile ?? '', width: '9rem' },
   { id: 'active', header: 'وضعیت', value: (row) => (row.active ? 'فعال' : 'غیرفعال'), width: '7rem' },
 ];
 
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل بانک' }, { label: 'اطلاعات پایه' }, { label: 'تعریف آژانس‌های هواپیمایی مجاز' }];
 
 /**
- * The allowed travel agencies (SRS UC-AZS-7, 6.4): add, change, search, and switch on or off after a confirmation. An
- * agency signs in with its Yaghut customer number; only an active agency may sign in and register requests.
+ * The allowed travel agencies (SRS UC-AZS-7, 6.4, D61). A new agency is found by its national ID in Yaghut
+ * («جستجو») and stored as Yaghut describes it («ثبت»), under the next agency code the system gives it. An agency can
+ * be changed, searched, and switched on or off after a confirmation. It signs in with its Yaghut customer number; only
+ * an active agency may sign in and register requests.
  */
 @Component({
   selector: 'app-agencies-page',
@@ -52,8 +57,15 @@ export class AgenciesPage {
   readonly done = signal('');
   readonly failed = signal('');
 
+  /** The «افزودن آژانس» form: the national ID searched for, what Yaghut found, and the optional mobile. */
+  readonly registerOpen = signal(false);
+  readonly nationalId = signal('');
+  readonly registerMobile = signal('');
+  readonly found = signal<AdminAgencyProfile | null>(null);
+  readonly searching = signal(false);
+
   readonly toolbarActions: readonly MyGridToolbarAction[] = [
-    { id: 'add', label: 'افزودن آژانس', icon: 'plus', variant: 'primary', handler: () => this.edit(null) },
+    { id: 'add', label: 'افزودن آژانس', icon: 'plus', variant: 'primary', handler: () => this.startRegister() },
   ];
   readonly rowActions: readonly MyGridRowAction<AdminAgency>[] = [
     { id: 'edit', label: 'ویرایش', icon: 'edit', variant: 'ghost', ariaLabel: (row) => `ویرایش آژانس ${row.name ?? ''}`, handler: (row) => this.edit(row) },
@@ -70,15 +82,93 @@ export class AgenciesPage {
   readonly dataSource: MyGridDataSource<AdminAgency, Record<string, never>> = (query) =>
     this.api
       .agencies()
-      .pipe(map((rows) => pageOf(matching(rows, query.search, (a) => [a.name, a.code, a.cif, a.mobile]), query.page, query.pageSize)));
+      .pipe(map((rows) => pageOf(matching(rows, query.search, (a) => [a.name, a.code, a.cif, a.mobile, a.nationalId, a.phone, a.address]), query.page, query.pageSize)));
 
-  edit(agency: AdminAgency | null): void {
-    this.editingId.set(agency?.id ?? null);
+  /** The agency being changed, with the code and the details from Yaghut the form only shows. */
+  readonly editing = signal<AdminAgency | null>(null);
+
+  startRegister(): void {
+    this.nationalId.set('');
+    this.registerMobile.set('');
+    this.found.set(null);
+    this.clearAlerts();
+    this.registerOpen.set(true);
+  }
+
+  /** A new national ID makes what was found for the old one stale. */
+  setNationalId(value: string | null | undefined): void {
+    this.nationalId.set(value ?? '');
+    this.found.set(null);
+  }
+
+  setRegisterMobile(value: string | null | undefined): void {
+    this.registerMobile.set(value ?? '');
+  }
+
+  /** «جستجو» (UC-AZS-7, step 4). */
+  search(): void {
+    if (this.searching() || this.saving()) return;
+    const id = nationalIdOf(this.nationalId());
+    if (typeof id === 'string') {
+      this.problem.set(id);
+      return;
+    }
+    this.problem.set('');
+    this.found.set(null);
+    this.searching.set(true);
+    this.api.lookupAgency(id.nationalId).subscribe({
+      next: (profile) => {
+        this.searching.set(false);
+        this.found.set(profile);
+      },
+      error: (error: unknown) => {
+        this.searching.set(false);
+        this.problem.set(problemDetail(error) ?? 'جستجوی آژانس ممکن نشد. بعداً دوباره تلاش کنید.');
+      },
+    });
+  }
+
+  /** «ثبت» (step 6): only after a successful «جستجو». */
+  register(): void {
+    const profile = this.found();
+    if (!profile?.nationalId || this.saving()) return;
+    const body = registrationBody(profile.nationalId, this.registerMobile());
+    if (typeof body === 'string') {
+      this.problem.set(body);
+      return;
+    }
+    this.problem.set('');
+    this.saving.set(true);
+    this.api.registerAgency(body).subscribe({
+      next: (agency) => {
+        this.saving.set(false);
+        this.registerOpen.set(false);
+        this.done.set(`عملیات با موفقیت انجام شد. کد آژانس: ${agency.code ?? ''}`);
+        this.grid()?.reload();
+      },
+      error: (error: unknown) => {
+        this.saving.set(false);
+        this.problem.set(problemDetail(error) ?? 'ثبت آژانس ممکن نشد. بعداً دوباره تلاش کنید.');
+      },
+    });
+  }
+
+  closeRegister(): void {
+    if (!this.saving() && !this.searching()) this.registerOpen.set(false);
+  }
+
+  edit(agency: AdminAgency): void {
+    this.editingId.set(agency.id ?? null);
+    this.editing.set(agency);
     this.draft.set(agencyDraft(agency));
+    this.clearAlerts();
+    this.formOpen.set(true);
+  }
+
+  private clearAlerts(): void {
     this.problem.set('');
     this.done.set('');
     this.failed.set('');
-    this.formOpen.set(true);
   }
 
   set<K extends keyof AgencyDraft>(key: K, value: AgencyDraft[K] | null | undefined): void {
@@ -90,7 +180,8 @@ export class AgenciesPage {
   }
 
   save(): void {
-    if (this.saving()) return;
+    const id = this.editingId();
+    if (!id || this.saving()) return;
     const body = agencyBody(this.draft());
     if (typeof body === 'string') {
       this.problem.set(body);
@@ -98,7 +189,7 @@ export class AgenciesPage {
     }
     this.problem.set('');
     this.saving.set(true);
-    this.api.saveAgency(this.editingId(), body).subscribe({
+    this.api.updateAgency(id, body).subscribe({
       next: () => {
         this.saving.set(false);
         this.formOpen.set(false);
@@ -126,7 +217,7 @@ export class AgenciesPage {
     const agency = this.toggling();
     if (!agency?.id || this.saving()) return;
     this.saving.set(true);
-    this.api.saveAgency(agency.id, toggledAgency(agency)).subscribe({
+    this.api.updateAgency(agency.id, toggledAgency(agency)).subscribe({
       next: () => {
         this.saving.set(false);
         this.toggling.set(null);

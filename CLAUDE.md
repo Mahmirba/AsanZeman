@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D60**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D61**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.0.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -64,7 +64,7 @@ Resources: one `src/main/resources/application.properties` (D36) — no profile 
 - **Tokens** (D5, D7): RS256 JWT, `Authorization: Bearer` only, **no cookies, no CSRF**. Access 15 min; refresh 8 h with rotation + reuse detection (bank/agency); customer gets one 30-min session, no refresh.
 - **OTP** (D34): Notifier generates and checks the 4-digit code (`SendOtp` / `OtpValidate`, synchronous, not through the outbox). We store only `sId`, attempts and lockout: 3 wrong attempts **per customer** → 15 min lock; 120 s validity.
 - **SMS** (D40): notification SMS only via the outbox and `SendSimpleSms`; numbers as `0989xxxxxxxxx` (stored as `09…`). 400 → dead-letter + alert; 403 → alert + long backoff; 5xx/timeout → retry with backoff.
-- **Yaghut** (D35): session-based; send **only** the `JSESSIONID` cookie. Technical account for `BranchSyncJob` only; the agency's and customer's own sessions for everything in their panels. Never retry `InvalidCredentialsWSException` on the technical account. Errors are recognised by the `exception` field, never by HTTP status alone.
+- **Yaghut** (D35): session-based; send **only** the `JSESSIONID` cookie. Technical account for `BranchSyncJob` and the admin's agency lookup (D61) only; the agency's and customer's own sessions for everything in their panels. Never retry `InvalidCredentialsWSException` on the technical account. Errors are recognised by the `exception` field, never by HTTP status alone.
 - **Gateway token** (D28): OAuth2 client credentials, in-memory, refreshed 5 min before expiry, single-flight; used only by the 9 inquiry clients and personnelInfo. Notifier and ARcaptcha do **not** use it.
 - **Bank login** (D33, D37, D39): ARcaptcha first (fail closed) → AAA `GetRoleWindows` (Spring WS, UsernameToken PasswordText, `mustUnderstand="0"`, no Timestamp) → personnelInfo for `abrnchcod` (string). Roles `Branch`→BRANCH, `Admin`→ADMIN.
 - **Branches** (D32, D45): synced nightly from Yaghut; `parent_branch` set only by DBA script; `can_act = user.branch == request.branch_code || user.branch == parent_branch(request.branch_code)`. **Not cached** — read the table.

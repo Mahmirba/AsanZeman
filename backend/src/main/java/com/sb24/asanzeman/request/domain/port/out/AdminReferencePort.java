@@ -22,6 +22,12 @@ public interface AdminReferencePort {
     /** @throws com.sb24.asanzeman.request.domain.model.AgencyDuplicateException the customer number or code is taken */
     void updateAgency(UUID id, AgencyData data, String by, Instant at);
 
+    /**
+     * The code the next agency gets (D61): one more than the highest code given so far, four digits, from {@code 0001}.
+     * Codes are never reused, because agencies are switched off rather than deleted.
+     */
+    String nextAgencyCode();
+
     List<AdminReason> reasons();
 
     Optional<AdminReason> findReason(UUID id);

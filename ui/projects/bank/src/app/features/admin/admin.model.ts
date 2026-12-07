@@ -1,5 +1,5 @@
 import { normalizeDigits } from '@asanzeman/shared/jalali';
-import type { AdminAgency, AdminAgencyBody, AdminReason, AdminReasonBody } from '../../api/admin.api';
+import type { AdminAgency, AdminAgencyBody, AdminAgencyRegistration, AdminReason, AdminReasonBody } from '../../api/admin.api';
 
 export interface AgencyDraft {
   cif: string;
@@ -37,17 +37,37 @@ export function reasonDraft(reason: AdminReason | null): ReasonDraft {
   };
 }
 
-/** The agency as the API takes it, or a Persian message saying what is wrong (the contract's rules). */
+/**
+ * A change to an agency as the API takes it, or a Persian message saying what is wrong (the contract's rules). The code
+ * is the system's (D61) and is sent back as it is.
+ */
 export function agencyBody(draft: AgencyDraft): AdminAgencyBody | string {
   const cif = normalizeDigits(draft.cif.trim());
   const code = normalizeDigits(draft.code.trim());
   const name = draft.name.trim();
   const mobile = normalizeDigits(draft.mobile.trim());
   if (!cif || cif.length > 20) return 'شمارهٔ مشتری آژانس را وارد کنید (حداکثر ۲۰ نویسه).';
-  if (!/^[0-9]{4}$/u.test(code)) return 'کد آژانس باید چهار رقم باشد.';
   if (!name || name.length > 200) return 'نام آژانس را وارد کنید (حداکثر ۲۰۰ نویسه).';
   if (mobile && !/^09[0-9]{9}$/u.test(mobile)) return 'شمارهٔ موبایل باید ۱۱ رقم و با ۰۹ شروع شود.';
   return { cif, code, name, active: draft.active, mobile: mobile || null };
+}
+
+/**
+ * The national ID the admin searches for (D61, UC-AZS-7) in Latin digits, or a Persian message saying what is wrong. A
+ * company's national ID is 11 digits; a person running an agency may use their 10-digit national code.
+ */
+export function nationalIdOf(text: string): { nationalId: string } | string {
+  const nationalId = normalizeDigits(text.trim());
+  if (!nationalId) return 'شناسهٔ ملی آژانس را وارد کنید.';
+  if (!/^[0-9]{10,11}$/u.test(nationalId)) return 'شناسهٔ ملی باید ۱۰ یا ۱۱ رقم باشد.';
+  return { nationalId };
+}
+
+/** «ثبت» of the agency found under {@code nationalId}, with the optional mobile told about revocations. */
+export function registrationBody(nationalId: string, mobileText: string): AdminAgencyRegistration | string {
+  const mobile = normalizeDigits(mobileText.trim());
+  if (mobile && !/^09[0-9]{9}$/u.test(mobile)) return 'شمارهٔ موبایل باید ۱۱ رقم و با ۰۹ شروع شود.';
+  return { nationalId, mobile: mobile || null };
 }
 
 /** The longest reason the SRS allows (UC-AZS-5, UC-AZS-6). */

@@ -30,6 +30,20 @@ class AdminDataTest {
         assertInvalid(() -> new AgencyData("9001", "0042", "x".repeat(201), true, null));
         assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, "9121234567"));
         assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, "0912123456"));
+        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "123456789", null, null));
+        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "101012345678", null, null));
+        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "1010123456x", null, null));
+    }
+
+    @Test
+    void anAgencyFromYaghutTakesItsProfileTheGivenCodeAndIsSwitchedOn() {
+        var profile = new AgencyProfile("10101234567", "9001", "Sky", "Tehran", "021");
+
+        assertThat(AgencyData.of(profile, "0007", "09121234567")).isEqualTo(new AgencyData("9001", "0007", "Sky",
+                true, "09121234567", "10101234567", "Tehran", "021"));
+        assertThat(new AgencyData("9001", "0042", "Sky", true, null, "0012345678", null, null).nationalId())
+                .isEqualTo("0012345678");
+        assertThat(new AgencyData("9001", "0042", "Sky", true, null).nationalId()).isNull();
     }
 
     @Test
@@ -55,6 +69,8 @@ class AdminDataTest {
     void theTwoRefusalsHaveTheirOwnStatus() {
         assertThat(new AdminItemNotFoundException().kind()).isEqualTo(DomainException.Kind.NOT_FOUND);
         assertThat(new AgencyDuplicateException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
+        assertThat(new AgencyNotBankCustomerException().kind()).isEqualTo(DomainException.Kind.BAD_REQUEST);
+        assertThat(new AgencyNotBankCustomerException().code()).isEqualTo("admin.agency-not-customer");
     }
 
     private static void assertInvalid(ThrowableAssert.ThrowingCallable call) {

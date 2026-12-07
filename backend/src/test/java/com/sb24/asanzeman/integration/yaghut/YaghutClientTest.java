@@ -288,12 +288,12 @@ class YaghutClientTest {
                         {"result": {"cif": "555", "code": "0012345678", "firstName": "Ali", "lastName": "Rezaei",
                          "fatherName": "Reza", "birthDate": "1990-05-17T00:00:00IRST",
                          "mobile": "09121234567", "ssn": "123", "certificateSerial": "S", "certificateSeries": "T",
-                         "personalityType": "ACTUAL", "gender": "MALE"}}"""));
+                         "personalityType": "ACTUAL", "gender": "MALE", "address": "Tehran", "phone": "021"}}"""));
 
         YaghutCustomer customer = client.customerDetailInfo(new YaghutSession("S1", null), "0012345678");
 
         assertThat(customer).isEqualTo(new YaghutCustomer("555", "0012345678", "Ali", "Rezaei", "Ali Rezaei", "Reza",
-                LocalDate.of(1990, 5, 17), "09121234567", "123", "S", "T", "ACTUAL", "MALE"));
+                LocalDate.of(1990, 5, 17), "09121234567", "123", "S", "T", "ACTUAL", "MALE", "Tehran", "021"));
     }
 
     @Test

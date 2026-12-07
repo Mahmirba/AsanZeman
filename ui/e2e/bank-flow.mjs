@@ -335,6 +335,31 @@ await sleep(1500);
 check('the reason is switched off and the page says so', (await text()).includes('عملیات فعال/غیرفعال‌سازی با موفقیت انجام شد') && await page.evaluate((t) =>
   [...document.querySelectorAll('sbui-my-grid tbody tr')].some((r) => r.textContent.includes(t) && r.textContent.includes('غیرفعال')), reasonText));
 await shot('b9b-reason-switched-off');
+
+// --- base data (UC-AZS-7, D61): find an agency by its national ID in Yaghut and register it under the next code.
+// The fake Yaghut knows every 1010xxxxxxx as a company with customer number 9 + its last three digits; a rerun may
+// hit a number already registered, which the page then refuses as a duplicate.
+await page.goto(BASE + '/admin/agencies', { waitUntil: 'networkidle0' });
+await sleep(1200);
+await clickText('sbui-my-grid', 'افزودن آژانس');
+await page.waitForSelector('#agency-national-id', { timeout: 5000 });
+await page.type('#agency-national-id', '12345678901');
+await clickText('sbui-modal .modal-dialog__body', 'جستجو', true);
+await sleep(1500);
+check('a national ID the bank does not know is «این مشتری در بانک تعریف نشده است»', (await text()).includes('این مشتری در بانک تعریف نشده است'));
+const agencyId = '1010000' + String(1000 + Math.floor(Math.random() * 9000)).slice(-4);
+await typeInto('#agency-national-id', agencyId);
+await clickText('sbui-modal .modal-dialog__body', 'جستجو', true);
+await sleep(1500);
+check('«جستجو» shows the agency Yaghut knows: name, address and phone', (await text()).includes('آژانس مسافرتی نمونه') && (await text()).includes('02188776655'));
+await shot('b9c-agency-found');
+await clickText('sbui-modal .modal-dialog__actions', 'ثبت', true);
+await sleep(1500);
+const registered = await text();
+check('«ثبت» stores the agency under a code the system gives it, or refuses one already registered',
+  /عملیات با موفقیت انجام شد\. کد آژانس: \d{4}/u.test(registered) || registered.includes('قبلاً ثبت شده است'),
+  registered.match(/کد آژانس: \d{4}|قبلاً ثبت شده است/u)?.[0]);
+await shot('b9d-agency-registered');
 await signOut();
 
 // --- a branch user cannot open an admin page

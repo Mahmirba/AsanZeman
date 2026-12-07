@@ -64,9 +64,13 @@ describe('BranchRequestsApi', () => {
     const { admin, backend } = setup();
     admin.agencies().subscribe();
     backend.expectOne('/api/admin/agencies').flush([]);
-    admin.saveAgency(null, { cif: '1', code: '0001', name: 'n', active: true }).subscribe();
+    admin.lookupAgency('10101234567').subscribe();
+    const lookup = backend.expectOne((r) => r.url === '/api/admin/agencies/lookup');
+    expect(lookup.request.params.get('nationalId')).toBe('10101234567');
+    lookup.flush({});
+    admin.registerAgency({ nationalId: '10101234567', mobile: null }).subscribe();
     expect(backend.expectOne('/api/admin/agencies').request.method).toBe('POST');
-    admin.saveAgency('a1', { cif: '1', code: '0001', name: 'n', active: true }).subscribe();
+    admin.updateAgency('a1', { cif: '1', code: '0001', name: 'n', active: true }).subscribe();
     expect(backend.expectOne('/api/admin/agencies/a1').request.method).toBe('PUT');
     admin.reasons().subscribe();
     backend.expectOne('/api/admin/rejection-reasons').flush([]);

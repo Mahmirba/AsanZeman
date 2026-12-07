@@ -31,6 +31,30 @@ class JdbcAdminReferenceTest {
     }
 
     @Test
+    void anAgencyFromYaghutKeepsItsNationalIdAddressAndPhone() {
+        UUID id = UUID.randomUUID();
+        var data = new AgencyData("9001", "0001", "Sky", true, null, "10101234567", "Tehran", "02188776655");
+        reference.insertAgency(id, data, "root", T0);
+
+        assertThat(reference.findAgency(id).orElseThrow().data()).isEqualTo(data);
+        assertThatThrownBy(() -> reference.insertAgency(UUID.randomUUID(),
+                new AgencyData("9002", "0002", "Air", true, null, "10101234567", null, null), "root", T0))
+                .isInstanceOf(AgencyDuplicateException.class);
+    }
+
+    @Test
+    void theNextAgencyCodeIsOneMoreThanTheHighestFromOne() {
+        assertThat(reference.nextAgencyCode()).isEqualTo("0001");
+
+        reference.insertAgency(UUID.randomUUID(), new AgencyData("9001", "0042", "A", false, null), "root", T0);
+        reference.insertAgency(UUID.randomUUID(), new AgencyData("9002", "0007", "B", true, null), "root", T0);
+        assertThat(reference.nextAgencyCode()).isEqualTo("0043");
+
+        reference.insertAgency(UUID.randomUUID(), new AgencyData("9003", "9999", "C", true, null), "root", T0);
+        assertThatThrownBy(reference::nextAgencyCode).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void anAgencyIsUpdatedIncludingSwitchingItOffAndRemovingItsMobile() {
         UUID id = UUID.randomUUID();
         reference.insertAgency(id, new AgencyData("9001", "0042", "Sky", true, "09121234567"), "root", T0);
