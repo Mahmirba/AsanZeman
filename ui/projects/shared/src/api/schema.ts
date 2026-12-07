@@ -1892,6 +1892,22 @@ export interface components {
             registeredAtJalali?: string;
             agencyName?: string;
             customerMobile?: string;
+            /** @description When the customer completed the request (Jalali yyyy/MM/dd HH:mm:ss, Tehran time) */
+            submittedAtJalali?: string | null;
+            /** @description When the branch rejected it */
+            rejectedAtJalali?: string | null;
+            /** @description When the branch recorded the guarantee number */
+            issuedAtJalali?: string | null;
+            /** @description When the branch confirmed the revocation */
+            revokedAtJalali?: string | null;
+            rejectionReason?: string | null;
+            rejectionComment?: string | null;
+            /**
+             * @description How the latest inquiry run ended
+             * @enum {string|null}
+             */
+            lastInquiry?: "PASSED" | "BLOCKED" | "REJECTED" | null;
+            lastInquiryLabel?: string | null;
         };
         RequestPage: {
             items?: components["schemas"]["RequestSummary"][];

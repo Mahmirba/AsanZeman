@@ -72,7 +72,9 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
         jdbc.sql("""
                 UPDATE azs.request
                    SET status = :status, locked_by = :holder, locked_by_name = :holderName, locked_at = :lockedAt,
-                       last_activity_at = :activity, version = version + 1, updated_at = :at
+                       last_activity_at = :activity, version = version + 1, updated_at = :at,
+                       rejected_at = CASE WHEN :status = 'REJECTED' THEN :at ELSE rejected_at END,
+                       revoked_at = CASE WHEN :status IN ('REVOKED', 'COMPLETED') THEN :at ELSE revoked_at END
                  WHERE id = :id
                 """)
                 .param("status", status.name(), Types.VARCHAR)

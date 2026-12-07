@@ -887,6 +887,14 @@ components:
         registeredAtJalali: { type: string, description: "Jalali yyyy/MM/dd HH:mm:ss, Tehran time" }
         agencyName: { type: string }
         customerMobile: { type: string }
+        submittedAtJalali: { type: string, nullable: true, description: "When the customer completed the request (Jalali yyyy/MM/dd HH:mm:ss, Tehran time)" }
+        rejectedAtJalali: { type: string, nullable: true, description: "When the branch rejected it" }
+        issuedAtJalali: { type: string, nullable: true, description: "When the branch recorded the guarantee number" }
+        revokedAtJalali: { type: string, nullable: true, description: "When the branch confirmed the revocation" }
+        rejectionReason: { type: string, nullable: true }
+        rejectionComment: { type: string, nullable: true }
+        lastInquiry: { type: string, nullable: true, enum: [PASSED, BLOCKED, REJECTED, null], description: "How the latest inquiry run ended" }
+        lastInquiryLabel: { type: string, nullable: true }
     RequestPage:
       type: object
       properties:

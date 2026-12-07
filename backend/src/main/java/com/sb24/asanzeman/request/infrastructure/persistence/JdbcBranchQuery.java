@@ -33,12 +33,9 @@ import org.springframework.stereotype.Component;
 public class JdbcBranchQuery implements BranchQueryPort {
 
     static final String COLUMNS = JdbcRequestQuery.COLUMNS.stripTrailing() + """
-            , r.locked_by_name, r.locked_at, b.parent_branch AS handling_branch, rr.text AS rejection_reason,
-              r.rejection_comment, r.guarantee_number
+            , r.locked_by_name, r.locked_at, b.parent_branch AS handling_branch, r.guarantee_number
             """;
-    static final String FROM = JdbcRequestQuery.FROM + """
-              LEFT JOIN azs.rejection_reason rr ON rr.id = r.rejection_reason_id
-            """;
+    static final String FROM = JdbcRequestQuery.FROM;
 
     private final JdbcClient jdbc;
 

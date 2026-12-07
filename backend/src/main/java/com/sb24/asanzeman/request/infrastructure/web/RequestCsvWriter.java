@@ -7,6 +7,7 @@ import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.context.MessageSource;
 
@@ -18,8 +19,10 @@ import org.springframework.context.MessageSource;
 public class RequestCsvWriter implements AutoCloseable {
 
     static final String[] HEADER = {"کد ملی مشتری", "شماره مشتری", "نام و نام خانوادگی", "مبلغ ضمانت‌نامه (ریال)",
-            "کد شعبه", "نام شعبه", "تاریخ سررسید ضمانت‌نامه", "تاریخ و زمان ثبت درخواست توسط آژانس", "نام آژانس",
-            "نوع درخواست", "وضعیت درخواست", "کد رهگیری", "شماره تلفن همراه مشتری"};
+            "کد شعبه", "نام شعبه", "تاریخ سررسید ضمانت‌نامه", "تاریخ و زمان ثبت درخواست توسط آژانس",
+            "تاریخ و زمان رد درخواست توسط شعبه", "علت رد درخواست", "توضیحات رد درخواست",
+            "تاریخ و زمان تکمیل درخواست توسط مشتری", "تاریخ و زمان صدور ضمانت‌نامه", "تاریخ و زمان ابطال ضمانت‌نامه",
+            "نام آژانس", "نوع درخواست", "وضعیت درخواست", "کد رهگیری", "شماره تلفن همراه مشتری", "آخرین وضعیت استعلام"};
 
     private final Writer out;
     private final MessageSource messages;
@@ -36,12 +39,24 @@ public class RequestCsvWriter implements AutoCloseable {
             row(List.of(s.customerCode(), nullToEmpty(s.customerCif()), nullToEmpty(s.customerName()),
                     Long.toString(s.amount()), s.branchCode(), s.branchName(),
                     JalaliDate.fromGregorian(s.dueDate()).toSlashed(),
-                    RequestSummaryResponse.jalaliDateTime(s.registeredAt()), s.agencyName(),
-                    RequestSummaryResponse.label(messages, "type", s.type()),
+                    RequestSummaryResponse.jalaliDateTime(s.registeredAt()), at(s.milestones().rejectedAt()),
+                    nullToEmpty(s.milestones().rejectionReason()), nullToEmpty(s.milestones().rejectionComment()),
+                    at(s.milestones().submittedAt()), at(s.milestones().issuedAt()), at(s.milestones().revokedAt()),
+                    s.agencyName(), RequestSummaryResponse.label(messages, "type", s.type()),
                     RequestSummaryResponse.label(messages, "status", s.status()), s.trackingCode(),
-                    nullToEmpty(s.customerMobile())));
+                    nullToEmpty(s.customerMobile()), lastInquiry(s, messages)));
         }
         out.flush();
+    }
+
+    /** A milestone's Jalali date and time, or an empty cell until it happened. */
+    static String at(Instant instant) {
+        return nullToEmpty(RequestSummaryResponse.jalaliOrNull(instant));
+    }
+
+    static String lastInquiry(RequestSummary s, MessageSource messages) {
+        return s.milestones().lastInquiry() == null ? ""
+                : RequestSummaryResponse.label(messages, "lastInquiry", s.milestones().lastInquiry());
     }
 
     private void row(List<String> cells) throws IOException {

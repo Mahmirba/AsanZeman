@@ -10,10 +10,12 @@ import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
 import com.sb24.asanzeman.shared.model.JalaliDate;
+import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
 import com.sb24.asanzeman.support.H2Auth;
 import java.sql.Types;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.api.Assertions;
@@ -85,6 +87,39 @@ class JdbcReviewRepositoryTest {
         var review = reviews.findForUpdate(id).orElseThrow();
         assertThat(review.request().status()).isEqualTo(RequestStatus.UNDER_REVIEW);
         assertThat(review.lock()).isEqualTo(lock);
+    }
+
+    @Test
+    void aRejectionAndARevocationAreTimedWhenTheirStatusIsSaved() {
+        UUID rejected = request(1, RequestStatus.UNDER_REVIEW);
+        UUID revoked = request(2, RequestStatus.ISSUED);
+        UUID completed = request(3, RequestStatus.UNDER_ACTION);
+
+        reviews.save(rejected, RequestStatus.REJECTED, null, T0.plusSeconds(10));
+        reviews.save(revoked, RequestStatus.REVOKED, null, T0.plusSeconds(20));
+        reviews.save(completed, RequestStatus.COMPLETED, null, T0.plusSeconds(30));
+
+        assertThat(at(rejected, "rejected_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(10)));
+        assertThat(at(rejected, "revoked_at")).isNull();
+        assertThat(at(revoked, "revoked_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(20)));
+        assertThat(at(completed, "revoked_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(30)));
+        assertThat(at(completed, "rejected_at")).isNull();
+    }
+
+    @Test
+    void anotherStatusKeepsTheMilestones() {
+        UUID id = request(1, RequestStatus.UNDER_REVIEW);
+        reviews.save(id, RequestStatus.REJECTED, null, T0);
+
+        reviews.save(id, RequestStatus.REJECTED, null, T0.plusSeconds(60));
+        reviews.save(id, RequestStatus.UNDER_ACTION, null, T0.plusSeconds(90));
+
+        assertThat(at(id, "rejected_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(60)));
+    }
+
+    private LocalDateTime at(UUID id, String column) {
+        return jdbc.sql("SELECT " + column + " FROM azs.request WHERE id = :id")
+                .param("id", RawUuid.toBytes(id), Types.VARBINARY).query(LocalDateTime.class).optional().orElse(null);
     }
 
     @Test

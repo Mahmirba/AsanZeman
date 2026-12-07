@@ -2,6 +2,7 @@ package com.sb24.asanzeman.request.infrastructure.persistence;
 
 import com.sb24.asanzeman.request.domain.model.Companion;
 import com.sb24.asanzeman.request.domain.model.CustomerSnapshot;
+import com.sb24.asanzeman.request.domain.model.LastInquiry;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestBusyException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
@@ -155,9 +156,19 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void updateStatus(UUID id, RequestStatus status, Instant at) {
-        jdbc.sql("UPDATE azs.request SET status = :status, version = version + 1, updated_at = :at "
-                + "WHERE id = :id")
+        jdbc.sql("UPDATE azs.request SET status = :status, version = version + 1, updated_at = :at, "
+                // the first time the customer sends it to the branch; a branch giving it back keeps that time
+                + "submitted_at = CASE WHEN :status = 'PENDING_BRANCH_REVIEW' THEN COALESCE(submitted_at, :at) "
+                + "ELSE submitted_at END WHERE id = :id")
                 .param("status", status.name(), Types.VARCHAR).param("at", DbTime.toDb(at), Types.TIMESTAMP)
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).update();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordLastInquiry(UUID id, LastInquiry outcome) {
+        jdbc.sql("UPDATE azs.request SET last_inquiry = :outcome WHERE id = :id")
+                .param("outcome", outcome.name(), Types.VARCHAR).param("id", RawUuid.toBytes(id), Types.VARBINARY)
+                .update();
     }
 }

@@ -167,6 +167,14 @@ describe('requestColumns', () => {
     branchName: 'ولیعصر',
     dueDate: '1405/10/15',
     registeredAtJalali: '1405/09/08 10:00:00',
+    submittedAtJalali: '1405/09/08 11:00:00',
+    rejectedAtJalali: '1405/09/09 09:00:00',
+    rejectionReason: 'مدارک ناقص',
+    rejectionComment: 'مهر ندارد',
+    issuedAtJalali: '1405/09/10 09:00:00',
+    revokedAtJalali: '1405/09/11 09:00:00',
+    lastInquiryLabel: 'موفق',
+    customerMobile: '09121234567',
   };
   const values = (r: object) => requestColumns.map((c) => c.value?.(r));
 
@@ -174,11 +182,13 @@ describe('requestColumns', () => {
     expect(values(row)).toEqual([
       '012300420509080001', 'صدور', 'صادر شده', 'علی', '1000000011',
       new Intl.NumberFormat('fa-IR').format(100000000), 'ولیعصر', '1405/10/15', '1405/09/08',
+      '1405/09/08 11:00:00', '1405/09/09 09:00:00', 'مدارک ناقص', 'مهر ندارد', '1405/09/10 09:00:00', '1405/09/11 09:00:00',
+      'موفق', '09121234567',
     ]);
   });
 
   it('shows blanks for missing fields and falls back to the branch code', () => {
-    expect(values({})).toEqual(['', '', '', '', '', '', '', '', '']);
+    expect(values({})).toEqual(requestColumns.map(() => ''));
     expect(requestColumns.find((c) => c.id === 'branch')?.value?.({ branchCode: '0123' })).toBe('0123');
   });
 });
