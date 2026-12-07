@@ -44,6 +44,18 @@ describe('ReviewDialog', () => {
     expect(text()).toContain('اقدام');
   });
 
+  it('shows the guarantee and passport numbers, and takes the guarantee number, in Latin digits', () => {
+    const held = details('UNDER_ACTION', 'ali');
+    const { dialog, fixture } = setup({ details: () => of({ ...held, request: { ...held.request, guaranteeNumber: 'G-12' } }) });
+    fixture.detectChanges();
+    dialog.start('issue');
+    fixture.detectChanges();
+    const latin = [...document.querySelectorAll('.modal-dialog .latin')].map((e) => e.textContent?.trim());
+    expect(latin).toEqual(expect.arrayContaining(['G-12', 'P1']));
+    // sbui puts the id on the inner <input>; `.latin input` styles it through the host
+    expect(document.querySelector('input#review-guarantee')?.closest('.latin')).not.toBeNull();
+  });
+
   it('takes the request after the confirmation, says so, and reloads', () => {
     let calls = 0;
     const take = vi.fn(() => of({ requestId: 'r1', status: 'UNDER_REVIEW', statusLabel: 'در حال بررسی' }));

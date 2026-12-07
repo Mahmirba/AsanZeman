@@ -57,7 +57,7 @@
                     <div><dt>در اختیار</dt><dd>{{ row.lockedBy }}</dd></div>
                   }
                   @if (row.guaranteeNumber) {
-                    <div><dt>شمارهٔ ضمانت‌نامه</dt><dd><bdi>{{ row.guaranteeNumber }}</bdi></dd></div>
+                    <div><dt>شمارهٔ ضمانت‌نامه</dt><dd><bdi class="latin">{{ row.guaranteeNumber }}</bdi></dd></div>
                   }
                   @if (row.rejectionReason) {
                     <div><dt>دلیل رد</dt><dd>{{ row.rejectionReason }}</dd></div>
@@ -79,7 +79,7 @@
                           <td>{{ c.fullName }}</td>
                           <td><bdi>{{ c.nationalCode }}</bdi></td>
                           <td><bdi>{{ c.birthDate }}</bdi></td>
-                          <td><bdi>{{ c.passportNumber }}</bdi></td>
+                          <td><bdi class="latin">{{ c.passportNumber }}</bdi></td>
                         </tr>
                       }
                     </tbody>
@@ -127,7 +127,7 @@
                   }
                   @case ('issue') {
                     <sbui-form-field controlId="review-guarantee" label="شمارهٔ ضمانت‌نامه در فرانگین" [required]="true">
-                      <sbui-input id="review-guarantee" dir="ltr" [ngModel]="guaranteeNumber()" (ngModelChange)="guaranteeNumber.set($event ?? '')" />
+                      <sbui-input id="review-guarantee" class="latin" dir="ltr" [ngModel]="guaranteeNumber()" (ngModelChange)="guaranteeNumber.set($event ?? '')" />
                     </sbui-form-field>
                   }
                   @case ('forceRelease') {

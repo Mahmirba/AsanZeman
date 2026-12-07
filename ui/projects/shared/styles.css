@@ -422,3 +422,11 @@ main {
   color: var(--sbui-color-gray-600);
   font-size: var(--sbui-font-size-sm);
 }
+
+/*
+ * Latin identifiers (guarantee and passport numbers) can hold Latin letters and are copied or typed into other systems,
+ * so their digits must read as Latin. The sbui font is the Farsi-digit IRANYekanX, which draws every digit as Persian,
+ * so these values use the font stack's own fallbacks instead. Plain numbers (codes, amounts, dates) keep Persian digits.
+ */
+.latin, .latin input { font-family: Tahoma, Arial, sans-serif; }
+.latin { direction: ltr; unicode-bidi: isolate; }
