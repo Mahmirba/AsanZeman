@@ -6,6 +6,15 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.sb24.asanzeman.inquiry.domain.model.FailureKind;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryOutcome;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryResult;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryRun;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryRunView;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryType;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryVerdict;
+import com.sb24.asanzeman.inquiry.domain.model.RunStatus;
+import com.sb24.asanzeman.inquiry.domain.port.in.InquiryRunUseCase;
 import com.sb24.asanzeman.request.domain.model.BranchRequestRow;
 import com.sb24.asanzeman.request.domain.model.BranchSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.BranchUser;
@@ -17,6 +26,7 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
+import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.port.out.BranchQueryPort;
 import com.sb24.asanzeman.request.domain.port.out.CollateralRepositoryPort;
 import com.sb24.asanzeman.request.domain.port.out.ReviewRepositoryPort;
@@ -52,6 +62,8 @@ class BranchQueryServiceTest {
     private CollateralRepositoryPort collateral;
     @Mock
     private ReviewRepositoryPort reviews;
+    @Mock
+    private InquiryRunUseCase inquiries;
     @InjectMocks
     private BranchQueryService service;
 
@@ -132,6 +144,25 @@ class BranchQueryServiceTest {
 
         assertThat(details.row()).isSameAs(row);
         assertThat(details.companions()).containsExactly(companion);
+        assertThat(details.inquiries()).isEmpty(); // no run yet
+    }
+
+    @Test
+    void theDetailsListTheInquiriesOfTheLatestRunWithWhenItEnded() {
+        var row = row("0123", "0456");
+        UUID id = row.summary().id();
+        Instant ended = Instant.parse("2026-11-21T10:00:00Z");
+        var run = new InquiryRun(UUID.randomUUID(), id, RunStatus.FINISHED, InquiryVerdict.Decision.BLOCKED,
+                ended.minusSeconds(9), ended);
+        when(queries.find(id)).thenReturn(Optional.of(row));
+        when(inquiries.latest(id)).thenReturn(Optional.of(new InquiryRunView(run, List.of(
+                InquiryOutcome.passed(InquiryType.SABT_AHVAL, null),
+                new InquiryOutcome(InquiryType.SEPAD, InquiryResult.FAILED, null, FailureKind.TIMEOUT, null)))));
+
+        var details = service.get(ALI, id);
+
+        assertThat(details.inquiries()).containsExactly(new TakenInquiry("SABT_AHVAL", "PASSED", ended),
+                new TakenInquiry("SEPAD", "FAILED", ended));
     }
 
     @Test

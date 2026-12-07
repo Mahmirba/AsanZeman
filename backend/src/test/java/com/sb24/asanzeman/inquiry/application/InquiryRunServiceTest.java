@@ -240,6 +240,20 @@ class InquiryRunServiceTest {
     }
 
     @Test
+    void theLatestRunComesWithItsResultsAndThereIsNoneBeforeTheFirst() {
+        InquiryRun done = finished(Decision.PROCEED, NOW);
+        var results = List.of(InquiryOutcome.passed(InquiryType.SHAHKAR, null));
+        when(runs.findLatest(REQUEST)).thenReturn(Optional.of(done), Optional.empty());
+        when(runs.results(done.id())).thenReturn(results);
+
+        assertThat(service.latest(REQUEST)).hasValueSatisfying(view -> {
+            assertThat(view.run()).isEqualTo(done);
+            assertThat(view.outcomes()).isEqualTo(results);
+        });
+        assertThat(service.latest(REQUEST)).isEmpty();
+    }
+
+    @Test
     void onlyAFinishedRunThatPassedClearsTheRequestForTheCollateral() {
         when(runs.findLatest(REQUEST)).thenReturn(Optional.of(finished(Decision.PROCEED, NOW)),
                 Optional.of(finished(Decision.BLOCKED, NOW)), Optional.of(finished(Decision.REJECT, NOW)),

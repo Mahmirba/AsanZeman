@@ -93,6 +93,11 @@ public class InquiryRunService implements InquiryRunUseCase {
         return view(runs.find(requestId, runId).orElseThrow(InquiryRunNotFoundException::new));
     }
 
+    @Override
+    public Optional<InquiryRunView> latest(UUID requestId) {
+        return runs.findLatest(requestId).map(this::view);
+    }
+
     /** Only a blocked run makes the customer wait; after a pass or a rejection there is nothing to wait for. */
     private void requireCooledDown(InquiryRun latest, Instant now) {
         if (latest.status() != RunStatus.FINISHED || latest.decision() != InquiryVerdict.Decision.BLOCKED) {

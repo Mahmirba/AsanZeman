@@ -17,6 +17,10 @@ function details(status: string, lockedBy?: string, canAct = true): BranchReques
     },
     companions: [{ fullName: 'Sara', nationalCode: '1000000028', birthDate: '1370/01/01', passportNumber: 'P1' }],
     collateral: [{ depositNumber: 'D-100', kind: 'CASH', allocated: 10_000_000, collateral: 10_000_000 }],
+    inquiries: [
+      { inquiry: 'SABT_AHVAL', result: 'PASSED', takenAtJalali: '1405/09/08 10:00:00' },
+      { inquiry: 'SEPAD', result: 'FAILED', takenAtJalali: '1405/09/08 10:00:00' },
+    ],
   };
 }
 
@@ -42,6 +46,29 @@ describe('ReviewDialog', () => {
     expect(dialog.collateral()[0]).toMatchObject({ deposit: 'D-100', kind: 'وجه نقد' });
     expect(text()).toContain('Sara');
     expect(text()).toContain('اقدام');
+  });
+
+  it('lists the inquiries taken, named, with their result and date (UC-AZS-14)', () => {
+    const { dialog, fixture, text } = setup({ details: () => of(details('PENDING_BRANCH_REVIEW')) });
+    fixture.detectChanges();
+    expect(dialog.inquiries()).toEqual([
+      { title: 'احراز هویت (ثبت احوال)', result: 'تأیید شد', variant: 'success', takenAt: '1405/09/08 10:00:00' },
+      { title: 'سامانهٔ سپاد', result: 'پاسخ نگرفت', variant: 'warning', takenAt: '1405/09/08 10:00:00' },
+    ]);
+    expect(text()).toContain('استعلامات اخذ شده');
+  });
+
+  it('shows blanks for an inquiry with nothing in it', () => {
+    const { dialog, fixture } = setup({ details: () => of({ ...details('PENDING_BRANCH_REVIEW'), inquiries: [{}] }) });
+    fixture.detectChanges();
+    expect(dialog.inquiries()).toEqual([{ title: '', result: '', variant: 'neutral', takenAt: '' }]);
+  });
+
+  it('says so when no inquiry was taken', () => {
+    const { dialog, fixture, text } = setup({ details: () => of({ ...details('PENDING_BRANCH_REVIEW'), inquiries: undefined }) });
+    fixture.detectChanges();
+    expect(dialog.inquiries()).toEqual([]);
+    expect(text()).toContain('استعلامی برای این درخواست ثبت نشده است');
   });
 
   it('shows the guarantee and passport numbers, and takes the guarantee number, in Latin digits', () => {

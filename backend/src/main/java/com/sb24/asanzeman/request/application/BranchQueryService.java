@@ -1,5 +1,6 @@
 package com.sb24.asanzeman.request.application;
 
+import com.sb24.asanzeman.inquiry.domain.port.in.InquiryRunUseCase;
 import com.sb24.asanzeman.request.domain.model.BranchRequestDetails;
 import com.sb24.asanzeman.request.domain.model.BranchRequestRow;
 import com.sb24.asanzeman.request.domain.model.BranchSearchCriteria;
@@ -8,6 +9,7 @@ import com.sb24.asanzeman.request.domain.model.InvalidRequestDataException;
 import com.sb24.asanzeman.request.domain.model.PageResult;
 import com.sb24.asanzeman.request.domain.model.RejectionReason;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
+import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.port.in.BranchQueryUseCase;
 import com.sb24.asanzeman.request.domain.port.out.BranchQueryPort;
 import com.sb24.asanzeman.request.domain.port.out.CollateralRepositoryPort;
@@ -28,12 +30,14 @@ public class BranchQueryService implements BranchQueryUseCase {
     private final BranchQueryPort queries;
     private final CollateralRepositoryPort collateral;
     private final ReviewRepositoryPort reviews;
+    private final InquiryRunUseCase inquiries;
 
     public BranchQueryService(BranchQueryPort queries, CollateralRepositoryPort collateral,
-            ReviewRepositoryPort reviews) {
+            ReviewRepositoryPort reviews, InquiryRunUseCase inquiries) {
         this.queries = queries;
         this.collateral = collateral;
         this.reviews = reviews;
+        this.inquiries = inquiries;
     }
 
     @Override
@@ -63,7 +67,17 @@ public class BranchQueryService implements BranchQueryUseCase {
     public BranchRequestDetails get(BranchUser user, UUID requestId) {
         BranchRequestRow row = queries.find(requestId).filter(r -> user.admin() || r.canAct(user))
                 .orElseThrow(RequestNotFoundException::new);
-        return new BranchRequestDetails(row, queries.companions(requestId), collateral.find(requestId));
+        return new BranchRequestDetails(row, queries.companions(requestId), collateral.find(requestId),
+                taken(requestId));
+    }
+
+    /** The latest run's inquiries; none before the first run, nor while a run is still going. */
+    private List<TakenInquiry> taken(UUID requestId) {
+        return inquiries.latest(requestId)
+                .map(view -> view.outcomes().stream()
+                        .map(o -> new TakenInquiry(o.type().name(), o.result().name(), view.run().finishedAt()))
+                        .toList())
+                .orElse(List.of());
     }
 
     @Override

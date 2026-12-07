@@ -5,6 +5,7 @@ import { FormFieldComponent, InputComponent, SelectComponent, TextareaComponent,
 import { AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { Observable } from 'rxjs';
 import { formatRials } from '@asanzeman/shared/amount';
+import { inquiryTitles, resultTexts, resultVariants } from '@asanzeman/shared/inquiry';
 import { normalizeDigits } from '@asanzeman/shared/jalali';
 import { problemDetail } from '@asanzeman/shared/problem';
 import { BankSessionStore } from '../../auth/bank-session.store';
@@ -69,6 +70,15 @@ export class ReviewDialog {
       kind: item.kind ? kindLabels[item.kind] : '',
       allocated: formatRials(item.allocated),
       collateral: formatRials(item.collateral),
+    })),
+  );
+  /** «استعلامات اخذ شده» (SRS UC-AZS-14): the latest run's inquiries, named, with their result and when it ended. */
+  readonly inquiries = computed(() =>
+    (this.details()?.inquiries ?? []).map((item) => ({
+      title: item.inquiry ? inquiryTitles[item.inquiry] : '',
+      result: item.result ? resultTexts[item.result] : '',
+      variant: item.result ? resultVariants[item.result] : ('neutral' as const),
+      takenAt: item.takenAtJalali ?? '',
     })),
   );
   readonly title = computed(() => (this.request()?.trackingCode ? `درخواست ${this.request()?.trackingCode}` : 'جزئیات درخواست'));

@@ -113,6 +113,28 @@
               }
             </section>
 
+            <section class="surface details__card" aria-labelledby="review-inquiries">
+              <h3 id="review-inquiries" class="section-title">استعلامات اخذ شده</h3>
+              @if (inquiries().length) {
+                <div class="details__table-wrap">
+                  <table class="details__table">
+                    <thead><tr><th>مرحلهٔ استعلام</th><th>وضعیت استعلام</th><th>تاریخ اخذ استعلام</th></tr></thead>
+                    <tbody>
+                      @for (i of inquiries(); track $index) {
+                        <tr>
+                          <td>{{ i.title }}</td>
+                          <td><sbui-badge [variant]="i.variant" size="sm">{{ i.result }}</sbui-badge></td>
+                          <td>{{ i.takenAt }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p>استعلامی برای این درخواست ثبت نشده است.</p>
+              }
+            </section>
+
             @if (formAction(); as action) {
               <section class="surface details__card" aria-labelledby="review-form-title">
                 <h3 id="review-form-title" class="section-title">{{ label(action) }}</h3>
