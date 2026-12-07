@@ -15,9 +15,13 @@ import com.sb24.asanzeman.request.domain.model.AdminItemNotFoundException;
 import com.sb24.asanzeman.request.domain.model.AdminReason;
 import com.sb24.asanzeman.request.domain.model.AgencyData;
 import com.sb24.asanzeman.request.domain.model.AgencyDuplicateException;
+import com.sb24.asanzeman.request.domain.model.AgencyNotBankCustomerException;
+import com.sb24.asanzeman.request.domain.model.AgencyProfile;
+import com.sb24.asanzeman.request.domain.model.InvalidRequestDataException;
 import com.sb24.asanzeman.request.domain.model.ReasonData;
 import com.sb24.asanzeman.request.domain.port.in.AdminActor;
 import com.sb24.asanzeman.request.domain.port.out.AdminReferencePort;
+import com.sb24.asanzeman.request.domain.port.out.AgencyDirectoryPort;
 import com.sb24.asanzeman.shared.audit.domain.model.AuditEntry;
 import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
 import com.sb24.asanzeman.support.MutableClock;
@@ -40,6 +44,9 @@ class AdminReferenceServiceTest {
     private static final Instant NOW = Instant.parse("2026-11-23T10:00:00Z");
     private static final AdminActor ADMIN = new AdminActor(UUID.randomUUID(), "root", "10.0.0.9", "Firefox");
     private static final AgencyData AGENCY = new AgencyData("9001", "0042", "Sky Travel", true, "09121234567");
+    private static final String NATIONAL_ID = "10101234567";
+    private static final AgencyProfile PROFILE = new AgencyProfile(NATIONAL_ID, "9001", "Sky Travel", "Tehran",
+            "02188776655");
     private static final ReasonData REASON = new ReasonData("ISSUANCE", "Incomplete", true, 1);
 
     @Mock
@@ -48,12 +55,14 @@ class AdminReferenceServiceTest {
     private RecordAuditUseCase audit;
     @Mock
     private RevokeSessionsUseCase sessions;
+    @Mock
+    private AgencyDirectoryPort directory;
 
     private AdminReferenceService service;
 
     @BeforeEach
     void setUp() {
-        service = new AdminReferenceService(reference, audit, new MutableClock(NOW), sessions);
+        service = new AdminReferenceService(reference, audit, new MutableClock(NOW), sessions, directory);
     }
 
     private AuditEntry audited() {
@@ -74,11 +83,41 @@ class AdminReferenceServiceTest {
     }
 
     @Test
-    void createsAnAgencyAndAuditsIt() {
-        AdminAgency created = service.createAgency(ADMIN, AGENCY);
+    void theLookupAsksYaghutWithTheNationalIdInLatinDigits() {
+        when(directory.find(NATIONAL_ID)).thenReturn(Optional.of(PROFILE));
 
-        assertThat(created.data()).isEqualTo(AGENCY);
-        verify(reference).insertAgency(created.id(), AGENCY, "root", NOW);
+        assertThat(service.lookupAgency(" ۱۰۱۰۱۲۳۴۵۶۷ ")).isEqualTo(PROFILE);
+    }
+
+    @Test
+    void aNationalIdThatIsNotTenOrElevenDigitsIsRefusedBeforeYaghutIsAsked() {
+        for (String bad : new String[] {null, "", "123", "101012345678", "1010123456x"}) {
+            assertThatThrownBy(() -> service.lookupAgency(bad)).isInstanceOf(InvalidRequestDataException.class);
+        }
+        verifyNoInteractions(directory);
+    }
+
+    @Test
+    void aNationalIdTheBankDoesNotKnowIsNotACustomer() {
+        when(directory.find(NATIONAL_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.lookupAgency(NATIONAL_ID)).isInstanceOf(AgencyNotBankCustomerException.class);
+        assertThatThrownBy(() -> service.registerAgency(ADMIN, NATIONAL_ID, null))
+                .isInstanceOf(AgencyNotBankCustomerException.class);
+        verify(reference, never()).insertAgency(any(), any(), any(), any());
+    }
+
+    @Test
+    void registersTheAgencyYaghutKnowsUnderTheNextCodeAndAuditsIt() {
+        when(directory.find(NATIONAL_ID)).thenReturn(Optional.of(PROFILE));
+        when(reference.nextAgencyCode()).thenReturn("0007");
+
+        AdminAgency created = service.registerAgency(ADMIN, NATIONAL_ID, "09121234567");
+
+        var expected = new AgencyData("9001", "0007", "Sky Travel", true, "09121234567", NATIONAL_ID, "Tehran",
+                "02188776655");
+        assertThat(created.data()).isEqualTo(expected);
+        verify(reference).insertAgency(created.id(), expected, "root", NOW);
         assertThat(audited()).extracting(AuditEntry::userId, AuditEntry::userRole, AuditEntry::entityType,
                 AuditEntry::entityId, AuditEntry::action, AuditEntry::oldValue, AuditEntry::ipAddress,
                 AuditEntry::userAgent).containsExactly(ADMIN.id(), "ADMIN", "AGENCY", created.id(), "CREATE", null,
@@ -87,24 +126,29 @@ class AdminReferenceServiceTest {
 
     @Test
     void aTakenAgencyIsRefusedAndNotAudited() {
-        Mockito.doThrow(new AgencyDuplicateException()).when(reference)
-                .insertAgency(any(), eq(AGENCY), any(), any());
+        when(directory.find(NATIONAL_ID)).thenReturn(Optional.of(PROFILE));
+        when(reference.nextAgencyCode()).thenReturn("0007");
+        Mockito.doThrow(new AgencyDuplicateException()).when(reference).insertAgency(any(), any(), any(), any());
 
-        assertThatThrownBy(() -> service.createAgency(ADMIN, AGENCY)).isInstanceOf(AgencyDuplicateException.class);
+        assertThatThrownBy(() -> service.registerAgency(ADMIN, NATIONAL_ID, null))
+                .isInstanceOf(AgencyDuplicateException.class);
         verifyNoInteractions(audit);
     }
 
     @Test
-    void updatesAnAgencyAndAuditsTheOldAndTheNewValue() {
+    void anEditKeepsTheCodeAndWhatYaghutSaidAndAuditsTheOldAndTheNewValue() {
         UUID id = UUID.randomUUID();
-        var before = new AgencyData("9001", "0042", "Old name", true, null);
+        var before = new AgencyData("9001", "0042", "Old name", true, null, NATIONAL_ID, "Tehran", "021");
         when(reference.findAgency(id)).thenReturn(Optional.of(new AdminAgency(id, before)));
 
-        service.updateAgency(ADMIN, id, AGENCY);
+        AdminAgency updated = service.updateAgency(ADMIN, id, new AgencyData("9002", "9999", "New name", true,
+                "09121234567"));
 
-        verify(reference).updateAgency(id, AGENCY, "root", NOW);
+        var after = new AgencyData("9002", "0042", "New name", true, "09121234567", NATIONAL_ID, "Tehran", "021");
+        assertThat(updated.data()).isEqualTo(after);
+        verify(reference).updateAgency(id, after, "root", NOW);
         assertThat(audited()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::oldValue,
-                AuditEntry::newValue).containsExactly("UPDATE", id, before.toString(), AGENCY.toString());
+                AuditEntry::newValue).containsExactly("UPDATE", id, before.toString(), after.toString());
     }
 
     @Test

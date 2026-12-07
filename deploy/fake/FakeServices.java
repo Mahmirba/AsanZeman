@@ -17,7 +17,8 @@ import java.util.regex.Pattern;
  *
  * Yaghut   POST /yaghut/user/loginStatic   any user logs in as agency cif 9001; password "wrong" is refused
  *          POST /yaghut/branches           two branches
- *          POST /yaghut/customerDetailInfo 036 minor, 044 company, any other 10000000xx an adult, others no
+ *          POST /yaghut/customerDetailInfo 036 minor, 044 company, any other 10000000xx an adult, others no;
+ *                                          an 11-digit national ID 1010xxxxxxx is an agency (cif 9xxx, D61)
  * Notifier POST /notifier/api/v1/sms/SendSimpleSms   prints the SMS and answers with an smsId
  *          POST /notifier/api/v1/Sms/SendOtp          prints the code (always 1234) and answers with an sId
  *          POST /notifier/api/v1/Sms/OtpValidate      1234 is valid, anything else is 410
@@ -78,6 +79,13 @@ public class FakeServices {
         String code = field(read(x), "code");
         String born = "1990-05-17";
         String type = "ACTUAL";
+        if (code != null && code.matches("1010\\d{7}")) {
+            // an agency, as the admin looks it up (D61): a company with a title, an address and a phone
+            reply(x, 200, "{\"success\":true,\"result\":{\"cif\":\"9" + code.substring(8) + "\",\"code\":\"" + code
+                    + "\",\"title\":\"آژانس مسافرتی نمونه " + code.substring(8) + "\",\"personalityType\":\"LEGAL\","
+                    + "\"address\":\"تهران، خیابان آزادی، پلاک " + code.substring(8) + "\",\"phone\":\"02188776655\"}}", null);
+            return;
+        }
         if ("1000000036".equals(code)) {
             born = "2015-03-02";
         } else if ("1000000044".equals(code)) {

@@ -1578,8 +1578,8 @@ export interface paths {
         };
         put?: never;
         /**
-         * Add an agency (audited)
-         * @description 400 for a bad value; 409 `admin.agency-duplicate` when the customer number or the 4-digit code is taken.
+         * «ثبت»: register the agency Yaghut knows under this national ID, with the next agency code (D61, audited)
+         * @description The agency is looked up again on the technical account, so what is stored is what Yaghut says, and it gets the next free 4-digit code. 400 for a bad national ID or mobile, or `admin.agency-not-customer` when Yaghut does not know it; 409 `admin.agency-duplicate` when the national ID or customer number is already an agency; 503 when Yaghut cannot answer.
          */
         post: {
             parameters: {
@@ -1590,7 +1590,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AdminAgencyBody"];
+                    "application/json": components["schemas"]["AdminAgencyRegistration"];
                 };
             };
             responses: {
@@ -1605,8 +1605,52 @@ export interface paths {
                 };
                 400: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/agencies/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * «جستجو»: the agency Yaghut knows under this national ID (D61, SRS UC-AZS-7)
+         * @description Yaghut customerDetailInfo on the technical account. 400 for a national ID that is not 10 or 11 digits, or `admin.agency-not-customer` («این مشتری در بانک تعریف نشده است.») when Yaghut does not know it; 503 when Yaghut cannot answer.
+         */
+        get: {
+            parameters: {
+                query: {
+                    nationalId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The agency */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminAgencyProfile"];
+                    };
+                };
+                400: components["responses"]["Problem"];
+                503: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1621,7 +1665,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change an agency, or switch it off with active=false (audited) */
+        /** Change an agency, or switch it off with active=false (audited). The code and the national ID, address and phone from Yaghut are kept; a code in the body is ignored. */
         put: {
             parameters: {
                 query?: never;
@@ -1935,10 +1979,24 @@ export interface components {
                 passportNumber?: string;
             }[];
         };
+        AdminAgencyRegistration: {
+            /** @description 10 or 11 digits; Persian and Arabic digits are accepted */
+            nationalId: string;
+            /** @description Told about revocations by SMS; optional */
+            mobile?: string | null;
+        };
+        AdminAgencyProfile: {
+            nationalId?: string;
+            /** @description The customer number the agency logs in with */
+            cif?: string;
+            name?: string;
+            address?: string | null;
+            phone?: string | null;
+        };
         AdminAgencyBody: {
             /** @description The Yaghut customer number the agency logs in with */
             cif: string;
-            /** @description Goes into every tracking code */
+            /** @description Checked but not stored: the code is the system's (D61); send the agency's current code */
             code: string;
             name: string;
             /** @default true */
@@ -1954,6 +2012,10 @@ export interface components {
             name?: string;
             active?: boolean;
             mobile?: string | null;
+            /** @description null for an agency defined before D61 */
+            nationalId?: string | null;
+            address?: string | null;
+            phone?: string | null;
         };
         AdminReasonBody: {
             /** @enum {string} */

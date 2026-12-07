@@ -23,21 +23,66 @@
     [showTotalCount]="true"
   />
 
-  <sbui-modal [open]="formOpen()" size="md" ariaLabelledBy="agency-form-title" closeAriaLabel="بستن" (closed)="close()">
+  <sbui-modal [open]="registerOpen()" size="md" ariaLabelledBy="agency-register-title" closeAriaLabel="بستن" (closed)="closeRegister()">
     <section class="modal-dialog">
       <div class="modal-dialog__header">
-        <h2 id="agency-form-title">{{ editingId() ? 'ویرایش آژانس' : 'افزودن آژانس' }}</h2>
+        <h2 id="agency-register-title">افزودن آژانس</h2>
       </div>
       <div class="modal-dialog__body stack">
         @if (problem()) {
           <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
         }
         <div class="field-grid">
+          <sbui-form-field controlId="agency-national-id" label="شناسهٔ ملی" [required]="true" description="اطلاعات آژانس از یاقوت خوانده می‌شود.">
+            <sbui-input id="agency-national-id" inputmode="numeric" dir="ltr" [ngModel]="nationalId()" (ngModelChange)="setNationalId($event)" (keydown.enter)="search()" />
+          </sbui-form-field>
+        </div>
+        <div>
+          <sbui-button type="button" variant="secondary" [loading]="searching()" [disabled]="searching() || saving()" (click)="search()">جستجو</sbui-button>
+        </div>
+        @if (found(); as agency) {
+          <dl class="details__facts" aria-label="اطلاعات آژانس در یاقوت">
+            <div><dt>شمارهٔ مشتری</dt><dd><bdi>{{ agency.cif }}</bdi></dd></div>
+            <div><dt>نام آژانس</dt><dd>{{ agency.name }}</dd></div>
+            <div><dt>آدرس</dt><dd>{{ agency.address || '—' }}</dd></div>
+            <div><dt>تلفن</dt><dd><bdi>{{ agency.phone || '—' }}</bdi></dd></div>
+            <div><dt>شناسهٔ ملی</dt><dd><bdi>{{ agency.nationalId }}</bdi></dd></div>
+          </dl>
+          <div class="field-grid">
+            <sbui-form-field controlId="agency-register-mobile" label="موبایل (اختیاری)" description="برای پیامک ابطال ضمانت‌نامه">
+              <sbui-input id="agency-register-mobile" inputmode="numeric" dir="ltr" [ngModel]="registerMobile()" (ngModelChange)="setRegisterMobile($event)" />
+            </sbui-form-field>
+          </div>
+          <sbui-alert variant="info">کد آژانس پس از ثبت به‌طور خودکار تخصیص داده می‌شود.</sbui-alert>
+        }
+      </div>
+      <div class="modal-dialog__actions">
+        <sbui-button type="button" [loading]="saving()" [disabled]="!found() || saving() || searching()" (click)="register()">ثبت</sbui-button>
+        <sbui-button type="button" variant="secondary" [disabled]="saving() || searching()" (click)="closeRegister()">انصراف</sbui-button>
+      </div>
+    </section>
+  </sbui-modal>
+
+  <sbui-modal [open]="formOpen()" size="md" ariaLabelledBy="agency-form-title" closeAriaLabel="بستن" (closed)="close()">
+    <section class="modal-dialog">
+      <div class="modal-dialog__header">
+        <h2 id="agency-form-title">ویرایش آژانس</h2>
+      </div>
+      <div class="modal-dialog__body stack">
+        @if (problem()) {
+          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+        }
+        @if (editing(); as agency) {
+          <dl class="details__facts">
+            <div><dt>کد آژانس</dt><dd><bdi>{{ agency.code }}</bdi></dd></div>
+            <div><dt>شناسهٔ ملی</dt><dd><bdi>{{ agency.nationalId || '—' }}</bdi></dd></div>
+            <div><dt>آدرس</dt><dd>{{ agency.address || '—' }}</dd></div>
+            <div><dt>تلفن</dt><dd><bdi>{{ agency.phone || '—' }}</bdi></dd></div>
+          </dl>
+        }
+        <div class="field-grid">
           <sbui-form-field controlId="agency-name" label="نام آژانس" [required]="true">
             <sbui-input id="agency-name" [ngModel]="draft().name" (ngModelChange)="set('name', $event)" />
-          </sbui-form-field>
-          <sbui-form-field controlId="agency-code" label="کد آژانس (چهار رقم)" [required]="true">
-            <sbui-input id="agency-code" inputmode="numeric" dir="ltr" [ngModel]="draft().code" (ngModelChange)="set('code', $event)" />
           </sbui-form-field>
           <sbui-form-field controlId="agency-cif" label="شمارهٔ مشتری (یاقوت)" [required]="true">
             <sbui-input id="agency-cif" inputmode="numeric" dir="ltr" [ngModel]="draft().cif" (ngModelChange)="set('cif', $event)" />

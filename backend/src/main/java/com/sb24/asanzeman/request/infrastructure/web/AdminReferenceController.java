@@ -3,6 +3,7 @@ package com.sb24.asanzeman.request.infrastructure.web;
 import com.sb24.asanzeman.request.domain.model.AdminAgency;
 import com.sb24.asanzeman.request.domain.model.AdminReason;
 import com.sb24.asanzeman.request.domain.model.AgencyData;
+import com.sb24.asanzeman.request.domain.model.AgencyProfile;
 import com.sb24.asanzeman.request.domain.model.ReasonData;
 import com.sb24.asanzeman.request.domain.port.in.AdminActor;
 import com.sb24.asanzeman.request.domain.port.in.AdminReferenceUseCase;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,7 +42,11 @@ public class AdminReferenceController {
         this.admin = admin;
     }
 
-    /** An agency as the admin sends it; {@code active} is on unless it says otherwise. */
+    /** «ثبت» of a new agency (D61): its national ID, and the mobile number told about revocations (optional). */
+    public record RegisterAgencyBody(String nationalId, String mobile) {
+    }
+
+    /** An edit of an agency; {@code active} is on unless it says otherwise. The code and Yaghut's details are kept. */
     public record AgencyBody(String cif, String code, String name, Boolean active, String mobile) {
 
         AgencyData toData() {
@@ -56,11 +62,21 @@ public class AdminReferenceController {
         }
     }
 
-    public record AgencyResponse(UUID id, String cif, String code, String name, boolean active, String mobile) {
+    public record AgencyResponse(UUID id, String cif, String code, String name, boolean active, String mobile,
+            String nationalId, String address, String phone) {
 
         static AgencyResponse from(AdminAgency a) {
             var d = a.data();
-            return new AgencyResponse(a.id(), d.cif(), d.code(), d.name(), d.active(), d.mobile());
+            return new AgencyResponse(a.id(), d.cif(), d.code(), d.name(), d.active(), d.mobile(), d.nationalId(),
+                    d.address(), d.phone());
+        }
+    }
+
+    /** What «جستجو» shows (SRS UC-AZS-7, step 4). */
+    public record AgencyProfileResponse(String nationalId, String cif, String name, String address, String phone) {
+
+        static AgencyProfileResponse from(AgencyProfile p) {
+            return new AgencyProfileResponse(p.nationalId(), p.cif(), p.name(), p.address(), p.phone());
         }
     }
 
@@ -77,11 +93,18 @@ public class AdminReferenceController {
         return admin.agencies().stream().map(AgencyResponse::from).toList();
     }
 
+    /** «جستجو» (D61): the agency Yaghut knows under this national ID. */
+    @GetMapping("/agencies/lookup")
+    public AgencyProfileResponse lookupAgency(@RequestParam String nationalId) {
+        return AgencyProfileResponse.from(admin.lookupAgency(nationalId));
+    }
+
+    /** «ثبت» (D61): the agency Yaghut knows, under the next agency code. */
     @PostMapping("/agencies")
     @ResponseStatus(HttpStatus.CREATED)
-    public AgencyResponse createAgency(@AuthenticationPrincipal Jwt jwt, @RequestBody AgencyBody body,
+    public AgencyResponse registerAgency(@AuthenticationPrincipal Jwt jwt, @RequestBody RegisterAgencyBody body,
             HttpServletRequest http) {
-        return AgencyResponse.from(admin.createAgency(actor(jwt, http), body.toData()));
+        return AgencyResponse.from(admin.registerAgency(actor(jwt, http), body.nationalId(), body.mobile()));
     }
 
     @PutMapping("/agencies/{id}")

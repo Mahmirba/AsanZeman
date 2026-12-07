@@ -1,63 +1,175 @@
 import { TestBed } from '@angular/core/testing';
-import { firstValueFrom, of, throwError } from 'rxjs';
-import { AdminAgency, AdminAgencyBody, AdminApi } from '../../api/admin.api';
-import { AgenciesPage } from './agencies.page';
+import { HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
+import { AdminAgency, AdminAgencyBody, AdminAgencyProfile, AdminAgencyRegistration, AdminApi } from '../../api/admin.api';
+import { AgenciesPage, agencyColumns } from './agencies.page';
 
 const agencies: AdminAgency[] = [
-  { id: 'a1', cif: '9001', code: '0042', name: 'Sky Travel', mobile: null, active: true },
+  { id: 'a1', cif: '9001', code: '0042', name: 'Sky Travel', mobile: null, active: true, nationalId: '10101234567', address: 'Tehran', phone: '021' },
   { id: 'a2', cif: '9002', code: '0050', name: 'Blue Tours', mobile: '09121234567', active: false },
 ];
+const profile: AdminAgencyProfile = { nationalId: '10101234560', cif: '9003', name: 'New Air', address: 'Shiraz', phone: '071' };
 
-function setup(save: () => unknown = () => of({})) {
-  const calls: { id: string | null; body: AdminAgencyBody }[] = [];
+interface Fakes {
+  update?: () => Observable<unknown>;
+  lookup?: () => Observable<AdminAgencyProfile>;
+  register?: () => Observable<AdminAgency>;
+}
+
+function setup(fakes: Fakes = {}) {
+  const updates: { id: string; body: AdminAgencyBody }[] = [];
+  const lookups: string[] = [];
+  const registrations: AdminAgencyRegistration[] = [];
   TestBed.configureTestingModule({
-    providers: [{ provide: AdminApi, useValue: { agencies: () => of(agencies), saveAgency: (id: string | null, body: AdminAgencyBody) => (calls.push({ id, body }), save()) } }],
+    providers: [
+      {
+        provide: AdminApi,
+        useValue: {
+          agencies: () => of(agencies),
+          updateAgency: (id: string, body: AdminAgencyBody) => (updates.push({ id, body }), (fakes.update ?? (() => of({})))()),
+          lookupAgency: (nationalId: string) => (lookups.push(nationalId), (fakes.lookup ?? (() => of(profile)))()),
+          registerAgency: (body: AdminAgencyRegistration) =>
+            (registrations.push(body), (fakes.register ?? (() => of({ id: 'a3', code: '0051' })))()),
+        },
+      },
+    ],
   });
   TestBed.overrideComponent(AgenciesPage, { set: { template: '' } });
   const page = TestBed.createComponent(AgenciesPage).componentInstance;
   const load = (search = '') => firstValueFrom(page.dataSource({ page: 1, pageSize: 10, sort: null, search, filters: {} }));
-  return { page, calls, load };
+  return { page, updates, lookups, registrations, load };
 }
 
+const problem = (detail: string) => () => throwError(() => new HttpErrorResponse({ status: 400, error: { detail } }));
+
 describe('AgenciesPage', () => {
-  it('searches by name, code, customer number or mobile (UC-AZS-7)', async () => {
+  it('shows the columns of UC-AZS-7, customer number first', () => {
+    expect(agencyColumns.map((c) => c.id)).toEqual(['cif', 'name', 'address', 'code', 'phone', 'nationalId', 'mobile', 'active']);
+    expect(agencyColumns.map((c) => c.value?.(agencies[1]))).toEqual(['9002', 'Blue Tours', '', '0050', '', '', '09121234567', 'غیرفعال']);
+  });
+
+  it('searches by name, code, customer number, mobile or national ID (UC-AZS-7)', async () => {
     const { load } = setup();
     expect((await load()).total).toBe(2);
     expect((await load('۰۰۵۰')).rows.map((a) => a.id)).toEqual(['a2']);
     expect((await load('sky')).rows.map((a) => a.id)).toEqual(['a1']);
     expect((await load('0912')).rows.map((a) => a.id)).toEqual(['a2']);
+    expect((await load('1010')).rows.map((a) => a.id)).toEqual(['a1']);
   });
 
-  it('adds an agency and says so', () => {
-    const { page, calls } = setup();
-    page.edit(null);
-    page.set('name', 'New');
-    page.set('code', '0060');
-    page.set('cif', '9003');
-    page.set('mobile', null);
+  it('finds an agency by its national ID, registers it and says which code it got (D61)', () => {
+    const { page, lookups, registrations } = setup();
+    page.startRegister();
+    expect(page.registerOpen()).toBe(true);
+    page.register(); // nothing found yet
+    expect(registrations).toEqual([]);
+
+    page.setNationalId('۱۰۱۰۱۲۳۴۵۶۰');
+    page.search();
+    expect(lookups).toEqual(['10101234560']);
+    expect(page.found()).toEqual(profile);
+
+    page.setRegisterMobile('0912');
+    page.register();
+    expect(page.problem()).toContain('موبایل');
+    page.setRegisterMobile(null);
+    page.register();
+    expect(registrations).toEqual([{ nationalId: '10101234560', mobile: null }]);
+    expect(page.registerOpen()).toBe(false);
+    expect(page.done()).toBe('عملیات با موفقیت انجام شد. کد آژانس: 0051');
+  });
+
+  it('checks the national ID before asking, and a new one drops what was found', () => {
+    const { page, lookups } = setup();
+    page.startRegister();
+    page.setNationalId(null);
+    page.search();
+    expect(page.problem()).toContain('وارد کنید');
+    page.setNationalId('123');
+    page.search();
+    expect(page.problem()).toContain('۱۰ یا ۱۱ رقم');
+    expect(lookups).toEqual([]);
+
+    page.setNationalId('10101234560');
+    page.search();
+    expect(page.found()).not.toBeNull();
+    page.setNationalId('10101234561');
+    expect(page.found()).toBeNull();
+  });
+
+  it('shows why the search failed: not a bank customer, or a technical failure', () => {
+    const { page } = setup({ lookup: problem('این مشتری در بانک تعریف نشده است.') });
+    page.startRegister();
+    page.setNationalId('10101234560');
+    page.search();
+    expect(page.problem()).toBe('این مشتری در بانک تعریف نشده است.');
+    expect(page.found()).toBeNull();
+    expect(page.searching()).toBe(false);
+  });
+
+  it('falls back to a general message when the search or the registration fails without a detail', () => {
+    const down = () => throwError(() => new Error('down'));
+    const { page } = setup({ lookup: down });
+    page.startRegister();
+    page.setNationalId('10101234560');
+    page.search();
+    expect(page.problem()).toContain('جستجوی آژانس ممکن نشد');
+
+    TestBed.resetTestingModule();
+    const failing = setup({ register: down });
+    failing.page.startRegister();
+    failing.page.setNationalId('10101234560');
+    failing.page.search();
+    failing.page.register();
+    expect(failing.page.problem()).toContain('ثبت آژانس ممکن نشد');
+    expect(failing.page.registerOpen()).toBe(true);
+    expect(failing.page.saving()).toBe(false);
+  });
+
+  it('shows a taken agency, and closes the form only when nothing is running', () => {
+    const { page } = setup({ register: problem('این آژانس قبلاً ثبت شده است.') });
+    page.startRegister();
+    page.setNationalId('10101234560');
+    page.search();
+    page.register();
+    expect(page.problem()).toBe('این آژانس قبلاً ثبت شده است.');
+    page.saving.set(true);
+    page.closeRegister();
+    expect(page.registerOpen()).toBe(true);
+    page.search(); // ignored while saving
+    page.saving.set(false);
+    page.closeRegister();
+    expect(page.registerOpen()).toBe(false);
+  });
+
+  it('changes an agency keeping its code', () => {
+    const { page, updates } = setup();
+    page.edit(agencies[0]);
+    expect(page.editing()).toBe(agencies[0]);
+    page.set('name', 'Sky Air');
     page.save();
-    expect(calls[0]).toEqual({ id: null, body: { cif: '9003', code: '0060', name: 'New', mobile: null, active: true } });
+    expect(updates[0]).toEqual({ id: 'a1', body: { cif: '9001', code: '0042', name: 'Sky Air', mobile: null, active: true } });
     expect(page.done()).toContain('موفقیت');
   });
 
   it('switches an agency on after the confirmation, and reports a failure', () => {
-    const { page, calls } = setup();
+    const { page, updates } = setup();
     page.askToggle(agencies[1]);
     page.cancelToggle();
     expect(page.toggling()).toBeNull();
     page.confirmToggle();
-    expect(calls).toEqual([]);
+    expect(updates).toEqual([]);
     page.askToggle(agencies[1]);
     page.confirmToggle();
-    expect(calls[0]).toEqual({ id: 'a2', body: { cif: '9002', code: '0050', name: 'Blue Tours', mobile: '09121234567', active: true } });
+    expect(updates[0]).toEqual({ id: 'a2', body: { cif: '9002', code: '0050', name: 'Blue Tours', mobile: '09121234567', active: true } });
     expect(page.done()).toContain('فعال/غیرفعال‌سازی');
 
     TestBed.resetTestingModule();
-    const failing = setup(() => throwError(() => new Error('down')));
+    const failing = setup({ update: () => throwError(() => new Error('down')) });
     failing.page.askToggle(agencies[0]);
     failing.page.confirmToggle();
     expect(failing.page.failed()).toContain('ممکن نشد');
-    failing.page.edit(null);
+    failing.page.startRegister();
     expect(failing.page.failed()).toBe('');
   });
 });

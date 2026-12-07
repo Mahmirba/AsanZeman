@@ -26,12 +26,14 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class JdbcAdminReference implements AdminReferencePort {
 
-    private static final String AGENCIES = "SELECT id, cif, code, name, active, mobile FROM azs.agency";
+    private static final String AGENCIES =
+            "SELECT id, cif, code, name, active, mobile, national_id, address, phone FROM azs.agency";
     private static final String REASONS = "SELECT id, kind, text, active, sort_order FROM azs.rejection_reason";
 
     private static final RowMapper<AdminAgency> AGENCY = (rs, row) -> new AdminAgency(RawUuid.fromBytes(rs.getBytes("id")),
             new AgencyData(rs.getString("cif"), rs.getString("code"), rs.getString("name"),
-                    rs.getInt("active") == 1, rs.getString("mobile")));
+                    rs.getInt("active") == 1, rs.getString("mobile"), rs.getString("national_id"),
+                    rs.getString("address"), rs.getString("phone")));
     private static final RowMapper<AdminReason> REASON = (rs, row) -> new AdminReason(RawUuid.fromBytes(rs.getBytes("id")),
             new ReasonData(rs.getString("kind"), rs.getString("text"), rs.getInt("active") == 1,
                     rs.getInt("sort_order")));
@@ -57,8 +59,9 @@ public class JdbcAdminReference implements AdminReferencePort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void insertAgency(UUID id, AgencyData data, String by, Instant at) {
         try {
-            jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active, mobile, created_by, updated_by) "
-                    + "VALUES (:id, :cif, :code, :name, :active, :mobile, :by, :by)")
+            jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active, mobile, national_id, address, phone, "
+                    + "created_by, updated_by) "
+                    + "VALUES (:id, :cif, :code, :name, :active, :mobile, :nationalId, :address, :phone, :by, :by)")
                     .param("id", RawUuid.toBytes(id), Types.VARBINARY).params(agencyParams(data))
                     .param("by", by, Types.VARCHAR).update();
         } catch (DuplicateKeyException e) {
@@ -79,6 +82,17 @@ public class JdbcAdminReference implements AdminReferencePort {
         }
     }
 
+    @Override
+    public String nextAgencyCode() {
+        Integer highest = jdbc.sql("SELECT MAX(CAST(code AS INTEGER)) FROM azs.agency").query(Integer.class).optional()
+                .orElse(null);
+        int next = highest == null ? 1 : highest + 1;
+        if (next > 9999) {
+            throw new IllegalStateException("every 4-digit agency code is taken");
+        }
+        return String.format("%04d", next);
+    }
+
     private static Map<String, Object> agencyParams(AgencyData data) {
         var params = new HashMap<String, Object>();
         params.put("cif", data.cif());
@@ -86,6 +100,9 @@ public class JdbcAdminReference implements AdminReferencePort {
         params.put("name", data.name());
         params.put("active", data.active() ? 1 : 0);
         params.put("mobile", data.mobile());
+        params.put("nationalId", data.nationalId());
+        params.put("address", data.address());
+        params.put("phone", data.phone());
         return params;
     }
 

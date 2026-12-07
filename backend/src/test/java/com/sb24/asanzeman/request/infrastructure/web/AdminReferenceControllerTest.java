@@ -17,6 +17,8 @@ import com.sb24.asanzeman.request.domain.model.AdminItemNotFoundException;
 import com.sb24.asanzeman.request.domain.model.AdminReason;
 import com.sb24.asanzeman.request.domain.model.AgencyData;
 import com.sb24.asanzeman.request.domain.model.AgencyDuplicateException;
+import com.sb24.asanzeman.request.domain.model.AgencyNotBankCustomerException;
+import com.sb24.asanzeman.request.domain.model.AgencyProfile;
 import com.sb24.asanzeman.request.domain.model.ReasonData;
 import com.sb24.asanzeman.request.domain.port.in.AdminActor;
 import com.sb24.asanzeman.request.domain.port.in.AdminReferenceUseCase;
@@ -86,17 +88,43 @@ class AdminReferenceControllerTest {
     }
 
     @Test
-    void createsAnAgencyActiveByDefaultAsTheAdminFromTheToken() throws Exception {
-        when(admin.createAgency(any(), eq(AGENCY))).thenReturn(new AdminAgency(ID, AGENCY));
+    void theLookupShowsWhatYaghutSays() throws Exception {
+        when(admin.lookupAgency("10101234567")).thenReturn(new AgencyProfile("10101234567", "9001", "Sky Travel",
+                "Tehran", "02188776655"));
 
-        mvc.perform(post("/api/admin/agencies").contentType(MediaType.APPLICATION_JSON).content(AGENCY_JSON)
+        mvc.perform(get("/api/admin/agencies/lookup").param("nationalId", "10101234567"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cif").value("9001"))
+                .andExpect(jsonPath("$.name").value("Sky Travel")).andExpect(jsonPath("$.address").value("Tehran"))
+                .andExpect(jsonPath("$.phone").value("02188776655"))
+                .andExpect(jsonPath("$.nationalId").value("10101234567"));
+    }
+
+    @Test
+    void aNationalIdTheBankDoesNotKnowIsA400WithTheSrsText() throws Exception {
+        when(admin.lookupAgency("10101234567")).thenThrow(new AgencyNotBankCustomerException());
+
+        mvc.perform(get("/api/admin/agencies/lookup").param("nationalId", "10101234567"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("این مشتری در بانک تعریف نشده است."));
+    }
+
+    @Test
+    void registersAnAgencyByItsNationalIdAsTheAdminFromTheToken() throws Exception {
+        var data = new AgencyData("9001", "0007", "Sky Travel", true, "09121234567", "10101234567", "Tehran",
+                "02188776655");
+        when(admin.registerAgency(any(), eq("10101234567"), eq("09121234567"))).thenReturn(new AdminAgency(ID, data));
+
+        mvc.perform(post("/api/admin/agencies").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nationalId\":\"10101234567\",\"mobile\":\"09121234567\"}")
                 .header("User-Agent", "Firefox").with(r -> {
                     r.setRemoteAddr("10.0.0.9");
                     return r;
-                })).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(ID.toString()));
+                })).andExpect(status().isCreated()).andExpect(jsonPath("$.id").value(ID.toString()))
+                .andExpect(jsonPath("$.code").value("0007")).andExpect(jsonPath("$.nationalId").value("10101234567"))
+                .andExpect(jsonPath("$.address").value("Tehran")).andExpect(jsonPath("$.phone").value("02188776655"));
 
         var actor = ArgumentCaptor.forClass(AdminActor.class);
-        verify(admin).createAgency(actor.capture(), eq(AGENCY));
+        verify(admin).registerAgency(actor.capture(), eq("10101234567"), eq("09121234567"));
         assertThat(actor.getValue()).isEqualTo(new AdminActor(ADMIN, "root", "10.0.0.9", "Firefox"));
     }
 
@@ -125,8 +153,8 @@ class AdminReferenceControllerTest {
 
     @Test
     void aBadValueIsA400AndNothingReachesTheUseCase() throws Exception {
-        mvc.perform(post("/api/admin/agencies").contentType(MediaType.APPLICATION_JSON)
-                .content("{\"cif\":\"9001\",\"code\":\"42\",\"name\":\"Sky\"}")).andExpect(status().isBadRequest());
+        mvc.perform(put("/api/admin/agencies/" + ID).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"cif\":\"\",\"code\":\"0042\",\"name\":\"Sky\"}")).andExpect(status().isBadRequest());
         mvc.perform(post("/api/admin/rejection-reasons").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"OTHER\",\"text\":\"t\"}")).andExpect(status().isBadRequest());
         Mockito.verifyNoInteractions(admin);
@@ -134,7 +162,7 @@ class AdminReferenceControllerTest {
 
     @Test
     void aTakenAgencyIsA409AndAnUnknownOneA404() throws Exception {
-        when(admin.createAgency(any(), any())).thenThrow(new AgencyDuplicateException());
+        when(admin.registerAgency(any(), any(), any())).thenThrow(new AgencyDuplicateException());
         when(admin.updateAgency(any(), eq(ID), any())).thenThrow(new AdminItemNotFoundException());
 
         mvc.perform(post("/api/admin/agencies").contentType(MediaType.APPLICATION_JSON).content(AGENCY_JSON))

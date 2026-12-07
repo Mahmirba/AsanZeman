@@ -1,4 +1,4 @@
-import { agencyBody, agencyDraft, matching, pageOf, reasonBody, reasonDraft, toggledAgency, toggledReason } from './admin.model';
+import { agencyBody, agencyDraft, matching, nationalIdOf, pageOf, reasonBody, reasonDraft, registrationBody, toggledAgency, toggledReason } from './admin.model';
 
 describe('admin forms', () => {
   it('starts an agency form empty or from the agency', () => {
@@ -16,9 +16,22 @@ describe('admin forms', () => {
   it('says what is wrong with an agency', () => {
     const ok = { cif: '9001', code: '0042', name: 'Sky', mobile: '', active: true };
     expect(agencyBody({ ...ok, cif: '' })).toContain('شمارهٔ مشتری');
-    expect(agencyBody({ ...ok, code: '42' })).toContain('چهار رقم');
     expect(agencyBody({ ...ok, name: ' ' })).toContain('نام آژانس');
     expect(agencyBody({ ...ok, mobile: '0912' })).toContain('موبایل');
+  });
+
+  it('checks the national ID searched for, in Latin digits (D61)', () => {
+    expect(nationalIdOf(' ۱۰۱۰۱۲۳۴۵۶۷ ')).toEqual({ nationalId: '10101234567' });
+    expect(nationalIdOf('0012345678')).toEqual({ nationalId: '0012345678' });
+    expect(nationalIdOf(' ')).toContain('وارد کنید');
+    expect(nationalIdOf('123')).toContain('۱۰ یا ۱۱ رقم');
+    expect(nationalIdOf('101012345678')).toContain('۱۰ یا ۱۱ رقم');
+  });
+
+  it('registers the agency found with an optional mobile', () => {
+    expect(registrationBody('10101234567', '')).toEqual({ nationalId: '10101234567', mobile: null });
+    expect(registrationBody('10101234567', '۰۹۱۲۱۲۳۴۵۶۷')).toEqual({ nationalId: '10101234567', mobile: '09121234567' });
+    expect(registrationBody('10101234567', '0912')).toContain('موبایل');
   });
 
   it('builds and checks a rejection reason', () => {

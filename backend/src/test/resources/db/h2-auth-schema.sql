@@ -99,13 +99,17 @@ CREATE TABLE azs.agency (
     name   VARCHAR(200)   NOT NULL,
     active NUMBER(1)      DEFAULT 1 NOT NULL,
     mobile VARCHAR(11),
+    national_id VARCHAR(11),
+    address VARCHAR(500),
+    phone VARCHAR(30),
     version NUMBER(10) DEFAULT 0 NOT NULL,
     updated_at TIMESTAMP,
     created_by VARCHAR(100),
     updated_by VARCHAR(100),
     CONSTRAINT pk_agency PRIMARY KEY (id),
     CONSTRAINT ux_agency_cif UNIQUE (cif),
-    CONSTRAINT ux_agency_code UNIQUE (code)
+    CONSTRAINT ux_agency_code UNIQUE (code),
+    CONSTRAINT ux_agency_national_id UNIQUE (national_id)
 );
 
 -- stand-in for AZS.branch (V002), as the branch sync uses it

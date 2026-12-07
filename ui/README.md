@@ -67,7 +67,7 @@ against the fake Notifier). Against the fakes, customer `1000000011` passes ever
 | «بررسی درخواست صدور» (`/requests/issuance`) | Branch, Admin | UC-AZS-10: the issuance requests waiting for or held by the branch, a status filter, «بررسی» opens the review modal (facts, companions, collateral, and «استعلامات اخذ شده»: the latest run's inquiries with their result and date): «اقدام», «تایید/رد درخواست صدور», «انصراف از درخواست», the guarantee number, «لغو اقدام», and for an Admin «آزادسازی درخواست» |
 | «بررسی درخواست ابطال» (`/requests/revocation`) | Branch, Admin | UC-AZS-11: the same for revocation requests, with «تایید/رد درخواست ابطال» |
 | «گزارش درخواست‌ها» (`/report`) | Branch, Admin | UC-AZS-14: every status by default; type, status and agency (`GET /branch/agencies`) multiselects, tracking code, name, national code, customer number, dates; the completion, rejection, issue and revocation times and the last inquiry status (empty for requests that passed a step before V015); the CSV of the current filter in the SRS column order |
-| «آژانس‌های هواپیمایی مجاز» (`/admin/agencies`) | Admin | UC-AZS-7: search, add, edit, «فعال/غیرفعال‌سازی» after a confirmation |
+| «آژانس‌های هواپیمایی مجاز» (`/admin/agencies`) | Admin | UC-AZS-7 (D61): «افزودن آژانس» finds the agency by its national ID in Yaghut («جستجو») and stores it with «ثبت» under the next agency code; search, edit (the code and Yaghut's details are shown, not edited), «فعال/غیرفعال‌سازی» after a confirmation |
 | «دلایل رد درخواست صدور / ابطال» (`/admin/reasons/issuance`, `/admin/reasons/revocation`) | Admin | UC-AZS-5 and 6: search, add, edit (at most 50 characters, no duplicates), «فعال/غیرفعال‌سازی» after a confirmation |
 
 The role in the token picks the menu, the sign-in path and the home page; a user of one panel who opens the other's URL is
@@ -99,7 +99,6 @@ sent to their own.
 - The file export is built by the backend (its column titles and file format are the backend's).
 - Not built, each needing a decision or backend work first:
   - UC-AZS-4 «ثبت اطلاعات شعبه»: D32 keeps branches as a nightly sync from Yaghut with no form.
-  - UC-AZS-7 «استعلام آژانس با شناسهٔ ملی» from Yaghut: there is no backend endpoint for it; the admin types the agency's details.
   - The creator and creation time of each rejection reason (UC-AZS-5/6): the reason contract does not carry them.
   - The fee in «شرایط و ضوابط»: the SRS leaves the amount blank.
 
