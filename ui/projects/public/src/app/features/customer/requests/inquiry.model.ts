@@ -1,35 +1,10 @@
-import type { BadgeVariant } from '@sbui/ui';
+import { inquiryTitles } from '@asanzeman/shared/inquiry';
 import type { RequestSummary } from '../../../api/agency-requests.api';
 import type { InquiryResult, InquiryRun, InquiryType } from '../../../api/customer-requests.api';
 
-/** The nine inquiries, in the order the SRS lists them (5.1), named for the customer. */
-export const inquiryTitles: Readonly<Record<InquiryType, string>> = {
-  SABT_AHVAL: 'احراز هویت (ثبت احوال)',
-  SHAHKAR: 'تطبیق شمارهٔ موبایل (شاهکار)',
-  SEPAD: 'سامانهٔ سپاد',
-  BLACKLIST: 'فهرست سیاه',
-  SAMA_CHEQUE: 'چک‌های برگشتی (صیاد)',
-  SAMAT: 'سامانهٔ سمات',
-  BOARD_RELATION: 'سمت در هیئت‌مدیره',
-  IMPORT_COMMITMENT: 'تعهدات وارداتی',
-  EXPORT_COMMITMENT: 'تعهدات صادراتی',
-};
+export { inquiryTitles, resultTexts, resultVariants } from '@asanzeman/shared/inquiry';
 
 export const inquiryOrder = Object.keys(inquiryTitles) as InquiryType[];
-
-export const resultTexts: Readonly<Record<InquiryResult['result'], string>> = {
-  PASSED: 'تأیید شد',
-  NEGATIVE: 'تأیید نشد',
-  FAILED: 'پاسخ نگرفت',
-  SKIPPED: 'انجام نشد',
-};
-
-export const resultVariants: Readonly<Record<InquiryResult['result'], BadgeVariant>> = {
-  PASSED: 'success',
-  NEGATIVE: 'danger',
-  FAILED: 'warning',
-  SKIPPED: 'neutral',
-};
 
 /** Why an inquiry got no usable answer (the SRS says nobody is rejected for that: try again later). */
 export const failureTexts: Readonly<Record<NonNullable<InquiryResult['failure']>, string>> = {

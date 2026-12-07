@@ -27,6 +27,7 @@ import com.sb24.asanzeman.request.domain.model.RequestLockedByOtherException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
+import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
 import com.sb24.asanzeman.request.domain.port.in.BranchCommand;
 import com.sb24.asanzeman.request.domain.port.in.BranchQueryUseCase;
@@ -203,7 +204,8 @@ class BranchRequestControllerTest {
         var allocation = new CollateralAllocation("D-100", CollateralKind.CASH, PriceClass.CHEAP, 20, BigDecimal.ONE,
                 Rials.of(200_000_000L), Rials.of(200_000_000L));
         when(queries.get(ALI, REQUEST)).thenReturn(new BranchRequestDetails(row(null), List.of(companion),
-                List.of(allocation)));
+                List.of(allocation), List.of(new TakenInquiry("SABT_AHVAL", "PASSED",
+                        Instant.parse("2026-11-21T10:00:00Z")))));
 
         mvc.perform(get("/api/branch/requests/" + REQUEST))
                 .andExpect(status().isOk())
@@ -211,7 +213,10 @@ class BranchRequestControllerTest {
                 .andExpect(jsonPath("$.companions[0].fullName").value("Sara Rezaei"))
                 .andExpect(jsonPath("$.companions[0].birthDate").value("1395/01/13"))
                 .andExpect(jsonPath("$.collateral[0].depositNumber").value("D-100"))
-                .andExpect(jsonPath("$.collateral[0].collateral").value(200_000_000L));
+                .andExpect(jsonPath("$.collateral[0].collateral").value(200_000_000L))
+                .andExpect(jsonPath("$.inquiries[0].inquiry").value("SABT_AHVAL"))
+                .andExpect(jsonPath("$.inquiries[0].result").value("PASSED"))
+                .andExpect(jsonPath("$.inquiries[0].takenAtJalali").value("1405/08/30 13:30:00"));
     }
 
     @Test

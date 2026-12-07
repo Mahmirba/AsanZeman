@@ -583,6 +583,15 @@ paths:
                         factor: { type: number }
                         allocated: { type: integer, format: int64 }
                         collateral: { type: integer, format: int64 }
+                  inquiries:
+                    description: "The latest run's inquiries («استعلامات اخذ شده», UC-AZS-14); empty before the first run and while one is going"
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        inquiry: { type: string, enum: [SABT_AHVAL, SHAHKAR, SEPAD, BLACKLIST, SAMA_CHEQUE, SAMAT, BOARD_RELATION, IMPORT_COMMITMENT, EXPORT_COMMITMENT] }
+                        result: { type: string, enum: [PASSED, NEGATIVE, FAILED, SKIPPED] }
+                        takenAtJalali: { type: string, description: "When the run ended (Jalali yyyy/MM/dd HH:mm:ss, Tehran time)" }
         "404": { $ref: "#/components/responses/Problem" }
   /branch/agencies:
     get:

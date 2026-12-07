@@ -5,6 +5,7 @@ import com.sb24.asanzeman.request.domain.model.BranchRequestRow;
 import com.sb24.asanzeman.request.domain.model.BranchUser;
 import com.sb24.asanzeman.request.domain.model.PageResult;
 import com.sb24.asanzeman.request.domain.model.RejectionReason;
+import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.port.in.ReviewResult;
 import com.sb24.asanzeman.shared.model.JalaliDate;
 import java.time.Instant;
@@ -43,13 +44,23 @@ final class BranchResponses {
     record Companion(String fullName, String nationalCode, String birthDate, String passportNumber) {
     }
 
-    record Details(Row request, List<Companion> companions, List<CollateralResponses.Allocation> collateral) {
+    record Details(Row request, List<Companion> companions, List<CollateralResponses.Allocation> collateral,
+            List<Inquiry> inquiries) {
 
         static Details from(BranchRequestDetails d, BranchUser user, MessageSource messages) {
             return new Details(Row.from(d.row(), user, messages),
                     d.companions().stream().map(c -> new Companion(c.fullName(), c.nationalCode(),
                             JalaliDate.fromGregorian(c.birthDate()).toSlashed(), c.passportNumber())).toList(),
-                    d.collateral().stream().map(CollateralResponses.Allocation::from).toList());
+                    d.collateral().stream().map(CollateralResponses.Allocation::from).toList(),
+                    d.inquiries().stream().map(Inquiry::from).toList());
+        }
+    }
+
+    /** One inquiry the latest run took («استعلامات اخذ شده», SRS UC-AZS-14); the panel names the codes. */
+    record Inquiry(String inquiry, String result, String takenAtJalali) {
+
+        static Inquiry from(TakenInquiry t) {
+            return new Inquiry(t.inquiry(), t.result(), RequestSummaryResponse.jalaliOrNull(t.takenAt()));
         }
     }
 

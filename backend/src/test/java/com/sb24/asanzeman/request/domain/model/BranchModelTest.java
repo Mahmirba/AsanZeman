@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -83,6 +84,19 @@ class BranchModelTest {
         assertThat(details.companions()).isEmpty();
         assertThat(details.collateral()).isEmpty();
         assertThat(new RejectionReason(UUID.randomUUID(), "text").text()).isEqualTo("text");
+    }
+
+    @Test
+    void theDetailsKeepTheirOwnCopyOfTheInquiriesAndNoneMeansEmpty() {
+        var row = new BranchRequestRow(summary(), null, null, "0123", null, null, null);
+        var inquiries = new ArrayList<TakenInquiry>();
+        inquiries.add(new TakenInquiry("SHAHKAR", "PASSED", java.time.Instant.EPOCH));
+        var details = new BranchRequestDetails(row, List.of(), List.of(), inquiries);
+        inquiries.clear();
+
+        assertThat(details.inquiries()).hasSize(1);
+        assertThat(new BranchRequestDetails(row, List.of(), List.of(), null).inquiries()).isEmpty();
+        assertThat(new BranchRequestDetails(row, List.of(), List.of()).inquiries()).isEmpty();
     }
 
 }

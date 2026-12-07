@@ -28,4 +28,10 @@ public interface InquiryRunUseCase {
 
     /** @throws com.sb24.asanzeman.inquiry.domain.model.InquiryRunNotFoundException unknown, or another request's */
     InquiryRunView get(UUID requestId, UUID runId);
+
+    /**
+     * The request's newest run with its results, for the bank's «استعلامات اخذ شده» (SRS UC-AZS-14): empty before the
+     * first run; a run still going has no results yet.
+     */
+    Optional<InquiryRunView> latest(UUID requestId);
 }

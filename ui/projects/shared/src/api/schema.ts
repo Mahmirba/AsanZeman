@@ -1188,6 +1188,15 @@ export interface paths {
                                 /** Format: int64 */
                                 collateral?: number;
                             }[];
+                            /** @description The latest run's inquiries («استعلامات اخذ شده», UC-AZS-14); empty before the first run and while one is going */
+                            inquiries?: {
+                                /** @enum {string} */
+                                inquiry?: "SABT_AHVAL" | "SHAHKAR" | "SEPAD" | "BLACKLIST" | "SAMA_CHEQUE" | "SAMAT" | "BOARD_RELATION" | "IMPORT_COMMITMENT" | "EXPORT_COMMITMENT";
+                                /** @enum {string} */
+                                result?: "PASSED" | "NEGATIVE" | "FAILED" | "SKIPPED";
+                                /** @description When the run ended (Jalali yyyy/MM/dd HH:mm:ss, Tehran time) */
+                                takenAtJalali?: string;
+                            }[];
                         };
                     };
                 };
