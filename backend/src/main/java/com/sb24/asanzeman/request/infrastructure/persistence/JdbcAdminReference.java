@@ -8,11 +8,11 @@ import com.sb24.asanzeman.request.domain.model.ReasonData;
 import com.sb24.asanzeman.request.domain.port.out.AdminReferencePort;
 import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.sql.SQLException;
-import java.sql.ResultSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,9 +29,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 public class JdbcAdminReference implements AdminReferencePort {
 
-    private static final String AGENCIES =
-            "SELECT id, cif, code, name, active, mobile, national_id, address, phone, created_by, created_at FROM azs.agency";
-    private static final String REASONS = "SELECT id, kind, text, active, sort_order, created_by, created_at FROM azs.rejection_reason";
+    private static final String AGENCIES = "SELECT id, cif, code, name, active, mobile, national_id, address, phone, "
+            + "created_by, created_at FROM azs.agency";
+    private static final String REASONS = "SELECT id, kind, text, active, sort_order, created_by, created_at "
+            + "FROM azs.rejection_reason";
 
     private static final RowMapper<AdminAgency> AGENCY = (rs, row) -> new AdminAgency(RawUuid.fromBytes(rs.getBytes("id")),
             new AgencyData(rs.getString("cif"), rs.getString("code"), rs.getString("name"),
