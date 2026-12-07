@@ -52,29 +52,24 @@ public class BranchRequestController {
         this.messages = messages;
     }
 
-    /** The inbox when no status is given (waiting, in review, in action), or a search by status and the other filters. */
+    /**
+     * The inbox when no status is given (waiting, in review, in action), or a search by status and the other filters:
+     * request type (the two review queues), customer, tracking code, name, agency and registration dates.
+     */
     @GetMapping("/requests")
-    public BranchResponses.Page list(@AuthenticationPrincipal Jwt jwt, @RequestParam(required = false) List<String> status,
-            @RequestParam(required = false) String nationalCode, @RequestParam(required = false) String customerNumber,
-            @RequestParam(required = false) String trackingCode, @RequestParam(required = false) String registeredFrom,
-            @RequestParam(required = false) String registeredTo, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+    public BranchResponses.Page list(@AuthenticationPrincipal Jwt jwt, BranchFilters.Query filters,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         BranchUser user = user(jwt);
-        var criteria = BranchFilters.of(status, nationalCode, customerNumber, trackingCode, registeredFrom,
-                registeredTo);
+        var criteria = BranchFilters.of(filters);
         return BranchResponses.Page.from(queries.search(user, criteria, page, size), user, messages);
     }
 
     /** The same search as a CSV report (D42): every matching row, streamed page by page. */
     @GetMapping("/requests/export")
-    public ResponseEntity<StreamingResponseBody> export(@AuthenticationPrincipal Jwt jwt,
-            @RequestParam(required = false) List<String> status, @RequestParam(required = false) String nationalCode,
-            @RequestParam(required = false) String customerNumber, @RequestParam(required = false) String trackingCode,
-            @RequestParam(required = false) String registeredFrom, @RequestParam(required = false) String registeredTo) {
+    public ResponseEntity<StreamingResponseBody> export(@AuthenticationPrincipal Jwt jwt, BranchFilters.Query filters) {
         BranchUser user = user(jwt);
         // the filters are checked before the first byte is written, so a bad filter is a normal 400
-        var criteria = BranchFilters.of(status, nationalCode, customerNumber, trackingCode, registeredFrom,
-                registeredTo);
+        var criteria = BranchFilters.of(filters);
         StreamingResponseBody body = out -> {
             try (BranchCsvWriter csv = new BranchCsvWriter(out, messages)) {
                 queries.export(user, criteria, page -> {

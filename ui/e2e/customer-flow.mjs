@@ -92,8 +92,12 @@ const list = await page.evaluate(() => ({
   menu: [...document.querySelectorAll('nav a')].map((a) => a.textContent.trim()),
   profile: document.querySelector('.app-shell__user-name')?.textContent?.trim() ?? '',
 }));
-check('customer list uses the page header and shows rows', list.header.includes('درخواست‌های من') && list.rows > 0, `${list.rows} rows`);
-check('the menu is the customer menu only', list.menu.some((t) => t.includes('درخواست‌های من')) && !list.menu.some((t) => t.includes('پیگیری درخواست‌ها')), JSON.stringify(list.menu));
+check('customer list uses the page header and shows rows', list.header.includes('تکمیل / پیگیری درخواست') && list.rows > 0, `${list.rows} rows`);
+check('the page shows the customer name, customer number and national code', await page.evaluate(() => {
+  const card = document.querySelector('[aria-label="مشخصات مشتری"]')?.textContent ?? '';
+  return card.includes('شمارهٔ مشتری') && card.includes('کد ملی');
+}));
+check('the menu is the customer menu only', list.menu.some((t) => t.includes('تکمیل / پیگیری درخواست')) && !list.menu.some((t) => t.includes('پیگیری درخواست‌ها')), JSON.stringify(list.menu));
 check('the header says مشتری, not an agency', list.profile === 'مشتری', list.profile);
 
 // --- the agency panel is closed to a customer
@@ -106,9 +110,9 @@ await page.goto(BASE + '/customer/requests', { waitUntil: 'networkidle0' });
 await sleep(2000);
 const opened = await page.evaluate(() => {
   const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ثبت درخواست در پنل آژانس'));
-  const view = row && [...row.querySelectorAll('button')].find((b) => b.textContent.includes('مشاهده'));
-  view?.click();
-  return !!view;
+  const go = row && [...row.querySelectorAll('button')].find((b) => b.textContent.includes('ادامه عملیات') && !b.disabled);
+  go?.click();
+  return !!go;
 });
 check('there is a request waiting for its inquiries', opened);
 await page.waitForSelector('app-customer-request-dialog .modal-dialog', { timeout: 10000 });
@@ -123,6 +127,18 @@ await shot('c4-inquiries-done');
 const done = await page.evaluate(() => document.querySelector('app-customer-request-dialog sbui-alert[role=status]')?.textContent ?? '');
 check('a passing customer is told the inquiries succeeded', done.includes('با موفقیت انجام شد'));
 check('every inquiry shows its result', (await page.evaluate(() => [...document.querySelectorAll('.inquiry__item')].filter((i) => /تأیید شد/.test(i.textContent)).length)) === 9);
+
+// --- «شرایط و ضوابط» before the collateral (UC-AZS-9, steps 5 and 6)
+await page.waitForFunction(() => document.querySelector('app-customer-request-dialog')?.textContent.includes('شرایط و ضوابط'), { timeout: 20000 });
+check('the terms come before the collateral', !(await page.$('app-collateral-panel')));
+const continueDisabled = () => page.evaluate(() => [...document.querySelectorAll('app-customer-request-dialog button')].find((b) => b.textContent.trim() === 'ادامه')?.disabled);
+check('«ادامه» waits for «قبول شرایط»', (await continueDisabled()) === true);
+await page.evaluate(() => [...document.querySelectorAll('app-customer-request-dialog sbui-checkbox')].find((c) => c.textContent.includes('قبول شرایط'))?.querySelector('input')?.click());
+await sleep(300);
+check('ticking «قبول شرایط» enables «ادامه»', (await continueDisabled()) === false);
+await shot('c4a-terms');
+await clickText('app-customer-request-dialog', 'ادامه');
+await sleep(500);
 
 // --- the collateral step: 20 % cash from the first deposit, the pledge on the expensive one (the fake Yaghut has D-100, D-200, D-300)
 await page.waitForSelector('app-collateral-panel .collateral__item', { timeout: 20000 });
@@ -173,7 +189,7 @@ await page.waitForFunction(() => location.pathname === '/customer/requests', { t
 await sleep(2500);
 await page.evaluate(() => {
   const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ثبت درخواست در پنل آژانس'));
-  [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('مشاهده'))?.click();
+  [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('ادامه عملیات'))?.click();
 });
 await page.waitForSelector('app-customer-request-dialog .modal-dialog', { timeout: 10000 });
 await sleep(800);

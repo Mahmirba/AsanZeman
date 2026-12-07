@@ -31,6 +31,18 @@ class BranchModelTest {
                 RequestStatus.UNDER_REVIEW, RequestStatus.UNDER_ACTION);
         assertThat(new BranchSearchCriteria("0123", Set.of(), null, null, null, null, null).statuses())
                 .isEqualTo(BranchSearchCriteria.INBOX);
+        assertThat(criteria.types()).isEmpty(); // both kinds
+        assertThat(criteria.agencyCodes()).isEmpty(); // every agency
+        assertThat(criteria.name()).isNull();
+    }
+
+    @Test
+    void typesAndAgenciesAreKeptAndForBranchChangesOnlyTheBranch() {
+        var criteria = new BranchSearchCriteria(null, null, "1000000011", "555", "T", T0, T0,
+                Set.of(RequestType.REVOCATION), "Ali", Set.of("0042"));
+
+        assertThat(criteria.forBranch("0123")).isEqualTo(new BranchSearchCriteria("0123", null, "1000000011", "555",
+                "T", T0, T0, Set.of(RequestType.REVOCATION), "Ali", Set.of("0042")));
     }
 
     @Test

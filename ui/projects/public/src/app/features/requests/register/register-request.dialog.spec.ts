@@ -115,6 +115,7 @@ describe('RegisterRequestDialog submit', () => {
     const register = vi.fn();
     const page = setup({ register });
     fillValid(page);
+    page.next();
     page.submit();
     expect(page.submitProblem()).toContain('جستجو');
     expect(register).not.toHaveBeenCalled();
@@ -125,6 +126,7 @@ describe('RegisterRequestDialog submit', () => {
     const page = setup({ register, lookupCustomer: () => of(customer) });
     page.form.controls.nationalCode.setValue('1000000011');
     page.lookup();
+    page.next();
     page.submit();
     expect(register).not.toHaveBeenCalled();
     expect(page.form.controls.branchCode.touched).toBe(true);
@@ -137,6 +139,7 @@ describe('RegisterRequestDialog submit', () => {
     page.lookup();
     page.addCompanion();
     page.companions.at(0).setValue({ fullName: 'Sara', nationalCode: '1000000028', birthDate: '2001-03-21', passportNumber: 'P1' });
+    page.next();
     page.submit();
     const body = register.mock.calls[0][0];
     expect(body).toMatchObject({ nationalCode: '1000000011', branchCode: '0123', amount: 100000000 });
@@ -152,6 +155,7 @@ describe('RegisterRequestDialog submit', () => {
     });
     fillValid(page);
     page.lookup();
+    page.next();
     page.submit();
     expect(page.submitProblem()).toBe('درخواست تکراری است.');
     expect(page.result()).toBeNull();
@@ -162,6 +166,7 @@ describe('RegisterRequestDialog submit', () => {
     const page = setup({ register: () => throwError(() => new HttpErrorResponse({ status: 503 })), lookupCustomer: () => of(customer) });
     fillValid(page);
     page.lookup();
+    page.next();
     page.submit();
     expect(page.submitProblem()).toContain('ممکن نشد');
   });
@@ -171,7 +176,9 @@ describe('RegisterRequestDialog submit', () => {
     const page = setup({ register, lookupCustomer: () => of(customer) });
     fillValid(page);
     page.lookup();
+    page.next();
     page.submit();
+    page.next();
     page.submit();
     expect(register).toHaveBeenCalledOnce();
   });
@@ -181,6 +188,7 @@ describe('RegisterRequestDialog submit', () => {
     fillValid(page);
     page.lookup();
     page.addCompanion();
+    page.next();
     page.submit();
     page.reset();
     expect(page.result()).toBeNull();
@@ -195,6 +203,7 @@ describe('RegisterRequestDialog submit', () => {
     page.registered.subscribe(registered);
     fillValid(page);
     page.lookup();
+    page.next();
     page.submit();
     expect(registered).toHaveBeenCalledOnce();
   });
@@ -208,6 +217,7 @@ describe('RegisterRequestDialog submit', () => {
     expect(closed).toHaveBeenCalledOnce();
     expect(page.form.controls.amount.value).toBe('100000000');
     page.lookup();
+    page.next();
     page.submit();
     page.close();
     expect(page.result()).toBeNull();
@@ -221,6 +231,7 @@ describe('RegisterRequestDialog submit', () => {
     page.closed.subscribe(closed);
     fillValid(page);
     page.lookup();
+    page.next();
     page.submit();
     page.close();
     expect(closed).not.toHaveBeenCalled();
@@ -288,6 +299,7 @@ describe('RegisterRequestDialog with the real date picker values', () => {
     page.lookup();
     page.addCompanion();
     page.companions.at(0).setValue({ fullName: 'Sara', nationalCode: '1000000028', birthDate: picked('2001-03-21'), passportNumber: 'P1' });
+    page.next();
     page.submit();
     expect(page.form.valid).toBe(true);
     const body = register.mock.calls[0][0];
@@ -302,9 +314,49 @@ describe('RegisterRequestDialog with the real date picker values', () => {
     page.lookup();
     page.addCompanion();
     page.companions.at(0).setValue({ fullName: 'Sara', nationalCode: '1000000028', birthDate: picked('2099-01-01'), passportNumber: 'P1' });
+    page.next();
     page.submit();
     expect(page.form.controls.dueDate.errors).toEqual({ required: true });
     expect(page.companions.at(0).controls.birthDate.errors).toEqual({ future: true });
     expect(register).not.toHaveBeenCalled();
+  });
+});
+
+describe('RegisterRequestDialog preview (UC-AZS-8, steps 9 to 11)', () => {
+  it('shows the request before «ثبت نهایی», with the branch as the list named it, and lets it be edited', () => {
+    const register = vi.fn().mockReturnValue(of({ id: 'r1', trackingCode: 'T-1' }));
+    const branches = vi.fn().mockReturnValue(of([{ value: '0123', label: 'Valiasr - Tehran (0123)' }]));
+    const page = setup({ register, branches, lookupCustomer: () => of(customer) });
+    page.branchSearch('Val').subscribe();
+    fillValid(page);
+    page.lookup();
+    page.addCompanion();
+    page.companions.at(0).patchValue({ fullName: 'Sara', nationalCode: '1000000028', birthDate: '2010-03-21', passportNumber: 'P1' });
+    page.next();
+    const preview = page.preview();
+    expect(preview?.customer.fullName).toBe('Ali Rezaei');
+    expect(preview?.branch).toBe('Valiasr - Tehran (0123)');
+    expect(preview?.amount).toBe('۱۰۰٬۰۰۰٬۰۰۰');
+    expect(preview?.body.companions?.length).toBe(1);
+    expect(register).not.toHaveBeenCalled();
+    page.edit();
+    expect(page.preview()).toBeNull();
+    expect(page.form.controls.amount.value).toBe('100000000');
+    page.next();
+    page.submit();
+    expect(register).toHaveBeenCalledOnce();
+    expect(page.preview()).toBeNull();
+    expect(page.result()?.trackingCode).toBe('T-1');
+  });
+
+  it('shows the code when the branch was never offered by the list, and sends nothing without a preview', () => {
+    const register = vi.fn();
+    const page = setup({ register, lookupCustomer: () => of(customer) });
+    page.submit();
+    expect(register).not.toHaveBeenCalled();
+    fillValid(page);
+    page.lookup();
+    page.next();
+    expect(page.preview()?.branch).toBe('0123');
   });
 });

@@ -163,6 +163,30 @@ class BranchRequestControllerTest {
         assertThat(criteria.getValue().trackingCode()).isEqualTo("T1");
         assertThat(criteria.getValue().registeredFrom()).isEqualTo(Instant.parse("2026-11-21T20:30:00Z"));
         assertThat(criteria.getValue().registeredTo()).isEqualTo(Instant.parse("2026-11-23T20:30:00Z"));
+        assertThat(criteria.getValue().types()).isEmpty();
+        assertThat(criteria.getValue().agencyCodes()).isEmpty();
+    }
+
+    @Test
+    void theQueuesAndTheReportFilterByTypeNameAndAgency() throws Exception {
+        when(queries.search(any(), any(), eq(0), eq(20))).thenReturn(new PageResult<>(List.of(), 0, 0, 20));
+
+        mvc.perform(get("/api/branch/requests").param("type", "revocation").param("name", " Ali ")
+                        .param("agency", "0042", " 0050"))
+                .andExpect(status().isOk());
+
+        var criteria = ArgumentCaptor.forClass(BranchSearchCriteria.class);
+        verify(queries).search(eq(ALI), criteria.capture(), eq(0), eq(20));
+        assertThat(criteria.getValue().types()).containsExactly(RequestType.REVOCATION);
+        assertThat(criteria.getValue().name()).isEqualTo("Ali");
+        assertThat(criteria.getValue().agencyCodes()).containsExactlyInAnyOrder("0042", "0050");
+    }
+
+    @Test
+    void aBadTypeOrAgencyIs400() throws Exception {
+        mvc.perform(get("/api/branch/requests").param("type", "NOPE")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/branch/requests").param("agency", "42")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/branch/requests/export").param("agency", "abcd")).andExpect(status().isBadRequest());
     }
 
     @Test

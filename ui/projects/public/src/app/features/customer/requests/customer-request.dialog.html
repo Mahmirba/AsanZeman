@@ -110,7 +110,22 @@
               </section>
             }
 
-            @if (!sent() && inquirable() && decision() === 'PROCEED') {
+            @if (!sent() && inquirable() && decision() === 'PROCEED' && !termsAccepted()) {
+              <section class="surface details__card" aria-labelledby="customer-terms">
+                <h3 id="customer-terms" class="section-title">شرایط و ضوابط</h3>
+                <ul class="stack">
+                  @for (paragraph of terms; track $index) {
+                    <li>{{ paragraph }}</li>
+                  }
+                </ul>
+                <sbui-checkbox [ngModel]="termsTicked()" (ngModelChange)="termsTicked.set(!!$event)">شرایط و ضوابط را خواندم و قبول دارم (قبول شرایط)</sbui-checkbox>
+                <div>
+                  <sbui-button type="button" [disabled]="!termsTicked()" (click)="acceptTerms()">ادامه</sbui-button>
+                </div>
+              </section>
+            }
+
+            @if (!sent() && inquirable() && decision() === 'PROCEED' && termsAccepted()) {
               <app-collateral-panel [requestId]="r.id ?? ''" [amount]="r.amount ?? 0" (submitted)="submitted($event)" />
             }
           }

@@ -8,6 +8,7 @@ import com.sb24.asanzeman.request.domain.model.Companion;
 import com.sb24.asanzeman.request.domain.model.CustomerSnapshot;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
+import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
@@ -110,6 +111,25 @@ class JdbcBranchQueryTest {
         assertThat(ids(new BranchSearchCriteria("0123", null, null, null, null, null, T0.plusSeconds(100))))
                 .containsExactly(a); // the end of the window is not included
         assertThat(ids(new BranchSearchCriteria("0123", null, " ", " ", " ", null, null))).hasSize(2);
+    }
+
+    @Test
+    void filtersByRequestTypeCustomerNameAndAgencyForTheQueuesAndTheReport() {
+        UUID a = request(1, "0123", "1000000011", RequestStatus.PENDING_BRANCH_REVIEW, T0);
+        String name = query.find(a).orElseThrow().summary().customerName();
+        String part = name.substring(1, name.length() - 1);
+
+        assertThat(ids(criteria(Set.of(RequestType.ISSUANCE), null, null))).containsExactly(a);
+        assertThat(ids(criteria(Set.of(RequestType.REVOCATION), null, null))).isEmpty();
+        assertThat(ids(criteria(null, part, null))).containsExactly(a);
+        assertThat(ids(criteria(null, "%", null))).isEmpty(); // a LIKE wildcard is plain text
+        assertThat(ids(criteria(null, " ", null))).containsExactly(a);
+        assertThat(ids(criteria(null, null, Set.of("0042", "0050")))).containsExactly(a);
+        assertThat(ids(criteria(null, null, Set.of("0050")))).isEmpty();
+    }
+
+    private static BranchSearchCriteria criteria(Set<RequestType> types, String name, Set<String> agencies) {
+        return new BranchSearchCriteria("0123", null, null, null, null, null, null, types, name, agencies);
     }
 
     @Test

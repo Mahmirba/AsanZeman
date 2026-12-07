@@ -12,10 +12,13 @@ function setup() {
 describe('BranchRequestsApi', () => {
   it('sends only the filters that are set, with Latin digits, Jalali dates and 0-based pages', () => {
     const params = toBranchParams(
-      { ...emptyBranchFilters, status: 'ISSUED', nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', registeredFrom: '2026-11-22' },
+      { ...emptyBranchFilters, status: ['ISSUED', 'REJECTED'], type: ['REVOCATION'], agency: ['0042'], name: ' علی ', nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', registeredFrom: '2026-11-22' },
       { page: 2, size: 20 },
     );
-    expect(params.get('status')).toBe('ISSUED');
+    expect(params.getAll('status')).toEqual(['ISSUED', 'REJECTED']);
+    expect(params.getAll('type')).toEqual(['REVOCATION']);
+    expect(params.getAll('agency')).toEqual(['0042']);
+    expect(params.get('name')).toBe('علی');
     expect(params.get('nationalCode')).toBe('1000000011');
     expect(params.get('registeredFrom')).toBe('1405/09/01');
     expect(params.has('trackingCode')).toBe(false);
@@ -50,6 +53,8 @@ describe('BranchRequestsApi', () => {
     backend.expectOne('/api/branch/rejection-reasons?kind=REVOCATION').flush([]);
     api.list(emptyBranchFilters, 1, 20).subscribe();
     backend.expectOne('/api/branch/requests?page=0&size=20').flush({ items: [], total: 0 });
+    api.agencies().subscribe();
+    backend.expectOne('/api/branch/agencies').flush([]);
     api.exportCsv(emptyBranchFilters).subscribe();
     expect(backend.expectOne('/api/branch/requests/export').request.responseType).toBe('blob');
     backend.verify();

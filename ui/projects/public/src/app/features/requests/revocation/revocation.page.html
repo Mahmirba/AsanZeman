@@ -1,0 +1,67 @@
+<main class="page">
+  <sbui-page-header
+    title="ثبت درخواست ابطال ضمانت‌نامه"
+    description="ضمانت‌نامه را از فهرست درخواست‌های صدور آژانس انتخاب کنید و «ثبت درخواست ابطال» را بزنید؛ درخواست برای شعبهٔ مربوطه ارسال می‌شود."
+    ariaLabel="مسیر صفحه"
+    [items]="breadcrumbs"
+  />
+
+  @if (done()) {
+    <sbui-alert variant="success" role="status">{{ done() }}</sbui-alert>
+  }
+  @if (problem()) {
+    <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+  }
+
+  <sbui-my-grid
+    title="درخواست‌های صدور ضمانت‌نامه"
+    [columns]="columns"
+    [rowId]="rowId"
+    [dataSource]="dataSource"
+    [filters]="applied()"
+    [labels]="labels"
+    [searchable]="false"
+    [filtersEnabled]="true"
+    [selectable]="false"
+    [exportable]="false"
+    [rowActions]="rowActions"
+    [showTotalCount]="true"
+    (applyFilters)="apply()"
+    (resetFilters)="reset()"
+  >
+    <div sbuiMyGridFilters class="stack">
+      <div class="field-grid">
+        <sbui-form-field controlId="rv-tracking" label="کد رهگیری">
+          <sbui-input id="rv-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="rv-customer-number" label="شمارهٔ مشتری">
+          <sbui-input id="rv-customer-number" inputmode="numeric" autocomplete="off" [ngModel]="draft().customerNumber" (ngModelChange)="setFilter('customerNumber', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="rv-from" label="ثبت از تاریخ">
+          <sbui-date-picker id="rv-from" label="ثبت از تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setDate('registeredFrom', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="rv-to" label="ثبت تا تاریخ">
+          <sbui-date-picker id="rv-to" label="ثبت تا تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredTo" (ngModelChange)="setDate('registeredTo', $event)" />
+        </sbui-form-field>
+      </div>
+      @if (filterProblem()) {
+        <p class="problem" role="alert">{{ filterProblem() }}</p>
+      }
+    </div>
+  </sbui-my-grid>
+
+  @if (asking()) {
+    <sbui-confirm-dialog
+      [open]="true"
+      title="ثبت درخواست ابطال"
+      [description]="question()"
+      confirmLabel="تایید و ارسال"
+      cancelLabel="خیر"
+      [busy]="working()"
+      (confirmed)="confirm()"
+      (cancelled)="dismiss()"
+    />
+  }
+
+  <app-request-details-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="changed()" (openOther)="showRequest($event)" />
+</main>

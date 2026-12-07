@@ -50,11 +50,19 @@ export function agencyBody(draft: AgencyDraft): AdminAgencyBody | string {
   return { cif, code, name, active: draft.active, mobile: mobile || null };
 }
 
-/** The reason as the API takes it, or a Persian message saying what is wrong. */
-export function reasonBody(draft: ReasonDraft): AdminReasonBody | string {
+/** The longest reason the SRS allows (UC-AZS-5, UC-AZS-6). */
+export const REASON_MAX = 50;
+
+/**
+ * The reason as the API takes it, or a Persian message saying what is wrong. {@code others} are the reasons already
+ * defined: the same text twice in one kind is refused (UC-AZS-5, alternative flow 5).
+ */
+export function reasonBody(draft: ReasonDraft, others: readonly AdminReason[] = [], editingId: string | null = null): AdminReasonBody | string {
   const text = draft.text.trim();
   const sortOrder = Number(normalizeDigits(draft.sortOrder.trim() || '0'));
-  if (!text || text.length > 500) return 'متن دلیل را وارد کنید (حداکثر ۵۰۰ نویسه).';
+  if (!text) return 'فیلد اجباری را پر کنید.';
+  if (text.length > REASON_MAX) return `دلیل رد درخواست حداکثر ${REASON_MAX.toLocaleString('fa-IR')} نویسه است.`;
+  if (others.some((o) => o.id !== editingId && o.kind === draft.kind && sameText(o.text ?? '', text))) return 'دلیل رد درخواست تکراری است.';
   if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder > 99999) return 'ترتیب باید عددی بین ۰ و ۹۹۹۹۹ باشد.';
   return { kind: draft.kind, text, sortOrder, active: draft.active };
 }
@@ -64,3 +72,43 @@ export function pageOf<T>(rows: readonly T[], page: number, size: number): { row
   const start = Math.max(0, page - 1) * size;
   return { rows: rows.slice(start, start + size), total: rows.length };
 }
+
+function sameText(a: string, b: string): boolean {
+  return a.trim().replace(/\s+/gu, ' ') === b.trim().replace(/\s+/gu, ' ');
+}
+
+/** The rows whose fields hold the search text (Persian or Latin digits alike), for the admin lists' search box. */
+export function matching<T>(rows: readonly T[], search: string, fields: (row: T) => readonly (string | null | undefined)[]): T[] {
+  const needle = normalizeDigits(search.trim()).toLowerCase();
+  if (!needle) return [...rows];
+  return rows.filter((row) => fields(row).some((f) => normalizeDigits(f ?? '').toLowerCase().includes(needle)));
+}
+
+/** The agency as it is, switched on or off («فعال/غیرفعال‌سازی», UC-AZS-7). */
+export function toggledAgency(agency: AdminAgency): AdminAgencyBody {
+  return {
+    cif: agency.cif ?? '',
+    code: agency.code ?? '',
+    name: agency.name ?? '',
+    mobile: agency.mobile ?? null,
+    active: !agency.active,
+  };
+}
+
+/** The reason as it is, switched on or off (UC-AZS-5 and 6, alternative flow 7). */
+export function toggledReason(reason: AdminReason): AdminReasonBody {
+  return {
+    kind: reason.kind === 'REVOCATION' ? 'REVOCATION' : 'ISSUANCE',
+    text: reason.text ?? '',
+    sortOrder: reason.sortOrder ?? 0,
+    active: !reason.active,
+  };
+}
+
+/** The confirmation and outcome texts of every «فعال/غیرفعال‌سازی» in the base data. */
+export const toggleTexts = {
+  title: 'تأیید فعال/غیرفعال‌سازی',
+  question: 'آیا از فعال/غیرفعال‌سازی مطمئن هستید؟',
+  done: 'عملیات فعال/غیرفعال‌سازی با موفقیت انجام شد.',
+  failed: 'فعال/غیرفعال‌سازی ممکن نشد. بعداً دوباره تلاش کنید.',
+} as const;

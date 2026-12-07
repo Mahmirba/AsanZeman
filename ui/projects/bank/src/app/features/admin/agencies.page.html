@@ -1,5 +1,12 @@
 <main class="page">
-  <sbui-page-header title="آژانس‌ها" description="آژانس‌هایی که می‌توانند در پنل آژانس وارد شوند و درخواست ثبت کنند." ariaLabel="مسیر صفحه" [items]="breadcrumbs" />
+  <sbui-page-header title="تعریف آژانس‌های هواپیمایی مجاز" description="آژانس‌هایی که می‌توانند در پنل آژانس وارد شوند و درخواست ثبت کنند. آژانس غیرفعال نمی‌تواند وارد شود." ariaLabel="مسیر صفحه" [items]="breadcrumbs" />
+
+  @if (done()) {
+    <sbui-alert variant="success" role="status">{{ done() }}</sbui-alert>
+  }
+  @if (failed()) {
+    <sbui-alert variant="danger" role="alert">{{ failed() }}</sbui-alert>
+  }
 
   <sbui-my-grid
     title="فهرست آژانس‌ها"
@@ -7,7 +14,7 @@
     [rowId]="rowId"
     [dataSource]="dataSource"
     [labels]="labels"
-    [searchable]="false"
+    [searchable]="true"
     [filtersEnabled]="false"
     [selectable]="false"
     [exportable]="false"
@@ -47,4 +54,17 @@
       </div>
     </section>
   </sbui-modal>
+
+  @if (toggling(); as agency) {
+    <sbui-confirm-dialog
+      [open]="true"
+      [title]="toggleTexts.title"
+      [description]="toggleTexts.question + ' (' + agency.name + ' ' + (agency.active ? 'غیرفعال' : 'فعال') + ' می‌شود.)'"
+      confirmLabel="تأیید"
+      cancelLabel="انصراف"
+      [busy]="saving()"
+      (confirmed)="confirmToggle()"
+      (cancelled)="cancelToggle()"
+    />
+  }
 </main>

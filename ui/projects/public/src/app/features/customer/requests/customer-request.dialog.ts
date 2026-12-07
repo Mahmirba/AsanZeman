@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { CheckboxComponent } from '@sbui/forms';
 import { AlertComponent, BadgeComponent, ButtonComponent, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { Subscription, switchMap, takeWhile, timer } from 'rxjs';
 import { RequestDetails } from '../../../api/agency-requests.api';
@@ -12,17 +14,28 @@ import { canInquire, inquiryRows, resultTexts, resultVariants, runIsOver, runMes
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
+/** «شرایط و ضوابط» (SRS UC-AZS-9, step 5), shown after the inquiries and before the deposits. */
+export const termsParagraphs: readonly string[] = [
+  'پیش از ثبت درخواست صدور ضمانت‌نامه، وضعیت مشتری (متقاضی دریافت ضمانت‌نامه) از نهادهای ذی‌صلاح استعلام گرفته می‌شود و در صورت تأیید و احراز شرایط لازم، ثبت درخواست امکان‌پذیر است.',
+  'در صورت تأیید درخواست صدور ضمانت‌نامه توسط شعبهٔ مربوطه، باید ظرف ۴۸ ساعت، فرم‌ها و قراردادهای مربوطه توسط مشتری در اپلیکیشن موبایلت بانک تأیید و امضای دیجیتال شود.',
+  'کارمزد صدور ضمانت‌نامهٔ بازگشت از سفر پس از بررسی و تأیید توسط شعبهٔ بانک از یکی از حساب‌های شما نزد بانک کسر می‌گردد.',
+];
+
+/** What the dialog is opened for: «ادامه عملیات» (inquiries, terms, collateral) or «مشاهده جزئیات» only. */
+export type CustomerDialogMode = 'continue' | 'view';
+
 /** How often a running inquiry is asked for its progress. */
 export const POLL_MILLISECONDS = 1500;
 
 /**
- * One of the customer's requests in a dialog over the list: its facts and companions, and, while the request waits
- * for them, the customer's inquiries (SRS 5.1): start, watch the nine results arrive, read the decision.
+ * One of the customer's requests in a dialog over the list (SRS UC-AZS-9): its facts and companions, and with
+ * «ادامه عملیات», while the request waits for them, the customer's inquiries (5.1), then «شرایط و ضوابط» with
+ * «قبول شرایط» and «ادامه», then the collateral and «ثبت درخواست».
  */
 @Component({
   selector: 'app-customer-request-dialog',
   standalone: true,
-  imports: [AlertComponent, BadgeComponent, ButtonComponent, CollateralPanel, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent],
+  imports: [AlertComponent, BadgeComponent, ButtonComponent, CheckboxComponent, CollateralPanel, FormsModule, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent],
   templateUrl: './customer-request.dialog.html',
   styles: [
     '.inquiry__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sbui-space-2); }',
@@ -37,6 +50,7 @@ export class CustomerRequestDialog {
   private readonly api = inject(CustomerRequestsApi);
 
   readonly requestId = input<string | null>(null);
+  readonly mode = input<CustomerDialogMode>('continue');
   readonly closed = output<void>();
   /** The request changed (an inquiry run rejected it): the list behind should refresh. */
   readonly changed = output<void>();
@@ -49,13 +63,17 @@ export class CustomerRequestDialog {
   readonly problem = signal('');
   /** The request was sent to the branch from this dialog. */
   readonly sent = signal<SubmitResult | null>(null);
+  /** «قبول شرایط» is ticked; «ادامه» then shows the collateral. */
+  readonly termsTicked = signal(false);
+  readonly termsAccepted = signal(false);
+  readonly terms = termsParagraphs;
 
   readonly request = computed(() => this.details()?.request ?? null);
   readonly companions = computed(() => this.details()?.companions ?? []);
   readonly title = computed(() => (this.request()?.trackingCode ? `درخواست ${this.request()?.trackingCode}` : 'جزئیات درخواست'));
   readonly variant = computed(() => statusVariant(this.request()?.status));
   readonly amount = computed(() => formatRials(this.request()?.amount));
-  readonly inquirable = computed(() => canInquire(this.request()));
+  readonly inquirable = computed(() => this.mode() === 'continue' && canInquire(this.request()));
   readonly rows = computed(() => inquiryRows(this.run()));
   readonly running = computed(() => this.starting() || (this.run() !== null && !runIsOver(this.run())));
   readonly finished = computed(() => runIsOver(this.run()));
@@ -77,6 +95,8 @@ export class CustomerRequestDialog {
         this.problem.set('');
         this.starting.set(false);
         this.sent.set(null);
+        this.termsTicked.set(false);
+        this.termsAccepted.set(false);
         this.details.set(null);
         if (id !== null) this.load();
       });
@@ -117,6 +137,11 @@ export class CustomerRequestDialog {
         if (error instanceof HttpErrorResponse && error.status === 409) this.load();
       },
     });
+  }
+
+  /** «ادامه» after «قبول شرایط». */
+  acceptTerms(): void {
+    if (this.termsTicked()) this.termsAccepted.set(true);
   }
 
   /** The collateral was chosen and the request went to the branch: show its new status and refresh the list. */

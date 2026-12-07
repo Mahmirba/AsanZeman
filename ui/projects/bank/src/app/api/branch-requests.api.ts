@@ -26,27 +26,45 @@ export interface RejectionReason {
   readonly text: string;
 }
 
-/** The inbox and search filters (GET /branch/requests). Empty strings mean 'no filter'; no status is the inbox. */
-export interface BranchFilters extends Record<string, string> {
-  status: '' | RequestStatus;
+export type RequestType = 'ISSUANCE' | 'REVOCATION';
+
+/** An agency in the report's agency list (GET /branch/agencies). */
+export interface AgencyOption {
+  readonly code: string;
+  readonly name: string;
+}
+
+/**
+ * The queue, search and report filters (GET /branch/requests). Empty strings and lists mean 'no filter'; no status is
+ * the inbox (waiting, in review, in action), and no type means both kinds.
+ */
+export interface BranchFilters extends Record<string, unknown> {
+  status: readonly string[];
+  type: readonly string[];
+  agency: readonly string[];
   trackingCode: string;
   nationalCode: string;
   customerNumber: string;
+  name: string;
   registeredFrom: string;
   registeredTo: string;
 }
 
 export const emptyBranchFilters: BranchFilters = {
-  status: '',
+  status: [],
+  type: [],
+  agency: [],
   trackingCode: '',
   nationalCode: '',
   customerNumber: '',
+  name: '',
   registeredFrom: '',
   registeredTo: '',
 };
 
-const textFilters = ['trackingCode', 'nationalCode', 'customerNumber'] as const;
+const textFilters = ['trackingCode', 'nationalCode', 'customerNumber', 'name'] as const;
 const dateFilters = ['registeredFrom', 'registeredTo'] as const;
+const listFilters = ['status', 'type', 'agency'] as const;
 
 /** A Persian message when the date range is backwards, or null. Dates are picker days (`yyyy-MM-dd`). */
 export function branchFilterError(filters: BranchFilters): string | null {
@@ -66,7 +84,9 @@ export function toBranchParams(filters: BranchFilters, paging?: { page: number; 
     const jalali = isoToJalali(pickedDay(filters[key]));
     if (jalali) params = params.set(key, jalali);
   }
-  if (filters.status) params = params.append('status', filters.status);
+  for (const key of listFilters) {
+    for (const value of filters[key] ?? []) params = params.append(key, value);
+  }
   if (paging) params = params.set('page', Math.max(0, paging.page - 1)).set('size', paging.size);
   return params;
 }
@@ -88,6 +108,11 @@ export class BranchRequestsApi {
   /** The bank report: the same search as a CSV file built by the server (D42). */
   exportCsv(filters: BranchFilters): Observable<Blob> {
     return this.http.get(this.api + '/branch/requests/export', { params: toBranchParams(filters), responseType: 'blob' });
+  }
+
+  /** Code and name of every agency, for the report's agency list. */
+  agencies(): Observable<AgencyOption[]> {
+    return this.http.get<AgencyOption[]>(this.api + '/branch/agencies');
   }
 
   details(id: string): Observable<BranchRequestDetails> {
