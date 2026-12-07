@@ -1,0 +1,41 @@
+{
+    "dependencies": {
+        "@angular/cdk": "22.0.4",
+        "@angular/common": "22.0.4",
+        "@angular/compiler": "22.0.4",
+        "@angular/core": "22.0.4",
+        "@angular/forms": "22.0.4",
+        "@angular/platform-browser": "22.0.4",
+        "@angular/router": "22.0.4",
+        "@sbui/contracts": "file:vendor/sbui/sbui-contracts-0.0.2.tgz",
+        "@sbui/data-display": "file:vendor/sbui/sbui-data-display-1.0.5.tgz",
+        "@sbui/forms": "file:vendor/sbui/sbui-forms-1.0.7.tgz",
+        "@sbui/foundation": "file:vendor/sbui/sbui-foundation-1.1.0.tgz",
+        "@sbui/layout": "file:vendor/sbui/sbui-layout-1.0.5.tgz",
+        "@sbui/patterns": "file:vendor/sbui/sbui-patterns-1.0.8.tgz",
+        "@sbui/platform": "file:vendor/sbui/sbui-platform-1.0.2.tgz",
+        "@sbui/templates": "file:vendor/sbui/sbui-templates-1.0.8.tgz",
+        "@sbui/ui": "file:vendor/sbui/sbui-ui-1.0.5.tgz",
+        "rxjs": "~7.8.0",
+        "tslib": "^2.3.0"
+    },
+    "devDependencies": {
+        "@angular/build": "22.0.4",
+        "@angular/cli": "22.0.4",
+        "@angular/compiler-cli": "22.0.4",
+        "jsdom": "^31.0.1",
+        "puppeteer-core": "^25.19.0",
+        "typescript": "~6.0.0",
+        "vitest": "^4.1.12"
+    },
+    "name": "asanzeman-ui",
+    "private": true,
+    "scripts": {
+        "build": "ng build",
+        "start": "ng serve",
+        "test": "ng test --watch=false",
+        "api:types": "npx --yes openapi-typescript@7 ../docs/api/openapi.yaml -o src/app/api/schema.ts",
+        "e2e": "node e2e/agency-flow.mjs && node e2e/agency-extras.mjs && node e2e/customer-flow.mjs"
+    },
+    "version": "0.1.0"
+}

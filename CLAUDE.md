@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guarantees* (ضمانتنامه بازگشت از سفر). A travel agency registers a request, the customer completes it (9 inquiries, then collateral from their own deposits), and a branch user reviews, approves, and issues the guarantee manually in Farangin. Three panels: bank (branch + admin, intranet), agency (DMZ), customer (DMZ).
 
-**Scope right now: backend only.** No UI work until the product owner explains it (D31).
+**Scope right now: backend plus the agency and customer panel UI in `ui/` (D57, D58; D57 supersedes D31).** The bank panel waits.
 
 ## Sources of truth, in order
 
@@ -96,6 +96,7 @@ ci/scan-dependencies.sh                  # Trivy scan of the runtime dependencie
 ./mvnw spring-boot:run                   # needs application.properties with real values
 cd ../deploy && docker compose up -d     # local Oracle Free only (needs deploy/.env); the app runs on the host
 java deploy/fake/FakeServices.java       # fake external services on :8089 (config: copy deploy/application.local.example.properties)
+cd ui && npm install && npm start        # the Angular UI on :4200, /api proxied to :8080 (ui/README.md); npm test; npm run e2e
 bash deploy/seed/seed-demo.sh           # demo requests in every status through the real API (needs the app, the fakes and deploy/oracle/seed_agency.sql)
 ```
 

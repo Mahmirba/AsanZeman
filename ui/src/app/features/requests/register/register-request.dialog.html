@@ -1,0 +1,124 @@
+<sbui-modal
+  [open]="open()"
+  size="lg"
+  ariaLabelledBy="register-title"
+  ariaDescribedBy="register-description"
+  closeAriaLabel="بستن"
+  (closed)="close()"
+>
+  <section class="modal-dialog">
+    <div class="modal-dialog__header">
+      <sbui-badge variant="primary" size="sm">درخواست جدید</sbui-badge>
+      <div class="stack">
+        <h2 id="register-title">ثبت درخواست ضمانت‌نامه بازگشت از سفر</h2>
+        <p id="register-description">
+          ابتدا مشتری را با کد ملی جستجو کنید، سپس شعبه، مبلغ و تاریخ سررسید را وارد کنید.
+        </p>
+      </div>
+    </div>
+
+    @if (result(); as done) {
+      <div class="modal-dialog__body">
+        <div class="customer-card" role="status">
+          <strong>درخواست ثبت شد.</strong>
+          <span>پیامک تکمیل درخواست برای مشتری ارسال شد.</span>
+          <span>کد رهگیری: <bdi>{{ done.trackingCode }}</bdi></span>
+        </div>
+      </div>
+      <div class="modal-dialog__actions">
+        <sbui-button type="button" variant="ghost" (click)="reset()">ثبت درخواست دیگر</sbui-button>
+        <sbui-button type="button" (click)="close()">بستن</sbui-button>
+      </div>
+    } @else {
+      <form class="modal-dialog__body stack" [formGroup]="form" (ngSubmit)="submit()" (click)="revealCalendar()" [attr.aria-busy]="submitting()" novalidate>
+        <div class="lookup-row">
+          <sbui-form-field controlId="reg-national-code" label="کد ملی مشتری" [required]="true" [error]="fieldError(form.controls.nationalCode)">
+            <sbui-input id="reg-national-code" formControlName="nationalCode" inputmode="numeric" autocomplete="off" [required]="true" [invalid]="!!fieldError(form.controls.nationalCode)" />
+          </sbui-form-field>
+          <sbui-button type="button" variant="secondary" [loading]="lookingUp()" [disabled]="lookingUp()" (click)="lookup()">
+            جستجوی مشتری
+          </sbui-button>
+        </div>
+        @if (lookupProblem()) {
+          <p class="problem" role="alert">{{ lookupProblem() }}</p>
+        }
+        @if (customer(); as found) {
+          <div class="customer-card" role="status">
+            <strong>{{ found.fullName }}</strong>
+            <span>شمارهٔ مشتری: <bdi>{{ found.cif }}</bdi></span>
+            <span>تاریخ تولد: <bdi>{{ found.birthDate }}</bdi></span>
+          </div>
+        }
+
+        <div class="field-grid">
+          <sbui-form-field controlId="reg-branch" label="شعبه" [required]="true" [error]="fieldError(form.controls.branchCode)">
+            <sbui-autocomplete
+              id="reg-branch"
+              formControlName="branchCode"
+              [search]="branchSearch"
+              [minQueryLength]="1"
+              placeholder="نام یا کد شعبه را بنویسید"
+              loadingText="در حال جستجو…"
+              emptyText="شعبه‌ای پیدا نشد"
+              errorText="دریافت شعبه‌ها ممکن نشد"
+              clearAriaLabel="پاک کردن شعبه"
+              [required]="true"
+              [invalid]="!!fieldError(form.controls.branchCode)"
+            />
+          </sbui-form-field>
+          <sbui-form-field controlId="reg-amount" label="مبلغ ضمانت‌نامه (ریال)" [required]="true" [error]="fieldError(form.controls.amount)">
+            <sbui-input id="reg-amount" appThousands formControlName="amount" inputmode="numeric" autocomplete="off" [required]="true" [invalid]="!!fieldError(form.controls.amount)" />
+          </sbui-form-field>
+          <sbui-form-field controlId="reg-due-date" label="تاریخ سررسید" [required]="true" [error]="fieldError(form.controls.dueDate)">
+            <sbui-date-picker id="reg-due-date" label="تاریخ سررسید" [hideLabel]="true" formControlName="dueDate" calendar="persian" locale="fa" [min]="today" [invalid]="!!fieldError(form.controls.dueDate)" />
+          </sbui-form-field>
+        </div>
+
+        <h3 class="section-title">همراهان</h3>
+        <div class="stack" formArrayName="companions">
+          @for (group of companions.controls; track group; let i = $index) {
+            <fieldset class="companion" [formGroupName]="i">
+              <legend>همراه {{ i + 1 }}</legend>
+              <div class="field-grid">
+                <sbui-form-field [controlId]="'c' + i + '-name'" label="نام و نام خانوادگی" [required]="true" [error]="fieldError(group.controls.fullName)">
+                  <sbui-input [id]="'c' + i + '-name'" formControlName="fullName" [required]="true" [invalid]="!!fieldError(group.controls.fullName)" />
+                </sbui-form-field>
+                <sbui-form-field [controlId]="'c' + i + '-code'" label="کد ملی" [required]="true" [error]="fieldError(group.controls.nationalCode)">
+                  <sbui-input [id]="'c' + i + '-code'" formControlName="nationalCode" inputmode="numeric" autocomplete="off" [required]="true" [invalid]="!!fieldError(group.controls.nationalCode)" />
+                </sbui-form-field>
+                <sbui-form-field [controlId]="'c' + i + '-birth'" label="تاریخ تولد" [required]="true" [error]="fieldError(group.controls.birthDate)">
+                  <sbui-date-picker [id]="'c' + i + '-birth'" label="تاریخ تولد" [hideLabel]="true" formControlName="birthDate" calendar="persian" locale="fa" [max]="today" [invalid]="!!fieldError(group.controls.birthDate)" />
+                </sbui-form-field>
+                <sbui-form-field [controlId]="'c' + i + '-passport'" label="شمارهٔ گذرنامه" [required]="true" [error]="fieldError(group.controls.passportNumber)">
+                  <sbui-input [id]="'c' + i + '-passport'" formControlName="passportNumber" autocomplete="off" [required]="true" [invalid]="!!fieldError(group.controls.passportNumber)" />
+                </sbui-form-field>
+              </div>
+              <div>
+                <sbui-button type="button" variant="ghost" size="sm" (click)="removeCompanion(i)">
+                  <sbui-icon name="trash" size="sm" />
+                  حذف همراه
+                </sbui-button>
+              </div>
+            </fieldset>
+          }
+        </div>
+        @if (companionCount() < maxCompanions) {
+          <div>
+            <sbui-button type="button" variant="secondary" size="sm" (click)="addCompanion()">
+              <sbui-icon name="plus" size="sm" />
+              افزودن همراه
+            </sbui-button>
+          </div>
+        }
+
+        @if (submitProblem()) {
+          <p class="problem" role="alert">{{ submitProblem() }}</p>
+        }
+      </form>
+      <div class="modal-dialog__actions">
+        <sbui-button type="button" variant="ghost" (click)="close()">انصراف</sbui-button>
+        <sbui-button type="button" [loading]="submitting()" [disabled]="submitting()" (click)="submit()">ثبت درخواست</sbui-button>
+      </div>
+    }
+  </section>
+</sbui-modal>

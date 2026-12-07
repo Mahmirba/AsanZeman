@@ -1,0 +1,113 @@
+<div class="app-shell" [class.app-shell--sidebar-collapsed]="sidebarCollapsed()" [class.app-shell--mobile-open]="mobileNavigationOpen()">
+  <button class="app-shell__backdrop" type="button" aria-label="بستن منوی اصلی" (click)="closeMobileNavigation()"></button>
+  <aside id="application-navigation" class="app-shell__sidebar" aria-label="منوی اصلی" [attr.role]="mobileNavigationOpen() ? 'dialog' : null" [attr.aria-modal]="mobileNavigationOpen() ? true : null" [cdkTrapFocus]="mobileNavigationOpen()" [cdkTrapFocusAutoCapture]="mobileNavigationOpen()">
+    <div class="app-shell__brand-row">
+      <button class="app-shell__mobile-close" type="button" aria-label="بستن منوی اصلی" (click)="closeMobileNavigation()"><sbui-icon name="x" /></button>
+      <a class="app-shell__brand" [routerLink]="homePath()" [attr.aria-label]="product.name" (click)="closeMobileNavigation()">
+        <img class="app-shell__logo app-shell__logo--full" src="/assets/organization-logo.png" alt="" width="171" height="55" aria-hidden="true" />
+        <img class="app-shell__logo app-shell__logo--thumbnail" src="/assets/saman-logo-thumbnail.png" alt="" width="44" height="44" aria-hidden="true" />
+      </a>
+    </div>
+
+    <nav class="app-shell__nav" aria-label="ناوبری اصلی">
+      <p class="app-shell__section-label">فهرست</p>
+      @for (item of navigation; track item.label) {
+        @if (item.children?.length) {
+        <button
+          class="app-shell__nav-link app-shell__nav-link--parent"
+          type="button"
+          [attr.aria-label]="item.label"
+          [attr.title]="sidebarCollapsed() ? item.label : null"
+          [attr.aria-expanded]="(!desktopNavigation() || !sidebarCollapsed()) && expandedNavigation() === item.label"
+          (click)="toggleSubmenu(item.label)"
+        >
+          <sbui-icon [name]="item.icon ?? 'layers'" size="sm" />
+          <span class="app-shell__nav-text">{{ item.label }}</span>
+          <sbui-icon class="app-shell__submenu-arrow" name="chevron-left" size="sm" />
+        </button>
+        @if (expandedNavigation() === item.label) {
+          <div class="app-shell__submenu">
+          @for (child of item.children; track child.label) {
+          <a
+            class="app-shell__nav-link app-shell__nav-link--child"
+            [routerLink]="child.path"
+            routerLinkActive="app-shell__nav-link--active" ariaCurrentWhenActive="page"
+            [routerLinkActiveOptions]="{ exact: child.exact ?? false }"
+            (click)="closeMobileNavigation()"
+          >
+            <sbui-icon [name]="child.icon ?? 'package'" size="sm" />
+            <span class="app-shell__nav-text">{{ child.label }}</span>
+          </a>
+          }
+          </div>
+        }
+        } @else {
+        <a
+          class="app-shell__nav-link"
+          [attr.aria-label]="item.label"
+          [attr.title]="sidebarCollapsed() ? item.label : null"
+          [routerLink]="item.path!"
+          routerLinkActive="app-shell__nav-link--active" ariaCurrentWhenActive="page"
+          [routerLinkActiveOptions]="{ exact: item.exact ?? false }"
+          (click)="closeMobileNavigation()"
+        >
+          <sbui-icon [name]="item.icon ?? 'package'" size="sm" />
+          <span class="app-shell__nav-text">{{ item.label }}</span>
+        </a>
+        }
+      }
+    </nav>
+  </aside>
+
+  <div class="app-shell__workspace" [attr.inert]="mobileNavigationOpen() ? '' : null">
+    <header class="app-shell__topbar">
+      <button class="app-shell__menu-button" type="button" [attr.aria-label]="desktopNavigation() ? (sidebarCollapsed() ? 'گسترش منوی اصلی' : 'جمع کردن منوی اصلی') : 'باز کردن منوی اصلی'" [attr.aria-expanded]="desktopNavigation() ? !sidebarCollapsed() : mobileNavigationOpen()" aria-controls="application-navigation" (click)="toggleNavigation()">
+        @if (mobileNavigationOpen()) {
+          <sbui-icon name="x" size="md" />
+        } @else {
+          <span class="app-shell__menu-glyph" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </span>
+        }
+      </button>
+      <div class="app-shell__heading">
+        <span class="app-shell__eyebrow">نام سامانه</span>
+        <strong>{{ systemName }}</strong>
+      </div>
+        <div class="app-shell__user">
+          <sbui-popover #profileMenu placement="block-end-end" (openChange)="focusProfileMenu($event)">
+            <sbui-button sbuiPopoverTrigger class="app-shell__profile-trigger" variant="ghost" size="lg" type="button" [ariaLabel]="'حساب کاربری ' + (agencyName())">
+              <sbui-avatar [initials]="userInitials() || 'م'" size="sm" />
+              <span class="app-shell__user-name">{{ agencyName() }}</span>
+              <sbui-icon class="app-shell__profile-chevron" name="chevron-left" size="sm" />
+            </sbui-button>
+            <div sbuiPopoverContent class="app-shell__profile-menu" role="group" aria-label="حساب کاربری">
+              <div class="app-shell__profile-identity">
+                <strong>{{ agencyName() }}</strong>
+                @if (agencyCode(); as code) {
+                  <bdi>کد آژانس: {{ code }}</bdi>
+                }
+                @if (isCustomer()) {
+                  <bdi>کد ملی: {{ currentUser()?.displayName }}</bdi>
+                }
+              </div>
+              @if (currentUser()) {
+              <sbui-button #profileLogout variant="ghost" [fullWidth]="true" type="button" (click)="profileMenu.close(); logout()">
+                <sbui-icon name="chevron-right" size="sm" />
+                خروج از حساب کاربری
+              </sbui-button>
+              } @else {
+              <sbui-button #profileLogout variant="ghost" [fullWidth]="true" type="button" routerLink="/login" (click)="profileMenu.close()">
+                ورود به حساب کاربری
+              </sbui-button>
+              }
+            </div>
+          </sbui-popover>
+        </div>
+    </header>
+
+    <router-outlet />
+  </div>
+</div>

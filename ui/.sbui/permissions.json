@@ -1,0 +1,21 @@
+{
+  "resources": [
+    {
+      "actions": [
+        "create",
+        "delete",
+        "export",
+        "update",
+        "view"
+      ],
+      "resource": "master-data"
+    },
+    {
+      "actions": [
+        "admin"
+      ],
+      "resource": "system"
+    }
+  ],
+  "schemaVersion": "1.0"
+}
