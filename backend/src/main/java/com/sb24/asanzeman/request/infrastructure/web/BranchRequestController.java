@@ -4,6 +4,7 @@ import com.sb24.asanzeman.request.domain.model.BranchUser;
 import com.sb24.asanzeman.request.domain.port.in.BranchCommand;
 import com.sb24.asanzeman.request.domain.port.in.BranchQueryUseCase;
 import com.sb24.asanzeman.request.domain.port.in.BranchReviewUseCase;
+import com.sb24.asanzeman.shared.web.BankApi;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -35,6 +36,7 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
  * branch come from the access token ({@code uid}, {@code sub}, {@code branch_code}), never from the request. Every
  * action runs in one short transaction under the request's row lock; the ownership lock between calls is in the data.
  */
+@BankApi
 @RestController
 @RequestMapping("/api/branch")
 @PreAuthorize("hasAnyRole('BRANCH','ADMIN')")

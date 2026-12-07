@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "newProjectRoot": "projects",
   "projects": {
-    "asanzeman-ui": {
+    "public": {
       "architect": {
         "build": {
           "builder": "@angular/build:application",
@@ -21,7 +21,7 @@
             "assets": [
               {
                 "glob": "favicon.ico",
-                "input": "src",
+                "input": "projects/public/src",
                 "output": "/"
               },
               {
@@ -30,26 +30,27 @@
                 "output": "assets"
               }
             ],
-            "browser": "src/main.ts",
-            "index": "src/index.html",
-            "outputPath": "dist",
+            "browser": "projects/public/src/main.ts",
+            "index": "projects/public/src/index.html",
+            "outputPath": "dist/public",
             "styles": [
-              "src/styles.css"
+              "projects/shared/styles.css"
             ],
-            "tsConfig": "tsconfig.app.json"
+            "tsConfig": "projects/public/tsconfig.app.json"
           }
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "port": 4200
           },
           "configurations": {
             "development": {
-              "buildTarget": "asanzeman-ui:build:development"
+              "buildTarget": "public:build:development"
             },
             "production": {
-              "buildTarget": "asanzeman-ui:build:production"
+              "buildTarget": "public:build:production"
             }
           },
           "defaultConfiguration": "development"
@@ -57,17 +58,89 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "tsconfig.spec.json",
+            "tsConfig": "projects/public/tsconfig.spec.json",
             "runner": "vitest",
             "runnerConfig": "vitest.config.ts",
-            "buildTarget": "asanzeman-ui:build:development"
+            "buildTarget": "public:build:development",
+            "include": [
+              "**/*.spec.ts",
+              "../../shared/src/**/*.spec.ts"
+            ]
           }
         }
       },
       "prefix": "app",
       "projectType": "application",
-      "root": "",
-      "sourceRoot": "src"
+      "root": "projects/public",
+      "sourceRoot": "projects/public/src"
+    },
+    "bank": {
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "configurations": {
+            "development": {
+              "extractLicenses": false,
+              "optimization": false,
+              "sourceMap": true
+            },
+            "production": {
+              "outputHashing": "all"
+            }
+          },
+          "defaultConfiguration": "production",
+          "options": {
+            "assets": [
+              {
+                "glob": "favicon.ico",
+                "input": "projects/bank/src",
+                "output": "/"
+              },
+              {
+                "glob": "**/*",
+                "input": "node_modules/@sbui/foundation/assets",
+                "output": "assets"
+              }
+            ],
+            "browser": "projects/bank/src/main.ts",
+            "index": "projects/bank/src/index.html",
+            "outputPath": "dist/bank",
+            "styles": [
+              "projects/shared/styles.css"
+            ],
+            "tsConfig": "projects/bank/tsconfig.app.json"
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "proxyConfig": "proxy.conf.json",
+            "port": 4300
+          },
+          "configurations": {
+            "development": {
+              "buildTarget": "bank:build:development"
+            },
+            "production": {
+              "buildTarget": "bank:build:production"
+            }
+          },
+          "defaultConfiguration": "development"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/bank/tsconfig.spec.json",
+            "runner": "vitest",
+            "runnerConfig": "vitest.config.ts",
+            "buildTarget": "bank:build:development"
+          }
+        }
+      },
+      "prefix": "app",
+      "projectType": "application",
+      "root": "projects/bank",
+      "sourceRoot": "projects/bank/src"
     }
   },
   "version": 1,

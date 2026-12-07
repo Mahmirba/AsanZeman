@@ -189,6 +189,20 @@ class TokenServiceTest {
     }
 
     @Test
+    void anotherPartsSessionIsRefusedAndLeftUnmarked() {
+        // a BRANCH session presented to the public part (D59)
+        when(store.findByHash(RefreshTokens.hash("t"))).thenReturn(
+                Optional.of(stored("t", null, null, NOW.plusSeconds(100))));
+
+        assertThatThrownBy(() -> service.refresh("t", java.util.EnumSet.of(Role.AGENCY), CLIENT))
+                .isInstanceOf(InvalidSessionException.class);
+
+        verify(store, never()).markUsed(any(), any());
+        verify(store, never()).revokeFamily(any(), any());
+        verifyNoInteractions(audit);
+    }
+
+    @Test
     void anExpiredTokenIsInvalid() {
         when(store.findByHash(RefreshTokens.hash("t"))).thenReturn(Optional.of(stored("t", null, null, NOW)));
 

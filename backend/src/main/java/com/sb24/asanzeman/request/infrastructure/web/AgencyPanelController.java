@@ -7,6 +7,7 @@ import com.sb24.asanzeman.request.domain.port.in.CustomerLookupResult;
 import com.sb24.asanzeman.request.domain.port.in.ListBranchesUseCase;
 import com.sb24.asanzeman.request.domain.port.in.LookupCustomerUseCase;
 import com.sb24.asanzeman.shared.model.JalaliDate;
+import com.sb24.asanzeman.shared.web.PublicApi;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * The small calls behind the agency panel's pages: who is logged in, the branch list and the customer search of the
  * registration form (SRS UC-AZS-8). AGENCY sessions only.
  */
+@PublicApi
 @RestController
 @RequestMapping("/api/agency")
 @PreAuthorize("hasRole('AGENCY')")

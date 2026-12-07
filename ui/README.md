@@ -1,9 +1,16 @@
 # AsanZeman UI
 
 The Angular 22 front end of AsanZeman (آسان ضمان). It was generated with the **sbui** design system and is built
-only from its public `@sbui/*` packages (never deep imports, never copied library code). Decisions **D57** and **D58** in
-`../plan.md`: the UI starts with the **agency panel**, the **customer panel** is a second set of routes in the same app
-(`/customer`), and the bank panel comes later.
+only from its public `@sbui/*` packages (never deep imports, never copied library code). Decisions **D57**, **D58** and **D59** in `../plan.md`.
+
+The workspace holds **two apps** that build and deploy on their own (D59), because the bank panel is intranet-only and the
+other two are reached from the DMZ:
+
+| Project | What | Dev server |
+|---|---|---|
+| `projects/public` | the **agency panel** and the **customer panel** (`/customer`), one app with separate sign-in pages | `:4200` |
+| `projects/bank` | the **bank panel**: branch users and admins | `:4300` |
+| `projects/shared` | helpers both use, imported as `@asanzeman/shared/...`: dates, amounts, errors, the API types, the styles | - |
 
 ## Run
 
@@ -11,10 +18,11 @@ The backend (`:8080`), Oracle and the fake bank services must be running (see `.
 
 ```bash
 npm install
-npm start            # http://localhost:4200 - /api is proxied to the backend (proxy.conf.json), so no CORS change
-npm test             # unit and rendered-component tests (Vitest)
-npm run build
-npm run api:types    # regenerate src/app/api/schema.ts from ../docs/api/openapi.yaml
+npm start            # the public app on http://localhost:4200 - /api is proxied to the backend (proxy.conf.json), so no CORS change
+npm run start:bank   # the bank app on http://localhost:4300
+npm test             # unit and rendered-component tests of both apps (Vitest)
+npm run build        # both apps, to dist/public and dist/bank
+npm run api:types    # regenerate projects/shared/src/api/schema.ts from ../docs/api/openapi.yaml
 npm run e2e          # real-browser checks of the agency flow (needs the whole stack and Edge or Chrome)
 ```
 
@@ -55,7 +63,7 @@ sent to their own.
 - **Persian only**: no English word in anything a user reads. The grid library falls back to English labels it is not
   given, so every grid label is set in `requests.page.ts`. Data from the bank's services is shown as it comes.
 - **Add and view in modals**: opening or adding from a grid never leaves the list (`register-request.dialog.ts`,
-  `request-details.dialog.ts`); the dialogs use the `modal-dialog` blocks in `src/styles.css` (header, scrolling body,
+  `request-details.dialog.ts`); the dialogs use the `modal-dialog` blocks in `projects/shared/styles.css` (header, scrolling body,
   fixed buttons).
 - **Dates**: the sbui date picker reports `{ iso, display }`, not a string; use `shared/day.ts` (`pickedDay`). Days go
   to the API as Jalali `yyyy/MM/dd` (`shared/jalali.ts`).
@@ -68,7 +76,7 @@ sent to their own.
 
 ## Known gaps
 
-- **ARcaptcha**: `src/app/features/authentication/arcaptcha.ts` sends a fixed development token, which the fake
+- **ARcaptcha**: `projects/shared/src/auth/arcaptcha.ts` sends a fixed development token, which the fake
   backend accepts. Production needs the bank's ARcaptcha widget and the site key for the agency panel.
 - A customer who comes back to a request after the inquiries passed starts them again (a passed inquiry is reused for an hour): the deposits are only offered after a passing run, so the panel does not read them speculatively.
 - The file export is built by the backend (its column titles and file format are the backend's).

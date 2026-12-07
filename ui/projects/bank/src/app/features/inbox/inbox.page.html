@@ -1,0 +1,61 @@
+<main class="page">
+  <sbui-page-header
+    title="کارتابل شعبه"
+    description="درخواست‌هایی که منتظر شعبه‌اند، در حال بررسی یا اقدام‌اند؛ با فیلترها هر درخواستی را جستجو کنید."
+    ariaLabel="مسیر صفحه"
+    [items]="breadcrumbs"
+  />
+
+  <sbui-my-grid
+    title="درخواست‌ها"
+    [columns]="columns"
+    [rowId]="rowId"
+    [dataSource]="dataSource"
+    [filters]="applied()"
+    [labels]="labels"
+    [searchable]="false"
+    [filtersEnabled]="true"
+    [selectable]="false"
+    [exportable]="true"
+    [csvExport]="csvExport"
+    [rowActions]="rowActions"
+    [showTotalCount]="true"
+    (applyFilters)="apply()"
+    (resetFilters)="reset()"
+  >
+    <div sbuiMyGridFilters class="stack">
+      <div class="field-grid">
+        <sbui-form-field controlId="flt-status" label="وضعیت">
+          <sbui-select id="flt-status" placeholder="کارتابل (منتظر، در حال بررسی و اقدام)" [options]="statusOptions" [ngModel]="draft().status || null" (ngModelChange)="setFilter('status', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-tracking" label="کد رهگیری">
+          <sbui-input id="flt-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-national-code" label="کد ملی مشتری">
+          <sbui-input id="flt-national-code" inputmode="numeric" autocomplete="off" [ngModel]="draft().nationalCode" (ngModelChange)="setFilter('nationalCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-customer-number" label="شمارهٔ مشتری">
+          <sbui-input id="flt-customer-number" inputmode="numeric" autocomplete="off" [ngModel]="draft().customerNumber" (ngModelChange)="setFilter('customerNumber', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-from" label="ثبت از تاریخ">
+          <sbui-date-picker id="flt-from" label="ثبت از تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setDate('registeredFrom', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="flt-to" label="ثبت تا تاریخ">
+          <sbui-date-picker id="flt-to" label="ثبت تا تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredTo" (ngModelChange)="setDate('registeredTo', $event)" />
+        </sbui-form-field>
+      </div>
+      @if (filterProblem()) {
+        <p class="problem" role="alert">{{ filterProblem() }}</p>
+      }
+    </div>
+  </sbui-my-grid>
+
+  @if (exporting()) {
+    <p role="status">در حال ساخت فایل…</p>
+  }
+  @if (exportProblem()) {
+    <p class="problem" role="alert">{{ exportProblem() }}</p>
+  }
+
+  <app-review-dialog [requestId]="reviewId()" (closed)="closeReview()" (changed)="changed()" />
+</main>

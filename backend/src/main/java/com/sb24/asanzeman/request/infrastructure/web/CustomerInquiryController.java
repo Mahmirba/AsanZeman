@@ -1,6 +1,7 @@
 package com.sb24.asanzeman.request.infrastructure.web;
 
 import com.sb24.asanzeman.request.domain.port.in.CustomerInquiryUseCase;
+import com.sb24.asanzeman.shared.web.PublicApi;
 import java.util.UUID;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpStatus;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * panel polls it. A slow service cannot push the page past the proxy's HTTP timeout. Only a CUSTOMER session may call
  * it, and only for the customer's own requests (the token's {@code sub} is the national code).
  */
+@PublicApi
 @RestController
 @RequestMapping("/api/customer/requests/{requestId}/inquiries")
 @PreAuthorize("hasRole('CUSTOMER')")

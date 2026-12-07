@@ -6,6 +6,7 @@ import com.sb24.asanzeman.request.domain.model.AgencyData;
 import com.sb24.asanzeman.request.domain.model.ReasonData;
 import com.sb24.asanzeman.request.domain.port.in.AdminActor;
 import com.sb24.asanzeman.request.domain.port.in.AdminReferenceUseCase;
+import com.sb24.asanzeman.shared.web.BankApi;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
  * The admin's agencies and rejection reasons. The admin is taken from the access token. The values are checked when the
  * body is turned into {@link AgencyData} or {@link ReasonData}, so a bad value is a 400 before anything is saved.
  */
+@BankApi
 @RestController
 @RequestMapping("/api/admin")
 @PreAuthorize("hasRole('ADMIN')")
