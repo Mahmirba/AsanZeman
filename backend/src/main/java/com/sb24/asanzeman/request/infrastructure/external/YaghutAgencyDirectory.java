@@ -40,6 +40,6 @@ public class YaghutAgencyDirectory implements AgencyDirectoryPort {
             }
             throw new TemporarilyUnavailableException(SERVICE, e);
         }
-        return Optional.of(new AgencyProfile(nationalId, c.cif(), c.fullName(), c.address(), c.phone()));
+        return Optional.of(new AgencyProfile(nationalId, c.cif(), c.fullName(), c.address(), c.mobile()));
     }
 }

@@ -27,13 +27,12 @@ public interface AdminReferenceUseCase {
 
     /**
      * «ثبت» (step 6): looks the agency up again, so what is stored is what Yaghut says, gives it the next agency code,
-     * and stores it switched on.
+     * and stores it switched on, with Yaghut's contact number (D63).
      *
-     * @param mobile the number told about revocations, or {@code null}
      * @throws com.sb24.asanzeman.request.domain.model.AgencyDuplicateException this national ID or customer number is
      *         already an agency
      */
-    AdminAgency registerAgency(AdminActor actor, String nationalId, String mobile);
+    AdminAgency registerAgency(AdminActor actor, String nationalId);
 
     /**
      * @throws com.sb24.asanzeman.request.domain.model.AdminItemNotFoundException no such agency

@@ -32,9 +32,10 @@ CREATE TABLE azs.branch (
 CREATE INDEX azs.ix_branch_parent ON azs.branch (parent_branch);
 
 -- AZS.agency - travel agencies allowed to register requests; cif = login identity (D35).
--- mobile: the number told about revocations (optional; an agency without one is not sent SMS).
--- national_id, address, phone: the agency as Yaghut knows it (D61, SRS UC-AZS-7); NULL for an agency defined
--- without the lookup.
+-- mobile: the contact number («شماره تماس»), Yaghut's customerDetailInfo mobile (D63); it may be a landline, and only
+-- a 09xxxxxxxxx number is told about revocations by SMS.
+-- national_id, address: the agency as Yaghut knows it (D61, SRS UC-AZS-7); NULL for an agency defined without the
+-- lookup.
 CREATE TABLE azs.agency (
     id          RAW(16)            DEFAULT SYS_GUID() NOT NULL,
     cif         VARCHAR2(20 CHAR)  NOT NULL,
@@ -46,10 +47,9 @@ CREATE TABLE azs.agency (
     updated_at  TIMESTAMP(6)       DEFAULT SYSTIMESTAMP NOT NULL,
     created_by  VARCHAR2(100 CHAR),
     updated_by  VARCHAR2(100 CHAR),
-    mobile      VARCHAR2(11 CHAR),
+    mobile      VARCHAR2(30 CHAR),
     national_id VARCHAR2(11 CHAR),
     address     VARCHAR2(500 CHAR),
-    phone       VARCHAR2(30 CHAR),
     CONSTRAINT pk_agency PRIMARY KEY (id),
     CONSTRAINT ux_agency_cif UNIQUE (cif),
     CONSTRAINT ux_agency_code UNIQUE (code),

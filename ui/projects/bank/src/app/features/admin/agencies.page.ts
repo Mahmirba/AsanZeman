@@ -9,16 +9,15 @@ import { map } from 'rxjs';
 import { problemDetail } from '@asanzeman/shared/problem';
 import { AdminAgency, AdminAgencyProfile, AdminApi } from '../../api/admin.api';
 import { gridLabels } from '../grid-labels';
-import { AgencyDraft, agencyBody, agencyDraft, matching, nationalIdOf, pageOf, registrationBody, toggleTexts, toggledAgency } from './admin.model';
+import { AgencyDraft, agencyBody, agencyDraft, matching, nationalIdOf, pageOf, toggleTexts, toggledAgency } from './admin.model';
 
 export const agencyColumns: readonly MyGridColumn<AdminAgency>[] = [
   { id: 'cif', header: 'شمارهٔ مشتری', value: (row) => row.cif ?? '', width: '9rem' },
   { id: 'name', header: 'نام آژانس', value: (row) => row.name ?? '' },
   { id: 'address', header: 'آدرس', value: (row) => row.address ?? '' },
   { id: 'code', header: 'کد آژانس', value: (row) => row.code ?? '', width: '7rem' },
-  { id: 'phone', header: 'تلفن', value: (row) => row.phone ?? '', width: '9rem' },
+  { id: 'mobile', header: 'شماره تماس', value: (row) => row.mobile ?? '', width: '9rem' },
   { id: 'nationalId', header: 'شناسهٔ ملی', value: (row) => row.nationalId ?? '', width: '9rem' },
-  { id: 'mobile', header: 'موبایل', value: (row) => row.mobile ?? '', width: '9rem' },
   { id: 'createdBy', header: 'ایجادکننده', value: (row) => row.createdBy ?? '', width: '9rem' },
   { id: 'createdAt', header: 'تاریخ ایجاد', value: (row) => row.createdAtJalali ?? '', width: '11rem' },
   { id: 'active', header: 'وضعیت', value: (row) => (row.active ? 'فعال' : 'غیرفعال'), width: '7rem' },
@@ -59,10 +58,9 @@ export class AgenciesPage {
   readonly done = signal('');
   readonly failed = signal('');
 
-  /** The «افزودن آژانس» form: the national ID searched for, what Yaghut found, and the optional mobile. */
+  /** The «افزودن آژانس» form: the national ID searched for and what Yaghut found, contact number included (D63). */
   readonly registerOpen = signal(false);
   readonly nationalId = signal('');
-  readonly registerMobile = signal('');
   readonly found = signal<AdminAgencyProfile | null>(null);
   readonly searching = signal(false);
 
@@ -84,14 +82,13 @@ export class AgenciesPage {
   readonly dataSource: MyGridDataSource<AdminAgency, Record<string, never>> = (query) =>
     this.api
       .agencies()
-      .pipe(map((rows) => pageOf(matching(rows, query.search, (a) => [a.name, a.code, a.cif, a.mobile, a.nationalId, a.phone, a.address]), query.page, query.pageSize)));
+      .pipe(map((rows) => pageOf(matching(rows, query.search, (a) => [a.name, a.code, a.cif, a.mobile, a.nationalId, a.address]), query.page, query.pageSize)));
 
   /** The agency being changed, with the code and the details from Yaghut the form only shows. */
   readonly editing = signal<AdminAgency | null>(null);
 
   startRegister(): void {
     this.nationalId.set('');
-    this.registerMobile.set('');
     this.found.set(null);
     this.clearAlerts();
     this.registerOpen.set(true);
@@ -101,10 +98,6 @@ export class AgenciesPage {
   setNationalId(value: string | null | undefined): void {
     this.nationalId.set(value ?? '');
     this.found.set(null);
-  }
-
-  setRegisterMobile(value: string | null | undefined): void {
-    this.registerMobile.set(value ?? '');
   }
 
   /** «جستجو» (UC-AZS-7, step 4). */
@@ -134,14 +127,9 @@ export class AgenciesPage {
   register(): void {
     const profile = this.found();
     if (!profile?.nationalId || this.saving()) return;
-    const body = registrationBody(profile.nationalId, this.registerMobile());
-    if (typeof body === 'string') {
-      this.problem.set(body);
-      return;
-    }
     this.problem.set('');
     this.saving.set(true);
-    this.api.registerAgency(body).subscribe({
+    this.api.registerAgency({ nationalId: profile.nationalId }).subscribe({
       next: (agency) => {
         this.saving.set(false);
         this.registerOpen.set(false);

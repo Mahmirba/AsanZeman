@@ -1579,7 +1579,7 @@ export interface paths {
         put?: never;
         /**
          * «ثبت»: register the agency Yaghut knows under this national ID, with the next agency code (D61, audited)
-         * @description The agency is looked up again on the technical account, so what is stored is what Yaghut says, and it gets the next free 4-digit code. 400 for a bad national ID or mobile, or `admin.agency-not-customer` when Yaghut does not know it; 409 `admin.agency-duplicate` when the national ID or customer number is already an agency; 503 when Yaghut cannot answer.
+         * @description The agency is looked up again on the technical account, so what is stored is what Yaghut says, including its contact number (Yaghut's mobile, D63), and it gets the next free 4-digit code. 400 for a bad national ID, or `admin.agency-not-customer` when Yaghut does not know it; 409 `admin.agency-duplicate` when the national ID or customer number is already an agency; 503 when Yaghut cannot answer.
          */
         post: {
             parameters: {
@@ -1665,7 +1665,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Change an agency, or switch it off with active=false (audited). The code and the national ID, address and phone from Yaghut are kept; a code in the body is ignored. */
+        /** Change an agency, or switch it off with active=false (audited). The code and the contact number, national ID and address from Yaghut are kept (D63); a code in the body is ignored. */
         put: {
             parameters: {
                 query?: never;
@@ -1982,8 +1982,6 @@ export interface components {
         AdminAgencyRegistration: {
             /** @description 10 or 11 digits; Persian and Arabic digits are accepted */
             nationalId: string;
-            /** @description Told about revocations by SMS; optional */
-            mobile?: string | null;
         };
         AdminAgencyProfile: {
             nationalId?: string;
@@ -1991,7 +1989,8 @@ export interface components {
             cif?: string;
             name?: string;
             address?: string | null;
-            phone?: string | null;
+            /** @description «شماره تماس»: Yaghut's customerDetailInfo mobile (D63) */
+            mobile?: string | null;
         };
         AdminAgencyBody: {
             /** @description The Yaghut customer number the agency logs in with */
@@ -2001,8 +2000,6 @@ export interface components {
             name: string;
             /** @default true */
             active: boolean;
-            /** @description Told about revocations by SMS; optional */
-            mobile?: string | null;
         };
         AdminAgency: {
             /** Format: uuid */
@@ -2011,11 +2008,11 @@ export interface components {
             code?: string;
             name?: string;
             active?: boolean;
+            /** @description «شماره تماس»: Yaghut's mobile (D63); told about revocations by SMS when it is 09xxxxxxxxx */
             mobile?: string | null;
             /** @description null for an agency defined before D61 */
             nationalId?: string | null;
             address?: string | null;
-            phone?: string | null;
             /** @description The admin who entered it */
             createdBy?: string | null;
             /** @description When it was entered: yyyy/MM/dd HH:mm:ss, Tehran time */

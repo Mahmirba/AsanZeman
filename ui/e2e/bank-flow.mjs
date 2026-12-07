@@ -351,7 +351,8 @@ const agencyId = '1010000' + String(1000 + Math.floor(Math.random() * 9000)).sli
 await typeInto('#agency-national-id', agencyId);
 await clickText('sbui-modal .modal-dialog__body', 'جستجو', true);
 await sleep(1500);
-check('«جستجو» shows the agency Yaghut knows: name, address and phone', (await text()).includes('آژانس مسافرتی نمونه') && (await text()).includes('02188776655'));
+check('«جستجو» shows the agency Yaghut knows: name, address and contact number (its mobile, D63)', (await text()).includes('آژانس مسافرتی نمونه') && (await text()).includes('0912000' + agencyId.slice(7)));
+check('the register form asks for nothing but the national ID (D63)', !(await text()).includes('موبایل (اختیاری)'));
 await shot('b9c-agency-found');
 await clickText('sbui-modal .modal-dialog__actions', 'ثبت', true);
 await sleep(1500);

@@ -18,7 +18,7 @@ class AdminDataTest {
     }
 
     @Test
-    void anAgencyNeedsAValidCustomerNumberCodeNameAndMobile() {
+    void anAgencyNeedsAValidCustomerNumberCodeNameAndNationalId() {
         assertInvalid(() -> new AgencyData(null, "0042", "Sky", true, null));
         assertInvalid(() -> new AgencyData("", "0042", "Sky", true, null));
         assertInvalid(() -> new AgencyData("1".repeat(21), "0042", "Sky", true, null));
@@ -28,27 +28,27 @@ class AdminDataTest {
         assertInvalid(() -> new AgencyData("9001", "0042", null, true, null));
         assertInvalid(() -> new AgencyData("9001", "0042", " ", true, null));
         assertInvalid(() -> new AgencyData("9001", "0042", "x".repeat(201), true, null));
-        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, "9121234567"));
-        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, "0912123456"));
-        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "123456789", null, null));
-        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "101012345678", null, null));
-        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "1010123456x", null, null));
+        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, "0".repeat(31)));
+        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "123456789", null));
+        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "101012345678", null));
+        assertInvalid(() -> new AgencyData("9001", "0042", "Sky", true, null, "1010123456x", null));
     }
 
     @Test
     void anAgencyFromYaghutTakesItsProfileTheGivenCodeAndIsSwitchedOn() {
-        var profile = new AgencyProfile("10101234567", "9001", "Sky", "Tehran", "021");
+        var profile = new AgencyProfile("10101234567", "9001", "Sky", "Tehran", "02188776655");
 
-        assertThat(AgencyData.of(profile, "0007", "09121234567")).isEqualTo(new AgencyData("9001", "0007", "Sky",
-                true, "09121234567", "10101234567", "Tehran", "021"));
-        assertThat(new AgencyData("9001", "0042", "Sky", true, null, "0012345678", null, null).nationalId())
+        // Yaghut's mobile is the contact number, landline or not (D63)
+        assertThat(AgencyData.of(profile, "0007")).isEqualTo(new AgencyData("9001", "0007", "Sky", true,
+                "02188776655", "10101234567", "Tehran"));
+        assertThat(new AgencyData("9001", "0042", "Sky", true, null, "0012345678", null).nationalId())
                 .isEqualTo("0012345678");
         assertThat(new AgencyData("9001", "0042", "Sky", true, null).nationalId()).isNull();
     }
 
     @Test
     void theLimitsThemselvesAreAccepted() {
-        assertThat(new AgencyData("1".repeat(20), "0000", "x".repeat(200), true, null)).isNotNull();
+        assertThat(new AgencyData("1".repeat(20), "0000", "x".repeat(200), true, "0".repeat(30))).isNotNull();
         assertThat(new ReasonData("ISSUANCE", "x".repeat(500), true, 99999)).isNotNull();
         assertThat(new ReasonData("REVOCATION", "a", false, 0)).isNotNull();
     }

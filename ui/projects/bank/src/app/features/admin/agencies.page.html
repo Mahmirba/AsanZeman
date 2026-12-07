@@ -45,14 +45,9 @@
             <div><dt>شمارهٔ مشتری</dt><dd><bdi>{{ agency.cif }}</bdi></dd></div>
             <div><dt>نام آژانس</dt><dd>{{ agency.name }}</dd></div>
             <div><dt>آدرس</dt><dd>{{ agency.address || '—' }}</dd></div>
-            <div><dt>تلفن</dt><dd><bdi>{{ agency.phone || '—' }}</bdi></dd></div>
+            <div><dt>شماره تماس</dt><dd><bdi>{{ agency.mobile || '—' }}</bdi></dd></div>
             <div><dt>شناسهٔ ملی</dt><dd><bdi>{{ agency.nationalId }}</bdi></dd></div>
           </dl>
-          <div class="field-grid">
-            <sbui-form-field controlId="agency-register-mobile" label="موبایل (اختیاری)" description="برای پیامک ابطال ضمانت‌نامه">
-              <sbui-input id="agency-register-mobile" inputmode="numeric" dir="ltr" [ngModel]="registerMobile()" (ngModelChange)="setRegisterMobile($event)" />
-            </sbui-form-field>
-          </div>
           <sbui-alert variant="info">کد آژانس پس از ثبت به‌طور خودکار تخصیص داده می‌شود.</sbui-alert>
         }
       </div>
@@ -77,7 +72,7 @@
             <div><dt>کد آژانس</dt><dd><bdi>{{ agency.code }}</bdi></dd></div>
             <div><dt>شناسهٔ ملی</dt><dd><bdi>{{ agency.nationalId || '—' }}</bdi></dd></div>
             <div><dt>آدرس</dt><dd>{{ agency.address || '—' }}</dd></div>
-            <div><dt>تلفن</dt><dd><bdi>{{ agency.phone || '—' }}</bdi></dd></div>
+            <div><dt>شماره تماس</dt><dd><bdi>{{ agency.mobile || '—' }}</bdi></dd></div>
           </dl>
         }
         <div class="field-grid">
@@ -86,9 +81,6 @@
           </sbui-form-field>
           <sbui-form-field controlId="agency-cif" label="شمارهٔ مشتری (یاقوت)" [required]="true">
             <sbui-input id="agency-cif" inputmode="numeric" dir="ltr" [ngModel]="draft().cif" (ngModelChange)="set('cif', $event)" />
-          </sbui-form-field>
-          <sbui-form-field controlId="agency-mobile" label="موبایل (اختیاری)">
-            <sbui-input id="agency-mobile" inputmode="numeric" dir="ltr" [ngModel]="draft().mobile" (ngModelChange)="set('mobile', $event)" />
           </sbui-form-field>
         </div>
         <sbui-switch [ngModel]="draft().active" (ngModelChange)="set('active', $event)" ariaLabel="آژانس فعال است">آژانس فعال است</sbui-switch>

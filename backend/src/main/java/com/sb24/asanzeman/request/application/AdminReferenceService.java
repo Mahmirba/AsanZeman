@@ -68,9 +68,9 @@ public class AdminReferenceService implements AdminReferenceUseCase {
     }
 
     @Override
-    public AdminAgency registerAgency(AdminActor actor, String nationalId, String mobile) {
+    public AdminAgency registerAgency(AdminActor actor, String nationalId) {
         AgencyProfile profile = lookupAgency(nationalId);
-        AgencyData data = AgencyData.of(profile, reference.nextAgencyCode(), mobile);
+        AgencyData data = AgencyData.of(profile, reference.nextAgencyCode());
         UUID id = UUID.randomUUID();
         Instant now = clock.instant();
         reference.insertAgency(id, data, actor.name(), now);
@@ -82,9 +82,10 @@ public class AdminReferenceService implements AdminReferenceUseCase {
     public AdminAgency updateAgency(AdminActor actor, UUID id, AgencyData edit) {
         AdminAgency before = reference.findAgency(id).orElseThrow(AdminItemNotFoundException::new);
         AgencyData was = before.data();
-        // the code is the system's (D61), and the national ID, address and phone are Yaghut's: an edit keeps them
-        AgencyData after = new AgencyData(edit.cif(), was.code(), edit.name(), edit.active(), edit.mobile(),
-                was.nationalId(), was.address(), was.phone());
+        // the code is the system's (D61), and the contact number, national ID and address are Yaghut's: an edit keeps
+        // them (D63)
+        AgencyData after = new AgencyData(edit.cif(), was.code(), edit.name(), edit.active(), was.mobile(),
+                was.nationalId(), was.address());
         reference.updateAgency(id, after, actor.name(), clock.instant());
         record(actor, AGENCY, id, "UPDATE", was.toString(), after.toString());
         if (was.active() && !after.active()) {

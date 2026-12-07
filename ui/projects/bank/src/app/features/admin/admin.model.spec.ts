@@ -1,23 +1,20 @@
-import { agencyBody, agencyDraft, matching, nationalIdOf, pageOf, reasonBody, reasonDraft, registrationBody, toggledAgency, toggledReason } from './admin.model';
+import { agencyBody, agencyDraft, matching, nationalIdOf, pageOf, reasonBody, reasonDraft, toggledAgency, toggledReason } from './admin.model';
 
 describe('admin forms', () => {
   it('starts an agency form empty or from the agency', () => {
-    expect(agencyDraft(null)).toEqual({ cif: '', code: '', name: '', mobile: '', active: true });
+    expect(agencyDraft(null)).toEqual({ cif: '', code: '', name: '', active: true });
     expect(agencyDraft({ id: 'a', cif: '9001', code: '0042', name: 'Sky', mobile: null, active: false }).active).toBe(false);
   });
 
-  it('builds the agency body with Latin digits and an optional mobile', () => {
-    expect(agencyBody({ cif: ' ۹۰۰۱ ', code: '۰۰۴۲', name: ' Sky ', mobile: '', active: true }))
-      .toEqual({ cif: '9001', code: '0042', name: 'Sky', mobile: null, active: true });
-    expect(agencyBody({ cif: '9001', code: '0042', name: 'Sky', mobile: '09121234567', active: true }))
-      .toMatchObject({ mobile: '09121234567' });
+  it('builds the agency body with Latin digits and without the contact number, which is Yaghut\'s (D63)', () => {
+    expect(agencyBody({ cif: ' ۹۰۰۱ ', code: '۰۰۴۲', name: ' Sky ', active: true }))
+      .toEqual({ cif: '9001', code: '0042', name: 'Sky', active: true });
   });
 
   it('says what is wrong with an agency', () => {
-    const ok = { cif: '9001', code: '0042', name: 'Sky', mobile: '', active: true };
+    const ok = { cif: '9001', code: '0042', name: 'Sky', active: true };
     expect(agencyBody({ ...ok, cif: '' })).toContain('شمارهٔ مشتری');
     expect(agencyBody({ ...ok, name: ' ' })).toContain('نام آژانس');
-    expect(agencyBody({ ...ok, mobile: '0912' })).toContain('موبایل');
   });
 
   it('checks the national ID searched for, in Latin digits (D61)', () => {
@@ -26,12 +23,6 @@ describe('admin forms', () => {
     expect(nationalIdOf(' ')).toContain('وارد کنید');
     expect(nationalIdOf('123')).toContain('۱۰ یا ۱۱ رقم');
     expect(nationalIdOf('101012345678')).toContain('۱۰ یا ۱۱ رقم');
-  });
-
-  it('registers the agency found with an optional mobile', () => {
-    expect(registrationBody('10101234567', '')).toEqual({ nationalId: '10101234567', mobile: null });
-    expect(registrationBody('10101234567', '۰۹۱۲۱۲۳۴۵۶۷')).toEqual({ nationalId: '10101234567', mobile: '09121234567' });
-    expect(registrationBody('10101234567', '0912')).toContain('موبایل');
   });
 
   it('builds and checks a rejection reason', () => {
@@ -56,8 +47,8 @@ describe('admin forms', () => {
 
   it('switches an agency or a reason on and off, keeping the rest', () => {
     expect(toggledAgency({ id: 'a', cif: '9001', code: '0042', name: 'Sky', mobile: null, active: true }))
-      .toEqual({ cif: '9001', code: '0042', name: 'Sky', mobile: null, active: false });
-    expect(toggledAgency({ id: 'a', active: false })).toEqual({ cif: '', code: '', name: '', mobile: null, active: true });
+      .toEqual({ cif: '9001', code: '0042', name: 'Sky', active: false });
+    expect(toggledAgency({ id: 'a', active: false })).toEqual({ cif: '', code: '', name: '', active: true });
     expect(toggledReason({ id: 'r', kind: 'REVOCATION', text: 't', sortOrder: 3, active: false }))
       .toEqual({ kind: 'REVOCATION', text: 't', sortOrder: 3, active: true });
     expect(toggledReason({ id: 'r' })).toEqual({ kind: 'ISSUANCE', text: '', sortOrder: 0, active: true });
