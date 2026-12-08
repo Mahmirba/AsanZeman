@@ -123,7 +123,7 @@ public class AgencyRequestController {
         return RequestDetailsResponse.from(get.get(agency(jwt), id), messages);
     }
 
-    /** The agency's one «ثبت درخواست ابطال» action (4.2): cancel before «اقدام», revocation request after it. */
+    /** The agency's one action (4.2, D64): «انصراف» until the guarantee is issued, then a revocation request. */
     @PostMapping("/{id}/cancel")
     public CancelRequestResult cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             HttpServletRequest http) {

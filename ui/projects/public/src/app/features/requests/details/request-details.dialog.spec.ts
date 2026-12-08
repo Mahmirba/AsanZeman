@@ -92,7 +92,7 @@ describe('RequestDetailsDialog cancel and revoke', () => {
   it('offers a revocation for an issued request and a cancel for a pending one', () => {
     expect(setup({ details: () => of(issued) }).dialog.texts()?.button).toBe('ثبت درخواست ابطال');
     TestBed.resetTestingModule();
-    expect(setup({ details: () => of(pending) }).dialog.texts()?.button).toBe('لغو درخواست');
+    expect(setup({ details: () => of(pending) }).dialog.texts()?.button).toBe('ثبت درخواست انصراف');
   });
 
   it('asks first and closes the confirmation on dismiss', () => {

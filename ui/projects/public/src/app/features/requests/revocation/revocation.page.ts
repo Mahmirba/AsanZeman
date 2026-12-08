@@ -18,15 +18,16 @@ import {
   filterError,
 } from '../../../api/agency-requests.api';
 import { RequestDetailsDialog } from '../details/request-details.dialog';
-import { requestAction } from '../details/request-details.model';
+import { actionTexts, requestAction, type RequestAction } from '../details/request-details.model';
 import { gridLabels, requestColumns } from '../requests.page';
 
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'ثبت درخواست ابطال ضمانت‌نامه' }];
 
-/** The SRS question before «تایید و ارسال» (UC-AZS-11, step 4). */
+/** The question before «تایید و ارسال»: the SRS one for a revocation (UC-AZS-11, step 4), or the withdrawal's (D64). */
 export function revocationQuestion(row: RequestSummary): string {
-  const before = requestAction(row) === 'cancel' ? ' شعبه هنوز روی این درخواست اقدام نکرده است، پس درخواست لغو می‌شود.' : '';
-  return `آیا از ثبت درخواست ابطال ضمانت‌نامه به شماره ${row.trackingCode ?? ''} اطمینان دارید؟ پس از تایید، درخواست برای شعبهٔ مربوطه ارسال خواهد شد.${before}`;
+  return requestAction(row) === 'cancel'
+    ? `آیا از ثبت درخواست انصراف برای درخواست به شماره ${row.trackingCode ?? ''} اطمینان دارید؟ درخواست لغو می‌شود و برای مشتری پیامک ارسال خواهد شد.`
+    : `آیا از ثبت درخواست ابطال ضمانت‌نامه به شماره ${row.trackingCode ?? ''} اطمینان دارید؟ پس از تایید، درخواست برای شعبهٔ مربوطه ارسال خواهد شد.`;
 }
 
 /** What happened, as the agency should read it. */
@@ -37,8 +38,9 @@ export function outcomeText(result: CancelResult, row: RequestSummary): string {
 }
 
 /**
- * «ثبت درخواست ابطال ضمانت‌نامه» (SRS UC-AZS-11): the agency's issuance requests, each with «ثبت درخواست ابطال» while it
- * can still be cancelled or revoked (D11), and «مشاهده جزئیات». The server decides again under its row lock.
+ * «ثبت درخواست ابطال ضمانت‌نامه» (SRS UC-AZS-11): the agency's issuance requests, each with «ثبت درخواست انصراف» until
+ * it is issued, «ثبت درخواست ابطال» once it is, neither while the branch reviews it (D64), and «مشاهده جزئیات». The
+ * server decides again under its row lock.
  */
 @Component({
   selector: 'app-revocation-page',
@@ -67,20 +69,18 @@ export class RevocationPage {
     const row = this.asking();
     return row ? revocationQuestion(row) : '';
   });
+  /** The confirmation's title: the action being asked for. */
+  readonly askingTitle = computed(() => {
+    const action = this.asking() ? requestAction(this.asking()!) : null;
+    return action ? actionTexts[action].title : '';
+  });
   readonly working = signal(false);
   readonly done = signal('');
   readonly problem = signal('');
 
   readonly rowActions: readonly MyGridRowAction<RequestSummary>[] = [
-    {
-      id: 'revoke',
-      label: 'ثبت درخواست ابطال',
-      icon: 'refresh',
-      variant: 'ghost',
-      visible: (row) => requestAction(row) !== null,
-      ariaLabel: (row) => `ثبت درخواست ابطال برای ${row.trackingCode ?? ''}`,
-      handler: (row) => this.ask(row),
-    },
+    this.action('cancel', 'x'),
+    this.action('revoke', 'refresh'),
     {
       id: 'view',
       label: 'مشاهده جزئیات',
@@ -116,6 +116,19 @@ export class RevocationPage {
     this.applied.set({ ...emptyFilters });
   }
 
+  private action(action: Exclude<RequestAction, null>, icon: MyGridRowAction<RequestSummary>['icon']): MyGridRowAction<RequestSummary> {
+    const label = actionTexts[action].button;
+    return {
+      id: action,
+      label,
+      icon,
+      variant: 'ghost',
+      visible: (row) => requestAction(row) === action,
+      ariaLabel: (row) => `${label} برای ${row.trackingCode ?? ''}`,
+      handler: (row) => this.ask(row),
+    };
+  }
+
   ask(row: RequestSummary): void {
     this.done.set('');
     this.problem.set('');
@@ -142,7 +155,7 @@ export class RevocationPage {
       error: (error: unknown) => {
         this.working.set(false);
         this.asking.set(null);
-        this.problem.set(problemDetail(error) ?? 'ثبت درخواست ابطال ممکن نشد. بعداً دوباره تلاش کنید.');
+        this.problem.set(problemDetail(error) ?? 'ثبت درخواست ممکن نشد. بعداً دوباره تلاش کنید.');
         this.grid()?.reload();
       },
     });

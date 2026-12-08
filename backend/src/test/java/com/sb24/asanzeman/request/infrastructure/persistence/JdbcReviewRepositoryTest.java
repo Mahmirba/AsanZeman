@@ -159,9 +159,10 @@ class JdbcReviewRepositoryTest {
 
     @Test
     void aRevocationOfARequestSomeoneIsWorkingOnIsAlreadyHeldByThem() {
-        UUID issuance = request(1, RequestStatus.PENDING_BRANCH_REVIEW);
-        reviews.save(issuance, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "ali.b", T0, T0), T0);
+        // the adapter can store a revocation already held; since D64 only an issued guarantee gets one, held by nobody
+        UUID issuance = request(1, RequestStatus.ISSUED);
         var revocation = revocationOf(issuance, RequestStatus.UNDER_REVIEW, 2);
+        reviews.save(issuance, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "ali.b", T0, T0), T0);
         var lock = new ReviewLock(holder, "ali.b", T0.plusSeconds(5), T0.plusSeconds(5));
 
         reviews.insertRevocation(revocation, issuance, lock);

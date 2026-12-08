@@ -2,8 +2,9 @@ import type { BadgeVariant } from '@sbui/ui';
 import type { RequestSummary } from '../../../api/agency-requests.api';
 
 /**
- * What the agency can still do with a request (SRS 4.2, D11): `cancel` before the branch has acted,
- * `revoke` (a new REVOCATION request) once the branch is working on it or has issued it, and nothing otherwise.
+ * What the agency can still do with a request (SRS 4.2, D64): `cancel` («انصراف») until the guarantee is issued,
+ * also once the branch has approved it and is working on it; `revoke` (a new REVOCATION request) once it is issued;
+ * nothing while the branch is reviewing it, or once it is finished.
  * The server decides again under its row lock; this only decides which button to show.
  */
 export type RequestAction = 'cancel' | 'revoke' | null;
@@ -13,9 +14,8 @@ export function requestAction(request: Pick<RequestSummary, 'type' | 'status'>):
   switch (request.status) {
     case 'REGISTERED_AT_AGENCY':
     case 'PENDING_BRANCH_REVIEW':
-      return 'cancel';
-    case 'UNDER_REVIEW':
     case 'UNDER_ACTION':
+      return 'cancel';
     case 'ISSUED':
       return 'revoke';
     default:
@@ -25,10 +25,10 @@ export function requestAction(request: Pick<RequestSummary, 'type' | 'status'>):
 
 export const actionTexts = {
   cancel: {
-    button: 'لغو درخواست',
-    title: 'لغو درخواست',
+    button: 'ثبت درخواست انصراف',
+    title: 'ثبت درخواست انصراف',
     description: 'درخواست لغو می‌شود و برای مشتری پیامک ارسال می‌شود. این کار قابل بازگشت نیست.',
-    confirm: 'لغو درخواست',
+    confirm: 'ثبت درخواست انصراف',
   },
   revoke: {
     button: 'ثبت درخواست ابطال',

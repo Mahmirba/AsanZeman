@@ -39,16 +39,15 @@ class RevocationTest {
 
     // ---- asking for it --------------------------------------------------------------------------------------
 
-    @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"UNDER_REVIEW", "UNDER_ACTION", "ISSUED"})
-    void fromTheBranchStartedOnTheAgencysActionIsARevocation(RequestStatus status) {
-        assertThat(issuance(status).needsRevocation()).isTrue();
+    @Test
+    void onlyAnIssuedGuaranteeIsUndoneByARevocation() {
+        assertThat(issuance(RequestStatus.ISSUED).needsRevocation()).isTrue();
     }
 
     @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW", "REJECTED",
-            "CANCELLED", "REVOKED", "COMPLETED"})
-    void beforeItAndAfterTheEndThereIsNothingToRevoke(RequestStatus status) {
+    @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW", "UNDER_REVIEW",
+            "UNDER_ACTION", "REJECTED", "CANCELLED", "REVOKED", "COMPLETED"})
+    void beforeTheIssueAndAfterTheEndThereIsNothingToRevoke(RequestStatus status) {
         assertThat(issuance(status).needsRevocation()).isFalse();
         assertThatThrownBy(() -> issuance(status).requestRevocation(UUID.randomUUID(), CODE,
                 RequestStatus.PENDING_BRANCH_REVIEW, "Sky", T1)).isInstanceOf(RequestNotCancellableException.class);

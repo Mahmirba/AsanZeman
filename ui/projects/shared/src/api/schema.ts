@@ -655,13 +655,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * «ثبت درخواست ابطال»: cancel before «اقدام» (4.2, D11)
-         * @description Decided under the row lock. `REGISTERED_AT_AGENCY` or `PENDING_BRANCH_REVIEW` becomes `CANCELLED` and the
-         *     customer is sent an SMS (outcome `CANCELLED`). From `UNDER_REVIEW`, `UNDER_ACTION` or `ISSUED` a new
-         *     `REVOCATION` request is created with its own tracking code (outcome `REVOCATION_REQUESTED`; `requestId` is the
-         *     revocation's). It joins the branch queue, or goes straight to the user holding the issuance request (D17).
-         *     409s: `request.revocation-duplicate` (one is already open), `request.busy`, `request.not-cancellable`
-         *     (finished, or itself a revocation). 404 for an unknown or foreign request.
+         * «انصراف» until the guarantee is issued, then «ثبت درخواست ابطال» (4.2, D64)
+         * @description Decided under the row lock. `REGISTERED_AT_AGENCY`, `PENDING_BRANCH_REVIEW` or `UNDER_ACTION` becomes
+         *     `CANCELLED` («انصراف»; a branch user's hold is cleared) and the customer is sent an SMS (outcome `CANCELLED`).
+         *     `ISSUED` gets a new `REVOCATION` request with its own tracking code, in the branch queue (outcome
+         *     `REVOCATION_REQUESTED`; `requestId` is the revocation's). 409s: `request.under-review` (`UNDER_REVIEW`: the
+         *     agency waits for the branch), `request.revocation-duplicate` (one is already open), `request.busy`,
+         *     `request.not-cancellable` (finished, or itself a revocation). 404 for an unknown or foreign request.
          */
         post: {
             parameters: {
