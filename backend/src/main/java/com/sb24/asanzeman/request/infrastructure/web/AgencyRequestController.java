@@ -83,10 +83,10 @@ public class AgencyRequestController {
             @RequestParam(required = false) String nationalCode, @RequestParam(required = false) String customerNumber,
             @RequestParam(required = false) List<String> type, @RequestParam(required = false) String trackingCode,
             @RequestParam(required = false) String name, @RequestParam(required = false) String registeredFrom,
-            @RequestParam(required = false) String registeredTo, @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(required = false) String registeredTo, @RequestParam(required = false) List<String> status,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         var criteria = RequestFilters.of(agency(jwt), nationalCode, customerNumber, type, trackingCode, name,
-                registeredFrom, registeredTo);
+                registeredFrom, registeredTo, status);
         return RequestPageResponse.from(search.search(criteria, page, size), messages);
     }
 
@@ -96,10 +96,10 @@ public class AgencyRequestController {
             @RequestParam(required = false) String nationalCode, @RequestParam(required = false) String customerNumber,
             @RequestParam(required = false) List<String> type, @RequestParam(required = false) String trackingCode,
             @RequestParam(required = false) String name, @RequestParam(required = false) String registeredFrom,
-            @RequestParam(required = false) String registeredTo) {
+            @RequestParam(required = false) String registeredTo, @RequestParam(required = false) List<String> status) {
         // the filters are checked here, before the first byte is written, so a bad filter is a normal 400
         var criteria = RequestFilters.of(agency(jwt), nationalCode, customerNumber, type, trackingCode, name,
-                registeredFrom, registeredTo);
+                registeredFrom, registeredTo, status);
         StreamingResponseBody body = out -> {
             try (RequestCsvWriter csv = new RequestCsvWriter(out, messages)) {
                 search.export(criteria, page -> {
@@ -123,7 +123,7 @@ public class AgencyRequestController {
         return RequestDetailsResponse.from(get.get(agency(jwt), id), messages);
     }
 
-    /** The agency's one «ثبت درخواست ابطال» action (4.2): cancel before «اقدام», revocation request after it. */
+    /** The agency's one action (4.2, D64): «انصراف» until the guarantee is issued, then a revocation request. */
     @PostMapping("/{id}/cancel")
     public CancelRequestResult cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             HttpServletRequest http) {

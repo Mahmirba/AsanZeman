@@ -1,15 +1,18 @@
 import { actionTexts, requestAction, statusVariant } from './request-details.model';
 
 describe('requestAction', () => {
-  it('lets the agency cancel before the branch has acted', () => {
+  it('lets the agency withdraw a request until it is issued, also once the branch approved it (D64)', () => {
     expect(requestAction({ type: 'ISSUANCE', status: 'REGISTERED_AT_AGENCY' })).toBe('cancel');
     expect(requestAction({ type: 'ISSUANCE', status: 'PENDING_BRANCH_REVIEW' })).toBe('cancel');
+    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_ACTION' })).toBe('cancel');
   });
 
-  it('asks for a revocation once the branch is working on it or has issued it', () => {
-    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_REVIEW' })).toBe('revoke');
-    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_ACTION' })).toBe('revoke');
+  it('asks for a revocation only for an issued guarantee', () => {
     expect(requestAction({ type: 'ISSUANCE', status: 'ISSUED' })).toBe('revoke');
+  });
+
+  it('offers nothing while the branch is reviewing the request', () => {
+    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_REVIEW' })).toBeNull();
   });
 
   it('offers nothing for finished requests', () => {
@@ -31,6 +34,8 @@ describe('requestAction', () => {
 
 describe('actionTexts', () => {
   it('has Persian texts for both actions', () => {
+    expect(actionTexts.cancel.button).toBe('ثبت درخواست انصراف');
+    expect(actionTexts.revoke.button).toBe('ثبت درخواست ابطال');
     for (const action of ['cancel', 'revoke'] as const) {
       const text = actionTexts[action];
       expect(text.button).toBeTruthy();

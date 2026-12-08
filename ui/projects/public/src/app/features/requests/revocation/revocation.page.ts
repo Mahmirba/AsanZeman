@@ -25,8 +25,7 @@ export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژان
 
 /** The SRS question before «تایید و ارسال» (UC-AZS-11, step 4). */
 export function revocationQuestion(row: RequestSummary): string {
-  const before = requestAction(row) === 'cancel' ? ' شعبه هنوز روی این درخواست اقدام نکرده است، پس درخواست لغو می‌شود.' : '';
-  return `آیا از ثبت درخواست ابطال ضمانت‌نامه به شماره ${row.trackingCode ?? ''} اطمینان دارید؟ پس از تایید، درخواست برای شعبهٔ مربوطه ارسال خواهد شد.${before}`;
+  return `آیا از ثبت درخواست ابطال ضمانت‌نامه به شماره ${row.trackingCode ?? ''} اطمینان دارید؟ پس از تایید، درخواست برای شعبهٔ مربوطه ارسال خواهد شد.`;
 }
 
 /** What happened, as the agency should read it. */
@@ -37,8 +36,9 @@ export function outcomeText(result: CancelResult, row: RequestSummary): string {
 }
 
 /**
- * «ثبت درخواست ابطال ضمانت‌نامه» (SRS UC-AZS-11): the agency's issuance requests, each with «ثبت درخواست ابطال» while it
- * can still be cancelled or revoked (D11), and «مشاهده جزئیات». The server decides again under its row lock.
+ * «ثبت درخواست ابطال ضمانت‌نامه» (SRS UC-AZS-11): only the agency's issued guarantees (D64), each with «ثبت درخواست
+ * ابطال» (hidden once one is open or the guarantee is no longer issued) and «مشاهده جزئیات». A request that is not
+ * issued yet is withdrawn from its details («ثبت درخواست انصراف»). The server decides again under its row lock.
  */
 @Component({
   selector: 'app-revocation-page',
@@ -53,7 +53,7 @@ export class RevocationPage {
 
   readonly grid = viewChild(MyGridComponent);
   readonly columns = requestColumns.filter((c) => c.id !== 'type');
-  readonly labels = { ...gridLabels, emptyDescription: 'هنوز درخواست صدوری برای این آژانس ثبت نشده است.' };
+  readonly labels = { ...gridLabels, emptyDescription: 'هنوز ضمانت‌نامهٔ صادرشده‌ای برای این آژانس وجود ندارد.' };
   readonly breadcrumbs = breadcrumbs;
   readonly rowId = (row: RequestSummary): string => row.id ?? '';
 
@@ -77,7 +77,7 @@ export class RevocationPage {
       label: 'ثبت درخواست ابطال',
       icon: 'refresh',
       variant: 'ghost',
-      visible: (row) => requestAction(row) !== null,
+      visible: (row) => requestAction(row) === 'revoke',
       ariaLabel: (row) => `ثبت درخواست ابطال برای ${row.trackingCode ?? ''}`,
       handler: (row) => this.ask(row),
     },
@@ -93,7 +93,7 @@ export class RevocationPage {
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.list
-      .list({ ...query.filters, type: 'ISSUANCE' }, query.page, query.pageSize)
+      .list({ ...query.filters, type: 'ISSUANCE', status: 'ISSUED' }, query.page, query.pageSize)
       .pipe(map((page) => ({ rows: page.items ?? [], total: page.total ?? 0 })));
 
   setDate(key: 'registeredFrom' | 'registeredTo', value: unknown): void {

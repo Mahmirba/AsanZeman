@@ -166,7 +166,7 @@ describe('request details dialog (rendered)', () => {
     await settle(fixture);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).not.toContain('ثبت درخواست ابطال');
-    expect(text).not.toContain('لغو درخواست');
+    expect(text).not.toContain('ثبت درخواست انصراف');
     expect(text).toContain('بستن');
   });
 

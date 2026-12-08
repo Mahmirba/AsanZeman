@@ -22,6 +22,8 @@ describe('toParams', () => {
   it('sends the type once when chosen', () => {
     expect(toParams({ ...emptyFilters, type: 'REVOCATION' }).getAll('type')).toEqual(['REVOCATION']);
     expect(toParams(emptyFilters).has('type')).toBe(false);
+    expect(toParams({ ...emptyFilters, status: 'ISSUED' }).getAll('status')).toEqual(['ISSUED']);
+    expect(toParams(emptyFilters).has('status')).toBe(false);
   });
 
   it('sends name, tracking code and customer number', () => {

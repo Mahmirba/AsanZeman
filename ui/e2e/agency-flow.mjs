@@ -136,14 +136,14 @@ check('new request is first in the list as "registered at agency"', opened);
 await sleep(1500);
 const detailText = await text();
 check('details modal shows the companion', detailText.includes('Sara Rezaei') || detailText.includes('P7654321'));
-check('details modal offers cancel', detailText.includes('لغو درخواست'));
+check('details modal offers «ثبت درخواست انصراف» (D64)', detailText.includes('ثبت درخواست انصراف'));
 await shot('e2e-4-details');
 
 // --- cancel it
-await clickText('app-request-details-dialog .modal-dialog__actions', 'لغو درخواست');
+await clickText('app-request-details-dialog .modal-dialog__actions', 'ثبت درخواست انصراف');
 await sleep(800);
 await page.evaluate(() => {
-  const dlg = [...document.querySelectorAll('sbui-confirm-dialog button')].filter((b) => b.textContent.includes('لغو درخواست'));
+  const dlg = [...document.querySelectorAll('sbui-confirm-dialog button')].filter((b) => b.textContent.includes('ثبت درخواست انصراف'));
   dlg[dlg.length - 1]?.click();
 });
 await sleep(2000);

@@ -41,9 +41,11 @@ public record Request(
     }
 
     /**
-     * The agency's «ثبت درخواست ابطال» action (4.2, D11). Before «اقدام» the request is simply cancelled.
+     * The agency's «انصراف» (4.2, D64): a request that is not issued yet is cancelled at once, also when the branch
+     * has approved it and is working on it («در دست اقدام»). While the branch is reviewing it, the agency waits.
      *
-     * @throws RevocationNotAvailableException the branch has already started: only a revocation request can undo it
+     * @throws RequestUnderReviewException     the branch is reviewing it: neither «انصراف» nor a revocation for now
+     * @throws RevocationNotAvailableException it is issued: only a revocation request can undo it
      * @throws RequestNotCancellableException  already rejected, cancelled, revoked or completed, or itself a revocation
      */
     public Request cancelByAgency() {
@@ -51,8 +53,9 @@ public record Request(
             throw new RequestNotCancellableException();
         }
         return switch (status) {
-            case REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW -> withStatus(RequestStatus.CANCELLED);
-            case UNDER_REVIEW, UNDER_ACTION, ISSUED -> throw new RevocationNotAvailableException();
+            case REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW, UNDER_ACTION -> withStatus(RequestStatus.CANCELLED);
+            case UNDER_REVIEW -> throw new RequestUnderReviewException();
+            case ISSUED -> throw new RevocationNotAvailableException();
             case REJECTED, CANCELLED, REVOKED, COMPLETED -> throw new RequestNotCancellableException();
         };
     }
@@ -145,22 +148,17 @@ public record Request(
         return withStatus(RequestStatus.PENDING_BRANCH_REVIEW);
     }
 
-    /**
-     * From «اقدام» on, the agency's one action cannot cancel the request any more: it asks for a revocation (4.2, D11).
-     * That is an issuance request the branch has taken, or has issued.
-     */
+    /** Only an issued guarantee is undone by a revocation request (4.2, D64); anything earlier is withdrawn. */
     public boolean needsRevocation() {
-        return type == RequestType.ISSUANCE && (status == RequestStatus.UNDER_REVIEW
-                || status == RequestStatus.UNDER_ACTION || status == RequestStatus.ISSUED);
+        return type == RequestType.ISSUANCE && status == RequestStatus.ISSUED;
     }
 
     /**
-     * The revocation request for this issuance request (4.2): the same customer, guarantee and branch, with its own
-     * tracking code. It waits in the branch's queue, or, when the issuance request is mid-work, goes straight to the
-     * user who holds it (D17), which the caller says with {@code status}.
+     * The revocation request for this issued guarantee (4.2, D64): the same customer, guarantee and branch, with its
+     * own tracking code, in the {@code status} the caller gives it.
      *
      * @param registeredBy the agency user who asked for it
-     * @throws RequestNotCancellableException nothing started, or already finished: there is nothing to revoke
+     * @throws RequestNotCancellableException not issued (yet), or already finished: there is nothing to revoke
      */
     public Request requestRevocation(UUID revocationId, TrackingCode revocationCode, RequestStatus status,
             String registeredBy, Instant at) {

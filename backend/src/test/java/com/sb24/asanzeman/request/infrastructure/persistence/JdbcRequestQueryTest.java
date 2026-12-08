@@ -9,6 +9,7 @@ import com.sb24.asanzeman.request.domain.model.PageResult;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestMilestones;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
+import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
@@ -85,6 +86,22 @@ class JdbcRequestQueryTest {
 
         assertThat(page.total()).isEqualTo(2);
         assertThat(page.items()).extracting(RequestSummary::id).containsExactly(newer.id(), older.id());
+    }
+
+    @Test
+    void aStatusFilterKeepsOnlyRequestsInThoseStatuses() {
+        Request issued = save(agency, 1, "1000000011", "555", "Ali Rezaei", T0, List.of());
+        save(agency, 2, "1000000028", "556", "Sara Karimi", T0.plusSeconds(60), List.of());
+        jdbc.sql("UPDATE azs.request SET status = 'ISSUED' WHERE id = :id")
+                .param("id", RawUuid.toBytes(issued.id()), Types.VARBINARY).update();
+        RequestSearchCriteria all = criteria();
+
+        var page = query.search(new RequestSearchCriteria(agency, null, null, null, null, null, null, null,
+                Set.of(RequestStatus.ISSUED)), 0, 20);
+
+        assertThat(page.total()).isEqualTo(1);
+        assertThat(page.items()).extracting(RequestSummary::id).containsExactly(issued.id());
+        assertThat(query.search(all, 0, 20).total()).isEqualTo(2);
     }
 
     @Test

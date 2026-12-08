@@ -115,6 +115,10 @@ public class JdbcRequestQuery implements RequestQueryPort {
             conditions.add("r.request_type IN (:types)");
             params.put("types", c.types().stream().map(RequestType::name).sorted().toList());
         }
+        if (!c.statuses().isEmpty()) {
+            conditions.add("r.status IN (:statuses)");
+            params.put("statuses", c.statuses().stream().map(RequestStatus::name).sorted().toList());
+        }
         if (notBlank(c.trackingCode())) {
             conditions.add("r.tracking_code = :tracking");
             params.put("tracking", c.trackingCode().trim());

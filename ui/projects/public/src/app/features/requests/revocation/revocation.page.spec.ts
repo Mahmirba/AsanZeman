@@ -7,6 +7,8 @@ import { RevocationPage, outcomeText, revocationQuestion } from './revocation.pa
 const issued: RequestSummary = { id: 'r1', trackingCode: 'T-1', type: 'ISSUANCE', status: 'ISSUED' };
 const waiting: RequestSummary = { id: 'r2', trackingCode: 'T-2', type: 'ISSUANCE', status: 'PENDING_BRANCH_REVIEW' };
 const rejected: RequestSummary = { id: 'r3', trackingCode: 'T-3', type: 'ISSUANCE', status: 'REJECTED' };
+const inAction: RequestSummary = { id: 'r4', trackingCode: 'T-4', type: 'ISSUANCE', status: 'UNDER_ACTION' };
+const inReview: RequestSummary = { id: 'r5', trackingCode: 'T-5', type: 'ISSUANCE', status: 'UNDER_REVIEW' };
 
 function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', outcome: 'REVOCATION_REQUESTED' })) {
   const sent: AgencyRequestFilters[] = [];
@@ -23,13 +25,18 @@ function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', out
 }
 
 describe('RevocationPage (UC-AZS-11)', () => {
-  it('lists only issuance requests and offers «ثبت درخواست ابطال» only where it still applies', async () => {
+  it('lists only issued guarantees and offers «ثبت درخواست ابطال» on them (D64)', async () => {
     const { page, sent } = setup();
     const result = await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: { ...emptyFilters, type: 'REVOCATION' } }));
     expect(result.rows).toEqual([issued]);
     expect(sent[0].type).toBe('ISSUANCE');
-    const visible = page.rowActions[0].visible as (row: RequestSummary) => boolean;
-    expect([issued, waiting, rejected].map(visible)).toEqual([true, true, false]);
+    expect(sent[0].status).toBe('ISSUED');
+    const rows = [issued, waiting, inAction, inReview, rejected];
+    const revoke = page.rowActions[0].visible as (row: RequestSummary) => boolean;
+    expect(page.rowActions.map((a) => a.label)).toEqual(['ثبت درخواست ابطال', 'مشاهده جزئیات']);
+    // a row that changed since the list was read (revoked meanwhile, say) loses the button
+    expect(rows.map(revoke)).toEqual([true, false, false, false, false]);
+    expect((page.rowActions[0].ariaLabel as (row: RequestSummary) => string)(issued)).toBe('ثبت درخواست ابطال برای T-1');
     expect(page.columns.some((c) => c.id === 'type')).toBe(false);
   });
 
@@ -86,9 +93,8 @@ describe('RevocationPage (UC-AZS-11)', () => {
 });
 
 describe('revocation texts', () => {
-  it('says the request is cancelled when the branch has not acted yet', () => {
-    expect(revocationQuestion(waiting)).toContain('لغو');
-    expect(revocationQuestion(issued)).not.toContain('لغو');
+  it('asks the SRS revocation question and says what happened', () => {
+    expect(revocationQuestion(issued)).toContain('ثبت درخواست ابطال ضمانت‌نامه به شماره T-1');
     expect(outcomeText({ outcome: 'CANCELLED' }, waiting)).toContain('لغو شد');
     expect(outcomeText({ outcome: 'REVOCATION_REQUESTED' }, issued)).toContain('ابطال');
   });

@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D63**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D64**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.0.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -56,7 +56,7 @@ Resources: one `src/main/resources/application.properties` (D36) — no profile 
 
 - **No `Idempotency-Key`** header, filter, or table (D46). Repeated commands are rejected by the state machine (409) and the `NOWAIT` row lock. A second *registration* for the same agency + national code within `azs.request.duplicate-window` (10 s) is rejected with 409 under a `FOR UPDATE` lock on the `agency` row (D47).
 - **Ownership lock** (D1): `locked_by`, `locked_at`, `last_activity_at` on `request`; every change goes through `SELECT … FOR UPDATE NOWAIT` (`@Lock(PESSIMISTIC_WRITE)` + `jakarta.persistence.lock.timeout=0`). ORA-00054 → 409. `UNDER_REVIEW` auto-releases after 60 min idle; `UNDER_ACTION` never auto-releases. «لغو اقدام» (D44) = `abandon` from `UNDER_ACTION`.
-- **Cancel vs revoke** (D11): before «اقدام» → `CANCELLED`; from `UNDER_REVIEW` on → a `REVOCATION` request with `parent_request_id`; completing it sets the parent to `REVOKED`. There is **no `EXPIRED`** status and no expiry job (D19).
+- **Withdraw vs revoke** (D11, D64): «انصراف» from `REGISTERED_AT_AGENCY`, `PENDING_BRANCH_REVIEW` or `UNDER_ACTION` → `CANCELLED` (the lock cleared); nothing while `UNDER_REVIEW` (409 `request.under-review`); only `ISSUED` → a `REVOCATION` request with `parent_request_id`; completing it sets the parent to `REVOKED`. There is **no `EXPIRED`** status and no expiry job (D19).
 - **Inquiries** (D3, D26, D27): stage 1 = Sabte Ahval; stage 2 = the other 8 in parallel; results `PASSED | NEGATIVE | FAILED | SKIPPED`. Only `NEGATIVE` rejects; `FAILED` blocks and allows «تلاش مجدد». Stage deadlines 10 s / 15 s; a retry starts only if the remaining stage time ≥ the service timeout. Gender and birth date come from Sabte Ahval, never from Yaghut.
 - **Customer data** (D2, D21, D22): snapshot from Yaghut `customerDetailInfo` at registration, stored **plain text**, used for the request's whole life. **Nothing is masked anywhere** (there is no masking switch).
 - **Balances** are never stored and are read once, when the customer chooses collateral. No re-check at approval (D16 withdrawn).

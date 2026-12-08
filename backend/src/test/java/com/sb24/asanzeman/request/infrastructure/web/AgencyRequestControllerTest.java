@@ -24,6 +24,7 @@ import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
+import com.sb24.asanzeman.request.domain.model.RequestUnderReviewException;
 import com.sb24.asanzeman.request.domain.model.RevocationNotAvailableException;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestCommand;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestResult;
@@ -252,7 +253,8 @@ class AgencyRequestControllerTest {
 
         mvc.perform(getRequests("").param("page", "2").param("size", "10").param("type", "ISSUANCE")
                         .param("name", "Rez").param("nationalCode", NATIONAL_CODE)
-                        .param("registeredFrom", "1405/08/01").param("registeredTo", "1405/08/30"))
+                        .param("registeredFrom", "1405/08/01").param("registeredTo", "1405/08/30")
+                        .param("status", "ISSUED"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(21))
                 .andExpect(jsonPath("$.page").value(2))
@@ -271,6 +273,7 @@ class AgencyRequestControllerTest {
         assertThat(criteria.getValue().agencyId()).isEqualTo(AGENCY);
         assertThat(criteria.getValue().customerCode()).isEqualTo(NATIONAL_CODE);
         assertThat(criteria.getValue().name()).isEqualTo("Rez");
+        assertThat(criteria.getValue().statuses()).containsExactly(RequestStatus.ISSUED);
         // 1405/08/01 starts at midnight Tehran (UTC+3:30); 1405/08/30 includes its whole day
         assertThat(criteria.getValue().registeredFrom()).isEqualTo(Instant.parse("2026-10-22T20:30:00Z"));
         assertThat(criteria.getValue().registeredTo()).isEqualTo(Instant.parse("2026-11-21T20:30:00Z"));
@@ -281,6 +284,7 @@ class AgencyRequestControllerTest {
         mvc.perform(getRequests("").param("registeredFrom", "2026-11-21")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("request.invalid-data"));
         mvc.perform(getRequests("").param("type", "NOPE")).andExpect(status().isBadRequest());
+        mvc.perform(getRequests("").param("status", "NOPE")).andExpect(status().isBadRequest());
         mvc.perform(getRequests("").param("nationalCode", "1234567890")).andExpect(status().isBadRequest());
         mvc.perform(getRequests("").param("registeredFrom", "1405/08/30").param("registeredTo", "1405/08/01"))
                 .andExpect(status().isBadRequest());
@@ -387,6 +391,11 @@ class AgencyRequestControllerTest {
                 .cancel(any());
         mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.revocation-not-available"));
+
+        doThrow(new RequestUnderReviewException()).when(cancel).cancel(any());
+        mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.under-review"))
+                .andExpect(jsonPath("$.detail").value("این درخواست در حال بررسی شعبه است و تا پایان بررسی امکان انصراف یا ابطال ندارد."));
 
         doThrow(new RequestBusyException()).when(cancel).cancel(any());
         mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())

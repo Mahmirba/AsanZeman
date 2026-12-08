@@ -20,6 +20,7 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestTest;
 import com.sb24.asanzeman.request.domain.model.RequestType;
+import com.sb24.asanzeman.request.domain.model.RequestUnderReviewException;
 import com.sb24.asanzeman.request.domain.model.Review;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
 import com.sb24.asanzeman.request.domain.model.RevocationAlreadyRequestedException;
@@ -28,7 +29,6 @@ import com.sb24.asanzeman.request.domain.port.in.CancelRequestCommand;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestResult;
 import com.sb24.asanzeman.request.domain.port.out.AgencyRegistryPort;
 import com.sb24.asanzeman.request.domain.port.out.CustomerNotifierPort;
-import com.sb24.asanzeman.request.domain.port.out.RequestRepositoryPort;
 import com.sb24.asanzeman.request.domain.port.out.ReviewRepositoryPort;
 import com.sb24.asanzeman.shared.audit.domain.model.AuditEntry;
 import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
@@ -63,8 +63,6 @@ class CancelRequestServiceTest {
     @Mock
     private ReviewRepositoryPort reviews;
     @Mock
-    private RequestRepositoryPort requests;
-    @Mock
     private AgencyRegistryPort agencies;
     @Mock
     private TrackingCodeGenerator trackingCodes;
@@ -77,7 +75,7 @@ class CancelRequestServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CancelRequestService(reviews, requests, agencies, trackingCodes, notifier, audit,
+        service = new CancelRequestService(reviews, agencies, trackingCodes, notifier, audit,
                 new MutableClock(NOW));
     }
 
@@ -97,11 +95,11 @@ class CancelRequestServiceTest {
         return review;
     }
 
-    // ---- before «اقدام»: cancel ------------------------------------------------------------------------------
+    // ---- not issued yet: «انصراف» (D64) -----------------------------------------------------------------------
 
     @ParameterizedTest
     @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW"})
-    void cancelsBeforeTheBranchStartedTellsTheCustomerAndAudits(RequestStatus status) {
+    void withdrawsARequestBeforeTheBranchStartedTellsTheCustomerAndAudits(RequestStatus status) {
         Request request = request(AGENCY, status);
         found(request, null, false);
 
@@ -109,9 +107,9 @@ class CancelRequestServiceTest {
 
         assertThat(result).isEqualTo(new CancelRequestResult(request.id(), CancelOutcome.CANCELLED,
                 RequestStatus.CANCELLED));
-        InOrder order = Mockito.inOrder(reviews, requests, notifier, audit);
+        InOrder order = Mockito.inOrder(reviews, notifier, audit);
         order.verify(reviews).findForUpdate(request.id());
-        order.verify(requests).updateStatus(request.id(), RequestStatus.CANCELLED, NOW);
+        order.verify(reviews).save(request.id(), RequestStatus.CANCELLED, null, NOW);
         order.verify(notifier).requestCancelled(request.id(), "09121234567", "Sky Travel", "1405/08/30");
         ArgumentCaptor<AuditEntry> entry = ArgumentCaptor.forClass(AuditEntry.class);
         order.verify(audit).record(entry.capture());
@@ -128,7 +126,8 @@ class CancelRequestServiceTest {
         found(request, null, false);
 
         assertThatThrownBy(() -> service.cancel(command(request))).isInstanceOf(RequestNotFoundException.class);
-        verifyNoInteractions(notifier, audit, requests);
+        verifyNoInteractions(notifier, audit);
+        verify(reviews, never()).save(any(), any(), any(), any());
     }
 
     @Test
@@ -162,7 +161,32 @@ class CancelRequestServiceTest {
         verify(reviews, never()).insertRevocation(any(), any(), any());
     }
 
-    // ---- from «اقدام» on: a revocation request --------------------------------------------------------------
+    @Test
+    void withdrawsAnApprovedRequestInActionAndClearsTheBranchUsersHold() {
+        Request request = request(AGENCY, RequestStatus.UNDER_ACTION);
+        found(request, new ReviewLock(UUID.randomUUID(), "ali.b", NOW.minusSeconds(3600), NOW.minusSeconds(60)), false);
+
+        CancelRequestResult result = service.cancel(command(request));
+
+        assertThat(result).isEqualTo(new CancelRequestResult(request.id(), CancelOutcome.CANCELLED,
+                RequestStatus.CANCELLED));
+        verify(reviews).save(request.id(), RequestStatus.CANCELLED, null, NOW);
+        verify(notifier).requestCancelled(request.id(), "09121234567", "Sky Travel", "1405/08/30");
+        verify(reviews, never()).insertRevocation(any(), any(), any());
+    }
+
+    @Test
+    void aRequestTheBranchIsReviewingCanBeNeitherWithdrawnNorRevoked() {
+        Request request = request(AGENCY, RequestStatus.UNDER_REVIEW);
+        found(request, new ReviewLock(UUID.randomUUID(), "ali.b", NOW.minusSeconds(60), NOW.minusSeconds(60)), false);
+
+        assertThatThrownBy(() -> service.cancel(command(request))).isInstanceOf(RequestUnderReviewException.class);
+        verify(reviews, never()).save(any(), any(), any(), any());
+        verify(reviews, never()).insertRevocation(any(), any(), any());
+        verifyNoInteractions(notifier, audit, trackingCodes);
+    }
+
+    // ---- issued: a revocation request ----------------------------------------------------------------------
 
     private void agencyIsActive() {
         when(agencies.find(AGENCY)).thenReturn(Optional.of(new AgencyInfo(AGENCY, "0042", "Sky Travel", true)));
@@ -187,32 +211,13 @@ class CancelRequestServiceTest {
                 .containsExactly(RequestType.REVOCATION, RequestStatus.PENDING_BRANCH_REVIEW, REVOCATION_CODE,
                         "Sky Travel", "0123", AGENCY, Rials.of(1000));
         assertThat(revocation.getValue().customer()).isEqualTo(request.customer());
-        verify(requests, never()).updateStatus(any(), any(), any());
+        verify(reviews, never()).save(any(), any(), any(), any());
         verifyNoInteractions(notifier);
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
         verify(audit).record(entry.capture());
         assertThat(entry.getValue()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::userRole,
                 AuditEntry::reason).containsExactly("REQUEST_REVOCATION", request.id(), "AGENCY",
                 "revocation " + REVOCATION_CODE.value());
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"UNDER_REVIEW", "UNDER_ACTION"})
-    void aRequestSomeoneIsWorkingOnSendsItsRevocationStraightToThatUser(RequestStatus status) {
-        Request request = request(AGENCY, status);
-        UUID holder = UUID.randomUUID();
-        found(request, new ReviewLock(holder, "ali.b", NOW.minusSeconds(3600), NOW.minusSeconds(60)), false);
-        agencyIsActive();
-
-        CancelRequestResult result = service.cancel(command(request));
-
-        assertThat(result.outcome()).isEqualTo(CancelOutcome.REVOCATION_REQUESTED);
-        assertThat(result.status()).isEqualTo(RequestStatus.UNDER_REVIEW);
-        var lock = ArgumentCaptor.forClass(ReviewLock.class);
-        var revocation = ArgumentCaptor.forClass(Request.class);
-        verify(reviews).insertRevocation(revocation.capture(), eq(request.id()), lock.capture());
-        assertThat(revocation.getValue().status()).isEqualTo(RequestStatus.UNDER_REVIEW);
-        assertThat(lock.getValue()).isEqualTo(new ReviewLock(holder, "ali.b", NOW, NOW)); // theirs from now on
     }
 
     @Test

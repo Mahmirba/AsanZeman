@@ -43,9 +43,9 @@ The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored
 |---|---|
 | Sign in | `POST /auth/agency/login` with an ARcaptcha token; refresh and logout; no cookies (D5, D7) |
 | «ثبت درخواست صدور» (`/register`) | UC-AZS-8: customer lookup, branch autocomplete, amount, due date, up to 5 companions (D52), then «ادامه» to a preview with «ویرایش اطلاعات» and «ثبت نهایی» |
-| «ثبت درخواست ابطال» (`/revocation`) | UC-AZS-12: issuance requests only; «ثبت درخواست ابطال» on a row that can still be cancelled or revoked, after the SRS confirmation (D11) |
+| «ثبت درخواست ابطال» (`/revocation`) | UC-AZS-11: only the agency's issued guarantees (`status=ISSUED`), each with «ثبت درخواست ابطال» after the SRS confirmation (D64); a request not issued yet is withdrawn from its details |
 | «پیگیری درخواست‌ها» (`/requests`) | UC-AZS-13: filters (tracking code, name, national code, customer number, type, Jalali date range), paging, the server-built file, the grid's pinned operations column, and «ثبت درخواست جدید» as a modal |
-| Request details | A modal over the list: facts, companions, and cancel / revoke with a confirmation (D11) |
+| Request details | A modal over the list: facts, companions, and «ثبت درخواست انصراف» (until issued, not while the branch reviews it) or «ثبت درخواست ابطال» (issued) with a confirmation (D64) |
 | Header | The agency's name and code from `GET /agency/profile`, and sign out |
 
 ## The customer panel (`/customer`)
