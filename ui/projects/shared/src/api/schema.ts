@@ -1903,7 +1903,7 @@ export interface components {
             status?: "REGISTERED_AT_AGENCY";
         };
         /** @enum {string} */
-        RequestStatus: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
+        RequestStatus: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
         /** @description A request as the branch sees it (4.1, 4.4). */
         BranchRequest: {
             request?: components["schemas"]["RequestSummary"];
@@ -1927,7 +1927,7 @@ export interface components {
             type?: "ISSUANCE" | "REVOCATION";
             typeLabel?: string;
             /** @enum {string} */
-            status?: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
+            status?: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
             statusLabel?: string;
             customerCode?: string;
             customerCif?: string;

@@ -876,7 +876,7 @@ components:
         status: { type: string, enum: [REGISTERED_AT_AGENCY] }
     RequestStatus:
       type: string
-      enum: [REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW, UNDER_REVIEW, UNDER_ACTION, ISSUED, REJECTED, CANCELLED, REVOKED, COMPLETED]
+      enum: [REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW, UNDER_REVIEW, UNDER_ACTION, ISSUED, REVOCATION_PENDING, REJECTED, CANCELLED, REVOKED, COMPLETED]
     BranchRequest:
       type: object
       description: A request as the branch sees it (4.1, 4.4).
@@ -896,7 +896,7 @@ components:
         trackingCode: { type: string }
         type: { type: string, enum: [ISSUANCE, REVOCATION] }
         typeLabel: { type: string }
-        status: { type: string, enum: [REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW, UNDER_REVIEW, UNDER_ACTION, ISSUED, REJECTED, CANCELLED, REVOKED, COMPLETED] }
+        status: { type: string, enum: [REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW, UNDER_REVIEW, UNDER_ACTION, ISSUED, REVOCATION_PENDING, REJECTED, CANCELLED, REVOKED, COMPLETED] }
         statusLabel: { type: string }
         customerCode: { type: string }
         customerCif: { type: string }

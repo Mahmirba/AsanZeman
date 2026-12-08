@@ -44,6 +44,12 @@ class RequestCancelTest {
     }
 
     @Test
+    void aGuaranteeWaitingForItsRevocationCannotGetASecondOne() {
+        assertThatThrownBy(() -> request(RequestType.ISSUANCE, RequestStatus.REVOCATION_PENDING).cancelByAgency())
+                .isInstanceOf(RevocationAlreadyRequestedException.class);
+    }
+
+    @Test
     void anIssuedGuaranteeIsNotWithdrawnOnlyRevoked() {
         assertThatThrownBy(() -> request(RequestType.ISSUANCE, RequestStatus.ISSUED).cancelByAgency())
                 .isInstanceOf(RevocationNotAvailableException.class);

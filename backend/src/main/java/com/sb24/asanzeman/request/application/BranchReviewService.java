@@ -83,11 +83,26 @@ public class BranchReviewService implements BranchReviewUseCase {
         reviews.recordRejection(command.requestId(), reasonId, text);
         Request request = applied.after().request();
         if (revocation) {
+            reissue(command, before.parentId());
             sms.revocationRejected(request, before.parentId());
         } else {
             sms.issuanceRejected(request);
         }
         return applied.result();
+    }
+
+    /** A rejected revocation gives the guarantee back its «صادر شده» status (D65), in the same transaction. */
+    private void reissue(BranchCommand command, UUID issuanceId) {
+        if (issuanceId == null) {
+            throw new RequestNotFoundException(); // a revocation always belongs to an issuance request
+        }
+        Review issuance = reviews.findForUpdate(issuanceId).orElseThrow(RequestNotFoundException::new);
+        Review back = issuance.revocationRejected();
+        if (back.request().status() != issuance.request().status()) {
+            reviews.save(issuanceId, back.request().status(), back.lock(), clock.instant());
+            record(command, issuanceId, "REVOCATION_REJECTED", issuance.request().status().name(),
+                    back.request().status().name(), "by revocation " + command.requestId());
+        }
     }
 
     @Override

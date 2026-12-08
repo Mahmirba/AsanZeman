@@ -28,6 +28,7 @@ export const queues: Readonly<Record<RequestType, Queue>> = {
     statuses: [
       ...inWork,
       { label: 'ضمانت‌نامه صادر شده', value: 'ISSUED' },
+      { label: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه', value: 'REVOCATION_PENDING' },
       { label: 'رد شده', value: 'REJECTED' },
       { label: 'لغو شده', value: 'CANCELLED' },
       { label: 'ابطال شده', value: 'REVOKED' },
@@ -50,6 +51,7 @@ export const queues: Readonly<Record<RequestType, Queue>> = {
 export const reportStatuses: readonly MultiselectOption[] = [
   ...inWork,
   { label: 'ضمانت‌نامه صادر شده', value: 'ISSUED' },
+  { label: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه', value: 'REVOCATION_PENDING' },
   { label: 'رد شده', value: 'REJECTED' },
   { label: 'لغو شده', value: 'CANCELLED' },
   { label: 'ابطال شده', value: 'REVOKED' },
