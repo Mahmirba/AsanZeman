@@ -39,6 +39,7 @@ export const customerStatusOptions: readonly MultiselectOption[] = [
   { label: 'در حال بررسی', value: 'UNDER_REVIEW' },
   { label: 'در حال اقدام', value: 'UNDER_ACTION' },
   { label: 'صادر شده', value: 'ISSUED' },
+  { label: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه', value: 'REVOCATION_PENDING' },
   { label: 'رد درخواست', value: 'REJECTED' },
   { label: 'ابطال شده', value: 'REVOKED' },
   { label: 'لغو شده', value: 'CANCELLED' },

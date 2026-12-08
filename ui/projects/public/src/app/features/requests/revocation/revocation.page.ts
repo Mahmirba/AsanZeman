@@ -23,6 +23,9 @@ import { gridLabels, requestColumns } from '../requests.page';
 
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'ثبت درخواست ابطال ضمانت‌نامه' }];
 
+/** Issued guarantees, and those whose revocation the branch is reviewing (D64, D65): the page's rows. */
+export const revocationStatuses = ['ISSUED', 'REVOCATION_PENDING'] as const;
+
 /** The SRS question before «تایید و ارسال» (UC-AZS-11, step 4). */
 export function revocationQuestion(row: RequestSummary): string {
   return `آیا از ثبت درخواست ابطال ضمانت‌نامه به شماره ${row.trackingCode ?? ''} اطمینان دارید؟ پس از تایید، درخواست برای شعبهٔ مربوطه ارسال خواهد شد.`;
@@ -36,8 +39,9 @@ export function outcomeText(result: CancelResult, row: RequestSummary): string {
 }
 
 /**
- * «ثبت درخواست ابطال ضمانت‌نامه» (SRS UC-AZS-11): only the agency's issued guarantees (D64), each with «ثبت درخواست
- * ابطال» (hidden once one is open or the guarantee is no longer issued) and «مشاهده جزئیات». A request that is not
+ * «ثبت درخواست ابطال ضمانت‌نامه» (SRS UC-AZS-11): the agency's issued guarantees (D64), each with «ثبت درخواست
+ * ابطال», and those already waiting for it, «در انتظار بررسی درخواست ابطال ضمانت‌نامه», without it (D65); and
+ * «مشاهده جزئیات». A request that is not
  * issued yet is withdrawn from its details («ثبت درخواست انصراف»). The server decides again under its row lock.
  */
 @Component({
@@ -93,7 +97,7 @@ export class RevocationPage {
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.list
-      .list({ ...query.filters, type: 'ISSUANCE', status: 'ISSUED' }, query.page, query.pageSize)
+      .list({ ...query.filters, type: 'ISSUANCE', status: revocationStatuses }, query.page, query.pageSize)
       .pipe(map((page) => ({ rows: page.items ?? [], total: page.total ?? 0 })));
 
   setDate(key: 'registeredFrom' | 'registeredTo', value: unknown): void {

@@ -56,6 +56,7 @@ public record Request(
             case REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW, UNDER_ACTION -> withStatus(RequestStatus.CANCELLED);
             case UNDER_REVIEW -> throw new RequestUnderReviewException();
             case ISSUED -> throw new RevocationNotAvailableException();
+            case REVOCATION_PENDING -> throw new RevocationAlreadyRequestedException();
             case REJECTED, CANCELLED, REVOKED, COMPLETED -> throw new RequestNotCancellableException();
         };
     }
@@ -128,16 +129,25 @@ public record Request(
     }
 
     /**
-     * The revocation of this issuance request was completed (4.2): it is revoked, whether it was issued or still being
-     * worked on.
+     * The revocation of this issuance request was completed (4.2): it is revoked. It is waiting for that revocation
+     * (D65), or, for a revocation asked for before D64 and D65, issued or still being worked on.
      */
     Request revoked() {
         requireType(RequestType.ISSUANCE);
-        if (status != RequestStatus.ISSUED && status != RequestStatus.UNDER_REVIEW
-                && status != RequestStatus.UNDER_ACTION) {
+        if (status != RequestStatus.REVOCATION_PENDING && status != RequestStatus.ISSUED
+                && status != RequestStatus.UNDER_REVIEW && status != RequestStatus.UNDER_ACTION) {
             throw new RequestNotReviewableException("the request is " + status + ", it cannot be revoked");
         }
         return withStatus(RequestStatus.REVOKED);
+    }
+
+    /**
+     * The branch rejected the revocation of this issuance request: a guarantee waiting for it is issued again (D65).
+     * Any other status (a revocation asked for before D65) is left as it is.
+     */
+    Request revocationRejected() {
+        requireType(RequestType.ISSUANCE);
+        return status == RequestStatus.REVOCATION_PENDING ? withStatus(RequestStatus.ISSUED) : this;
     }
 
     /** «انصراف» or «لغو اقدام», an auto-release or an admin release: back to the queue. */
@@ -167,6 +177,18 @@ public record Request(
         }
         return new Request(revocationId, revocationCode, RequestType.REVOCATION, status, agencyId, branchCode, amount,
                 dueDate, customer, companions, registeredBy, at);
+    }
+
+    /**
+     * This issued guarantee once its revocation request is registered: «در انتظار بررسی درخواست ابطال ضمانت‌نامه» (D65).
+     *
+     * @throws RequestNotCancellableException it is not an issued guarantee
+     */
+    public Request awaitingRevocation() {
+        if (!needsRevocation()) {
+            throw new RequestNotCancellableException();
+        }
+        return withStatus(RequestStatus.REVOCATION_PENDING);
     }
 
     private void requireType(RequestType required) {

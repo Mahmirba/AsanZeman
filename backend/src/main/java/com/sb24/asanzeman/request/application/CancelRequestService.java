@@ -31,8 +31,8 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Not issued yet (registered, waiting in the branch's queue, or approved and «در دست اقدام»): «انصراف», the
  *       request is cancelled at once, the branch user's hold on it is cleared, and the customer gets an SMS.</li>
  *   <li>While the branch reviews it («در حال بررسی»): nothing, 409, until the branch approves or rejects it.</li>
- *   <li>Issued: a revocation request is created and waits in the branch's queue. A second revocation while one is
- *       open is refused.</li>
+ *   <li>Issued: a revocation request is created and waits in the branch's queue, and the guarantee becomes «در انتظار
+ *       بررسی درخواست ابطال ضمانت‌نامه» (D65). A second revocation while one is open is refused.</li>
  *   <li>Anything finished, and a revocation request itself, has nothing to cancel: 409.</li>
  * </ul>
  */
@@ -91,8 +91,10 @@ public class CancelRequestService implements CancelRequestUseCase {
                 trackingCodes.next(issuance.branchCode(), agency.code()), RequestStatus.PENDING_BRANCH_REVIEW,
                 command.actor(), now);
         reviews.insertRevocation(revocation, issuance.id(), null);
+        Request waiting = issuance.awaitingRevocation();
+        reviews.save(issuance.id(), waiting.status(), null, now);
         audit.record(new AuditEntry(command.agencyId(), command.actor(), "AGENCY", ENTITY, issuance.id(),
-                "REQUEST_REVOCATION", issuance.status().name(), issuance.status().name(),
+                "REQUEST_REVOCATION", issuance.status().name(), waiting.status().name(),
                 "revocation " + revocation.trackingCode().value(), command.clientIp(), command.userAgent(), null));
         return new CancelRequestResult(revocation.id(), CancelOutcome.REVOCATION_REQUESTED, revocation.status());
     }

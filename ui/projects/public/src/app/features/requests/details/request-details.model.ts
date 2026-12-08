@@ -4,7 +4,7 @@ import type { RequestSummary } from '../../../api/agency-requests.api';
 /**
  * What the agency can still do with a request (SRS 4.2, D64): `cancel` («انصراف») until the guarantee is issued,
  * also once the branch has approved it and is working on it; `revoke` (a new REVOCATION request) once it is issued;
- * nothing while the branch is reviewing it, or once it is finished.
+ * nothing while the branch is reviewing it, while a revocation is pending (D65), or once it is finished.
  * The server decides again under its row lock; this only decides which button to show.
  */
 export type RequestAction = 'cancel' | 'revoke' | null;
@@ -51,6 +51,7 @@ export function statusVariant(status: RequestSummary['status']): BadgeVariant {
       return 'neutral';
     case 'UNDER_REVIEW':
     case 'UNDER_ACTION':
+    case 'REVOCATION_PENDING':
       return 'info';
     case 'REGISTERED_AT_AGENCY':
     case 'PENDING_BRANCH_REVIEW':

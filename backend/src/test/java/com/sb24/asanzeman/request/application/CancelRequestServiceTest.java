@@ -211,13 +211,13 @@ class CancelRequestServiceTest {
                 .containsExactly(RequestType.REVOCATION, RequestStatus.PENDING_BRANCH_REVIEW, REVOCATION_CODE,
                         "Sky Travel", "0123", AGENCY, Rials.of(1000));
         assertThat(revocation.getValue().customer()).isEqualTo(request.customer());
-        verify(reviews, never()).save(any(), any(), any(), any());
+        verify(reviews).save(request.id(), RequestStatus.REVOCATION_PENDING, null, NOW); // D65
         verifyNoInteractions(notifier);
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
         verify(audit).record(entry.capture());
         assertThat(entry.getValue()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::userRole,
-                AuditEntry::reason).containsExactly("REQUEST_REVOCATION", request.id(), "AGENCY",
-                "revocation " + REVOCATION_CODE.value());
+                AuditEntry::oldValue, AuditEntry::newValue, AuditEntry::reason).containsExactly("REQUEST_REVOCATION",
+                request.id(), "AGENCY", "ISSUED", "REVOCATION_PENDING", "revocation " + REVOCATION_CODE.value());
     }
 
     @Test

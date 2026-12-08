@@ -9,6 +9,7 @@ const waiting: RequestSummary = { id: 'r2', trackingCode: 'T-2', type: 'ISSUANCE
 const rejected: RequestSummary = { id: 'r3', trackingCode: 'T-3', type: 'ISSUANCE', status: 'REJECTED' };
 const inAction: RequestSummary = { id: 'r4', trackingCode: 'T-4', type: 'ISSUANCE', status: 'UNDER_ACTION' };
 const inReview: RequestSummary = { id: 'r5', trackingCode: 'T-5', type: 'ISSUANCE', status: 'UNDER_REVIEW' };
+const pending: RequestSummary = { id: 'r6', trackingCode: 'T-6', type: 'ISSUANCE', status: 'REVOCATION_PENDING' };
 
 function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', outcome: 'REVOCATION_REQUESTED' })) {
   const sent: AgencyRequestFilters[] = [];
@@ -25,17 +26,17 @@ function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', out
 }
 
 describe('RevocationPage (UC-AZS-11)', () => {
-  it('lists only issued guarantees and offers «ثبت درخواست ابطال» on them (D64)', async () => {
+  it('lists issued guarantees with «ثبت درخواست ابطال», and those waiting for it without (D64, D65)', async () => {
     const { page, sent } = setup();
     const result = await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: { ...emptyFilters, type: 'REVOCATION' } }));
     expect(result.rows).toEqual([issued]);
     expect(sent[0].type).toBe('ISSUANCE');
-    expect(sent[0].status).toBe('ISSUED');
-    const rows = [issued, waiting, inAction, inReview, rejected];
+    expect(sent[0].status).toEqual(['ISSUED', 'REVOCATION_PENDING']);
+    const rows = [issued, waiting, inAction, inReview, rejected, pending];
     const revoke = page.rowActions[0].visible as (row: RequestSummary) => boolean;
     expect(page.rowActions.map((a) => a.label)).toEqual(['ثبت درخواست ابطال', 'مشاهده جزئیات']);
     // a row that changed since the list was read (revoked meanwhile, say) loses the button
-    expect(rows.map(revoke)).toEqual([true, false, false, false, false]);
+    expect(rows.map(revoke)).toEqual([true, false, false, false, false, false]);
     expect((page.rowActions[0].ariaLabel as (row: RequestSummary) => string)(issued)).toBe('ثبت درخواست ابطال برای T-1');
     expect(page.columns.some((c) => c.id === 'type')).toBe(false);
   });

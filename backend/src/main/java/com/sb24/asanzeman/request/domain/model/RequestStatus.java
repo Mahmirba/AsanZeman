@@ -11,6 +11,12 @@ public enum RequestStatus {
     UNDER_REVIEW,
     UNDER_ACTION,
     ISSUED,
+    /**
+     * در انتظار بررسی درخواست ابطال ضمانت‌نامه: an issued guarantee whose revocation request the branch has not
+     * finished (D65). It goes back to {@code ISSUED} if the branch rejects the revocation, on to {@code REVOKED} if it
+     * completes it.
+     */
+    REVOCATION_PENDING,
     REJECTED,
     /** لغو شده: withdrawn by the agency before «اقدام». */
     CANCELLED,

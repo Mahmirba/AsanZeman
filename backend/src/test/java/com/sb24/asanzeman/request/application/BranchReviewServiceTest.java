@@ -2,6 +2,7 @@ package com.sb24.asanzeman.request.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -270,21 +271,54 @@ class BranchReviewServiceTest {
     }
 
     @Test
-    void aRevocationIsRejectedWithAReasonFromTheRevocationList() {
+    void aRevocationIsRejectedWithAReasonFromTheRevocationListAndTheGuaranteeIsIssuedAgain() {
         Request revocation = revocation(RequestStatus.UNDER_REVIEW);
-        UUID issuanceId = UUID.randomUUID();
-        foundRevocation(revocation, issuanceId);
+        Request issuance = request(RequestStatus.REVOCATION_PENDING);
+        foundRevocation(revocation, issuance.id());
+        when(reviews.findForUpdate(issuance.id())).thenReturn(Optional.of(new Review(issuance, null, "0123")));
         when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
 
         ReviewResult result = service.reject(command(ALI, revocation), REASON, "still in use");
 
         assertThat(result.status()).isEqualTo(RequestStatus.REJECTED);
         verify(reviews).recordRejection(revocation.id(), REASON, "still in use");
-        verify(sms).revocationRejected(argThat(r -> r.id().equals(revocation.id())), eq(issuanceId));
+        verify(reviews).save(issuance.id(), RequestStatus.ISSUED, null, NOW); // D65: back to «صادر شده»
+        verify(sms).revocationRejected(argThat(r -> r.id().equals(revocation.id())), eq(issuance.id()));
         verify(sms, never()).issuanceRejected(any());
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
-        verify(audit).record(entry.capture());
-        assertThat(entry.getValue().action()).isEqualTo("REJECT_REVOCATION");
+        verify(audit, Mockito.times(2)).record(entry.capture());
+        assertThat(entry.getAllValues()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::newValue)
+                .containsExactly(tuple("REJECT_REVOCATION", revocation.id(), "REJECTED"),
+                        tuple("REVOCATION_REJECTED", issuance.id(), "ISSUED"));
+    }
+
+    @Test
+    void aRejectedRevocationAskedForBeforeD65LeavesItsIssuanceAsItIs() {
+        Request revocation = revocation(RequestStatus.UNDER_REVIEW);
+        Request issuance = request(RequestStatus.UNDER_ACTION);
+        foundRevocation(revocation, issuance.id());
+        when(reviews.findForUpdate(issuance.id())).thenReturn(Optional.of(new Review(issuance,
+                new ReviewLock(ALI.id(), "ali.b", NOW, NOW), "0123")));
+        when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
+
+        service.reject(command(ALI, revocation), REASON, "still in use");
+
+        verify(reviews, never()).save(eq(issuance.id()), any(), any(), any());
+        verify(audit).record(any());
+    }
+
+    @Test
+    void aRejectedRevocationWithoutItsIssuanceIsRefused() {
+        Request orphan = revocation(RequestStatus.UNDER_REVIEW);
+        foundRevocation(orphan, null);
+        Request lost = revocation(RequestStatus.UNDER_REVIEW);
+        foundRevocation(lost, UUID.randomUUID());
+        when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
+
+        assertThatThrownBy(() -> service.reject(command(ALI, orphan), REASON, "x"))
+                .isInstanceOf(RequestNotFoundException.class);
+        assertThatThrownBy(() -> service.reject(command(ALI, lost), REASON, "x"))
+                .isInstanceOf(RequestNotFoundException.class);
     }
 
     @Test

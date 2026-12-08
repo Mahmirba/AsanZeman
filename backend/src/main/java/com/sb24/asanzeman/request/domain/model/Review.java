@@ -76,6 +76,11 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.revoked(), null);
     }
 
+    /** Its revocation was rejected: a guarantee waiting for it is issued again (D65); the lock is unchanged. */
+    public Review revocationRejected() {
+        return with(request.revocationRejected(), lock);
+    }
+
     /** «انصراف از درخواست» (in review) or «لغو اقدام» (in action): back to the queue, the lock cleared. */
     public Review abandon(BranchUser user) {
         requireHolder(user);

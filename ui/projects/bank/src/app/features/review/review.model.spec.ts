@@ -67,6 +67,7 @@ describe('review rules', () => {
     expect(statusVariant('COMPLETED')).toBe('success');
     expect(statusVariant('REJECTED')).toBe('danger');
     expect(statusVariant('UNDER_ACTION')).toBe('info');
+    expect(statusVariant('REVOCATION_PENDING')).toBe('info');
     expect(statusVariant('PENDING_BRANCH_REVIEW')).toBe('warning');
     expect(statusVariant('REVOKED')).toBe('neutral');
     expect(statusVariant(undefined)).toBe('neutral');

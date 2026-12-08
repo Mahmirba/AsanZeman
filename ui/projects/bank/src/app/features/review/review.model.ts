@@ -87,6 +87,7 @@ export function statusVariant(status: RequestStatus | undefined): BadgeVariant {
       return 'danger';
     case 'UNDER_REVIEW':
     case 'UNDER_ACTION':
+    case 'REVOCATION_PENDING':
       return 'info';
     case 'PENDING_BRANCH_REVIEW':
     case 'REGISTERED_AT_AGENCY':

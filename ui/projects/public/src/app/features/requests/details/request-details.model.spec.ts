@@ -11,8 +11,9 @@ describe('requestAction', () => {
     expect(requestAction({ type: 'ISSUANCE', status: 'ISSUED' })).toBe('revoke');
   });
 
-  it('offers nothing while the branch is reviewing the request', () => {
+  it('offers nothing while the branch is reviewing the request or its revocation (D65)', () => {
     expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_REVIEW' })).toBeNull();
+    expect(requestAction({ type: 'ISSUANCE', status: 'REVOCATION_PENDING' })).toBeNull();
   });
 
   it('offers nothing for finished requests', () => {
@@ -53,6 +54,7 @@ describe('statusVariant', () => {
     expect(statusVariant('REJECTED')).toBe('danger');
     expect(statusVariant('UNDER_REVIEW')).toBe('info');
     expect(statusVariant('UNDER_ACTION')).toBe('info');
+    expect(statusVariant('REVOCATION_PENDING')).toBe('info');
     expect(statusVariant('REGISTERED_AT_AGENCY')).toBe('warning');
     expect(statusVariant('PENDING_BRANCH_REVIEW')).toBe('warning');
     expect(statusVariant('CANCELLED')).toBe('neutral');

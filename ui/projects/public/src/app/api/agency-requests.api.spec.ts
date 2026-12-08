@@ -24,6 +24,7 @@ describe('toParams', () => {
     expect(toParams(emptyFilters).has('type')).toBe(false);
     expect(toParams({ ...emptyFilters, status: 'ISSUED' }).getAll('status')).toEqual(['ISSUED']);
     expect(toParams(emptyFilters).has('status')).toBe(false);
+    expect(toParams({ ...emptyFilters, status: ['ISSUED', 'REVOCATION_PENDING'] }).getAll('status')).toEqual(['ISSUED', 'REVOCATION_PENDING']);
   });
 
   it('sends name, tracking code and customer number', () => {

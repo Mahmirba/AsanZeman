@@ -12,7 +12,7 @@ export type RequestType = NonNullable<RequestSummary['type']>;
 export type RequestStatus = NonNullable<RequestSummary['status']>;
 
 /** The tracking-list filters (GET /agency/requests). Empty strings mean 'no filter'. */
-export interface AgencyRequestFilters extends Record<string, string | undefined> {
+export interface AgencyRequestFilters extends Record<string, string | readonly string[] | undefined> {
   nationalCode: string;
   customerNumber: string;
   trackingCode: string;
@@ -20,8 +20,8 @@ export interface AgencyRequestFilters extends Record<string, string | undefined>
   type: '' | RequestType;
   registeredFrom: string;
   registeredTo: string;
-  /** One status only, or '' for all; the revocation page asks for ISSUED (D64). */
-  status?: '' | RequestStatus;
+  /** The statuses to show, or '' for all; the revocation page asks for the issued guarantees (D64, D65). */
+  status?: '' | RequestStatus | readonly RequestStatus[];
 }
 
 export const emptyFilters: AgencyRequestFilters = {
@@ -58,7 +58,9 @@ export function toParams(filters: AgencyRequestFilters, paging?: { page: number;
     if (jalali) params = params.set(key, jalali);
   }
   if (filters.type) params = params.append('type', filters.type);
-  if (filters.status) params = params.append('status', filters.status);
+  for (const status of typeof filters.status === 'string' ? [filters.status].filter(Boolean) : (filters.status ?? [])) {
+    params = params.append('status', status);
+  }
   // The grid counts pages from 1; the API counts from 0.
   if (paging) params = params.set('page', Math.max(0, paging.page - 1)).set('size', paging.size);
   return params;
