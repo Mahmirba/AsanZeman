@@ -84,6 +84,10 @@ class RequestCancelTest {
         assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, from, from).types()).isEmpty();
         assertThat(new RequestSearchCriteria(agency, null, null, Set.of(RequestType.ISSUANCE), null, null, null, null)
                 .types()).containsExactly(RequestType.ISSUANCE);
+        assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, null, null).statuses()).isEmpty();
+        assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, null, null, null).statuses()).isEmpty();
+        assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, null, null,
+                Set.of(RequestStatus.ISSUED)).statuses()).containsExactly(RequestStatus.ISSUED);
     }
 
     @Test

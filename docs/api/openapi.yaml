@@ -263,6 +263,7 @@ paths:
         - { name: name, in: query, schema: { type: string }, description: "Part of the customer's full name" }
         - { name: registeredFrom, in: query, schema: { type: string } }
         - { name: registeredTo, in: query, schema: { type: string } }
+        - { name: status, in: query, schema: { type: array, items: { $ref: "#/components/schemas/RequestStatus" } }, explode: true, description: "Only these statuses; the revocation page asks for ISSUED (D64)" }
         - { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
         - { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 20 } }
       responses:

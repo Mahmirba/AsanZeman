@@ -495,6 +495,8 @@ export interface paths {
                     name?: string;
                     registeredFrom?: string;
                     registeredTo?: string;
+                    /** @description Only these statuses; the revocation page asks for ISSUED (D64) */
+                    status?: components["schemas"]["RequestStatus"][];
                     page?: number;
                     size?: number;
                 };

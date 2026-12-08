@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sb24.asanzeman.request.domain.model.InvalidRequestDataException;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
+import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestType;
 import java.time.Instant;
 import java.util.List;
@@ -17,7 +18,7 @@ class RequestFiltersTest {
 
     private static RequestSearchCriteria of(String code, String number, List<String> types, String tracking,
             String name, String from, String to) {
-        return RequestFilters.of(AGENCY, code, number, types, tracking, name, from, to);
+        return RequestFilters.of(AGENCY, code, number, types, tracking, name, from, to, null);
     }
 
     @Test
@@ -52,6 +53,15 @@ class RequestFiltersTest {
         assertThat(of(null, null, List.of("issuance", " REVOCATION "), null, null, null, null).types())
                 .containsExactlyInAnyOrder(RequestType.ISSUANCE, RequestType.REVOCATION);
         assertThatThrownBy(() -> of(null, null, List.of("nope"), null, null, null, null))
+                .isInstanceOf(InvalidRequestDataException.class);
+    }
+
+    @Test
+    void statusesAreCaseInsensitiveAndUnknownOnesAreRefused() {
+        assertThat(RequestFilters.of(AGENCY, null, null, null, null, null, null, null, List.of(" issued ")).statuses())
+                .containsExactly(RequestStatus.ISSUED);
+        assertThat(of(null, null, null, null, null, null, null).statuses()).isEmpty();
+        assertThatThrownBy(() -> RequestFilters.of(AGENCY, null, null, null, null, null, null, null, List.of("nope")))
                 .isInstanceOf(InvalidRequestDataException.class);
     }
 

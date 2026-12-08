@@ -1,7 +1,7 @@
 <main class="page">
   <sbui-page-header
     title="ثبت درخواست ابطال ضمانت‌نامه"
-    description="برای ضمانت‌نامهٔ صادرشده «ثبت درخواست ابطال» را بزنید تا درخواست برای شعبهٔ مربوطه ارسال شود؛ درخواستی که هنوز صادر نشده با «ثبت درخواست انصراف» لغو می‌شود."
+    description="ضمانت‌نامه‌های صادرشدهٔ آژانس؛ برای ابطال، «ثبت درخواست ابطال» را بزنید تا درخواست برای شعبهٔ مربوطه ارسال شود."
     ariaLabel="مسیر صفحه"
     [items]="breadcrumbs"
   />
@@ -14,7 +14,7 @@
   }
 
   <sbui-my-grid
-    title="درخواست‌های صدور ضمانت‌نامه"
+    title="ضمانت‌نامه‌های صادرشده"
     [columns]="columns"
     [rowId]="rowId"
     [dataSource]="dataSource"
@@ -53,7 +53,7 @@
   @if (asking()) {
     <sbui-confirm-dialog
       [open]="true"
-      [title]="askingTitle()"
+      title="ثبت درخواست ابطال"
       [description]="question()"
       confirmLabel="تایید و ارسال"
       cancelLabel="خیر"

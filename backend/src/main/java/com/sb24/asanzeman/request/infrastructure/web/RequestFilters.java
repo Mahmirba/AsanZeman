@@ -2,6 +2,7 @@ package com.sb24.asanzeman.request.infrastructure.web;
 
 import com.sb24.asanzeman.request.domain.model.InvalidRequestDataException;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
+import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.shared.model.JalaliDate;
 import com.sb24.asanzeman.shared.model.NationalCode;
@@ -21,14 +22,26 @@ final class RequestFilters {
     }
 
     static RequestSearchCriteria of(UUID agencyId, String nationalCode, String customerNumber, List<String> types,
-            String trackingCode, String name, String registeredFrom, String registeredTo) {
+            String trackingCode, String name, String registeredFrom, String registeredTo, List<String> statuses) {
         String code = blankToNull(nationalCode);
         if (code != null) {
             code = NationalCode.parse(code)
                     .orElseThrow(() -> new InvalidRequestDataException("the national code is not valid")).value();
         }
         return new RequestSearchCriteria(agencyId, code, blankToNull(customerNumber), types(types),
-                blankToNull(trackingCode), blankToNull(name), startOf(registeredFrom, 0), startOf(registeredTo, 1));
+                blankToNull(trackingCode), blankToNull(name), startOf(registeredFrom, 0), startOf(registeredTo, 1),
+                statuses(statuses));
+    }
+
+    static Set<RequestStatus> statuses(List<String> statuses) {
+        if (statuses == null) {
+            return Set.of();
+        }
+        try {
+            return statuses.stream().map(s -> RequestStatus.valueOf(s.trim().toUpperCase())).collect(Collectors.toSet());
+        } catch (IllegalArgumentException e) {
+            throw new InvalidRequestDataException("an unknown request status");
+        }
     }
 
     static Set<RequestType> types(List<String> types) {

@@ -25,30 +25,25 @@ function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', out
 }
 
 describe('RevocationPage (UC-AZS-11)', () => {
-  it('lists only issuance requests: «انصراف» until issued, «ابطال» once issued, nothing in review (D64)', async () => {
+  it('lists only issued guarantees and offers «ثبت درخواست ابطال» on them (D64)', async () => {
     const { page, sent } = setup();
     const result = await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: { ...emptyFilters, type: 'REVOCATION' } }));
     expect(result.rows).toEqual([issued]);
     expect(sent[0].type).toBe('ISSUANCE');
+    expect(sent[0].status).toBe('ISSUED');
     const rows = [issued, waiting, inAction, inReview, rejected];
-    const withdraw = page.rowActions[0].visible as (row: RequestSummary) => boolean;
-    const revoke = page.rowActions[1].visible as (row: RequestSummary) => boolean;
-    expect(page.rowActions.map((a) => a.label)).toEqual(['ثبت درخواست انصراف', 'ثبت درخواست ابطال', 'مشاهده جزئیات']);
-    expect(rows.map(withdraw)).toEqual([false, true, true, false, false]);
+    const revoke = page.rowActions[0].visible as (row: RequestSummary) => boolean;
+    expect(page.rowActions.map((a) => a.label)).toEqual(['ثبت درخواست ابطال', 'مشاهده جزئیات']);
+    // a row that changed since the list was read (revoked meanwhile, say) loses the button
     expect(rows.map(revoke)).toEqual([true, false, false, false, false]);
-    expect((page.rowActions[0].ariaLabel as (row: RequestSummary) => string)(waiting)).toBe('ثبت درخواست انصراف برای T-2');
+    expect((page.rowActions[0].ariaLabel as (row: RequestSummary) => string)(issued)).toBe('ثبت درخواست ابطال برای T-1');
     expect(page.columns.some((c) => c.id === 'type')).toBe(false);
   });
 
   it('asks the SRS question, and «خیر» sends nothing', () => {
     const { page, cancelled } = setup();
-    expect(page.askingTitle()).toBe('');
-    page.rowActions[1].handler?.(issued);
+    page.rowActions[0].handler?.(issued);
     expect(page.question()).toContain('به شماره T-1 اطمینان دارید؟');
-    expect(page.askingTitle()).toBe('ثبت درخواست ابطال');
-    page.dismiss();
-    page.rowActions[0].handler?.(inAction);
-    expect(page.askingTitle()).toBe('ثبت درخواست انصراف');
     page.dismiss();
     expect(page.asking()).toBeNull();
     expect(page.question()).toBe('');
@@ -87,7 +82,7 @@ describe('RevocationPage (UC-AZS-11)', () => {
     expect(page.applied().trackingCode).toBe('T');
     page.reset();
     expect(page.applied()).toEqual(emptyFilters);
-    page.rowActions[2].handler?.(issued);
+    page.rowActions[1].handler?.(issued);
     expect(page.detailsId()).toBe('r1');
     page.showRequest('v1');
     expect(page.detailsId()).toBe('v1');
@@ -98,10 +93,8 @@ describe('RevocationPage (UC-AZS-11)', () => {
 });
 
 describe('revocation texts', () => {
-  it('asks about a withdrawal before the issue and about a revocation after it', () => {
-    expect(revocationQuestion(waiting)).toContain('ثبت درخواست انصراف');
-    expect(revocationQuestion(inAction)).toContain('لغو');
-    expect(revocationQuestion(issued)).not.toContain('لغو');
+  it('asks the SRS revocation question and says what happened', () => {
+    expect(revocationQuestion(issued)).toContain('ثبت درخواست ابطال ضمانت‌نامه به شماره T-1');
     expect(outcomeText({ outcome: 'CANCELLED' }, waiting)).toContain('لغو شد');
     expect(outcomeText({ outcome: 'REVOCATION_REQUESTED' }, issued)).toContain('ابطال');
   });
