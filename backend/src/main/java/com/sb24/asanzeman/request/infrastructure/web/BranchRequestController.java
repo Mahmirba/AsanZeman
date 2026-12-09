@@ -105,13 +105,6 @@ public class BranchRequestController {
         return BranchResponses.Result.from(reviews.take(command(jwt, id, http)), messages);
     }
 
-    /** «تایید درخواست صدور». */
-    @PostMapping("/requests/{id}/approve")
-    public BranchResponses.Result approve(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-            HttpServletRequest http) {
-        return BranchResponses.Result.from(reviews.approve(command(jwt, id, http)), messages);
-    }
-
     /** «رد درخواست صدور», with a reason from the admin's list and a comment of at most 200 characters. */
     @PostMapping("/requests/{id}/reject")
     public BranchResponses.Result reject(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
@@ -127,7 +120,7 @@ public class BranchRequestController {
         return BranchResponses.Result.from(reviews.issue(command(jwt, id, http), body.guaranteeNumber()), messages);
     }
 
-    /** «انصراف از درخواست» in review, «لغو اقدام» in action. */
+    /** «لغو اقدام». */
     @PostMapping("/requests/{id}/abandon")
     public BranchResponses.Result abandon(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
             HttpServletRequest http) {

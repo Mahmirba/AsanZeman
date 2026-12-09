@@ -15,12 +15,13 @@ sequenceDiagram
     alt ORA-00054 or locked_by is another user
         R-->>P: 409 another user is acting on this request
     end
-    R->>DB: can_act check, UNDER_REVIEW, locked_by = me, audit LOCK
+    R->>DB: can_act check, UNDER_ACTION, locked_by = me, audit LOCK (D66)
     R-->>P: details, inquiry results, collateral
-    B->>P: approve
-    P->>R: POST .../approve
-    R->>DB: NOWAIT, UNDER_ACTION, lock kept, audit
-    R-->>P: 200
+    opt the request is not acceptable
+        B->>P: reject with a reason and a comment
+        P->>R: POST .../reject
+        R->>DB: NOWAIT, REJECTED, clear lock, outbox SMS, audit
+    end
     B->>M: start signing session, customer signs in Mobilet, branch signs
     B->>M: issue guarantee in Farangin using the tracking code
     M-->>B: guarantee number
@@ -28,4 +29,4 @@ sequenceDiagram
     P->>R: POST .../issue {guaranteeNumber}
     R->>DB: NOWAIT, format check, ISSUED, clear lock, outbox SMS 2, audit
     R-->>P: 200 issued
-    Note over B,R: Cancel action (لغو اقدام) returns the request to pending branch review and clears the lock. Admin force-release is audited. An idle review lock is released after 60 min.
+    Note over B,R: Cancel action (لغو اقدام) returns the request to pending branch review and clears the lock. Admin force-release is audited. A request in action left idle for 60 min goes back to pending branch review (D66).

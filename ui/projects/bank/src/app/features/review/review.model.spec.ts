@@ -1,6 +1,6 @@
 import type { BankUser } from '../../auth/bank-session.store';
 import type { BranchRequest } from '../../api/branch-requests.api';
-import { abandonLabel, actionLabel, availableActions, guaranteeNumberError, heldByMe, heldByOther, statusVariant } from './review.model';
+import { actionLabel, availableActions, guaranteeNumberError, heldByMe, heldByOther, statusVariant } from './review.model';
 
 const ali: BankUser = { id: 'u-1', name: 'ali', role: 'branch', branchCode: '0123' };
 const admin: BankUser = { id: 'u-9', name: 'boss', role: 'admin', branchCode: '0001' };
@@ -15,17 +15,17 @@ describe('review rules', () => {
     expect(availableActions(row('PENDING_BRANCH_REVIEW', { canAct: false }), ali)).toEqual([]);
   });
 
-  it('lets the holder approve, reject or give back a request in review', () => {
-    expect(availableActions(row('UNDER_REVIEW', { lockedBy: 'ali' }), ali)).toEqual(['approve', 'reject', 'abandon']);
+  it('lets the holder issue an issuance, or complete a revocation, reject it or give it back, in action (D66)', () => {
+    expect(availableActions(row('UNDER_ACTION', { lockedBy: 'ali' }), ali)).toEqual(['issue', 'reject', 'abandon']);
+    expect(availableActions(row('UNDER_ACTION', { lockedBy: 'ali' }, 'REVOCATION'), ali)).toEqual(['completeRevocation', 'reject', 'abandon']);
   });
 
-  it('lets the holder issue an issuance, or complete a revocation, in action', () => {
-    expect(availableActions(row('UNDER_ACTION', { lockedBy: 'ali' }), ali)).toEqual(['issue', 'abandon']);
-    expect(availableActions(row('UNDER_ACTION', { lockedBy: 'ali' }, 'REVOCATION'), ali)).toEqual(['completeRevocation', 'abandon']);
+  it('offers nothing on a request waiting for its revocation, even to its holder', () => {
+    expect(availableActions(row('REVOCATION_PENDING', { lockedBy: 'ali' }), ali)).toEqual([]);
   });
 
   it('makes a request someone else holds read-only, except that an admin may free it', () => {
-    const held = row('UNDER_REVIEW', { lockedBy: 'reza' });
+    const held = row('UNDER_ACTION', { lockedBy: 'reza' });
     expect(heldByOther(held, ali)).toBe(true);
     expect(heldByMe(held, ali)).toBe(false);
     expect(availableActions(held, ali)).toEqual([]);
@@ -38,21 +38,17 @@ describe('review rules', () => {
     expect(availableActions({ canAct: true }, ali)).toEqual([]);
   });
 
-  it('names the give-back step by the status (D44)', () => {
-    expect(abandonLabel(row('UNDER_ACTION'))).toBe('لغو اقدام');
-    expect(abandonLabel(row('UNDER_REVIEW'))).toBe('انصراف از درخواست');
+  it('names the give-back step «لغو اقدام» (D44)', () => {
     expect(actionLabel('abandon', row('UNDER_ACTION'))).toBe('لغو اقدام');
   });
 
-  it('names approval and rejection after the kind of request, as the SRS does', () => {
-    const issuance = row('UNDER_REVIEW');
+  it('names the rejection after the kind of request, as the SRS does', () => {
+    const issuance = row('UNDER_ACTION');
     const revocation = { ...issuance, request: { ...issuance.request, type: 'REVOCATION' as const } };
-    expect(actionLabel('approve', issuance)).toBe('تایید درخواست صدور');
     expect(actionLabel('reject', issuance)).toBe('رد درخواست صدور');
-    expect(actionLabel('approve', revocation)).toBe('تایید درخواست ابطال');
     expect(actionLabel('reject', revocation)).toBe('رد درخواست ابطال');
     expect(actionLabel('take', issuance)).toBe('اقدام');
-    expect(actionLabel('approve', null)).toBe('تایید درخواست');
+    expect(actionLabel('reject', null)).toBe('رد درخواست');
   });
 
   it('checks the guarantee number as the contract does, in any digit script', () => {

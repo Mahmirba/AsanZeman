@@ -10,9 +10,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /**
- * Frees the reviews nobody has touched (4.1): a request a branch user took with «اقدام» and then left idle for
- * {@code azs.lock.review-idle-timeout} (default 60 minutes) goes back to the queue. A request in action is never freed
- * here. It runs every few minutes ({@code azs.scheduler.lock-release.fixed-delay}); ShedLock lets one instance run it.
+ * Frees the requests nobody has touched (4.1, D66): a request a branch user took with «اقدام» («در حال اقدام») and then
+ * left idle for {@code azs.lock.review-idle-timeout} (default 60 minutes) goes back to the queue, «در انتظار بررسی شعبه».
+ * It runs every few minutes ({@code azs.scheduler.lock-release.fixed-delay}); ShedLock lets one instance run it.
  * A failure is logged and never stops the schedule.
  */
 @Component

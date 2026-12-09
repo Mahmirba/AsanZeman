@@ -35,8 +35,6 @@ describe('BranchRequestsApi', () => {
     const { api, backend } = setup();
     api.take('a/b').subscribe();
     backend.expectOne((r) => r.method === 'POST' && r.url === '/api/branch/requests/a%2Fb/lock').flush({});
-    api.approve('1').subscribe();
-    backend.expectOne('/api/branch/requests/1/approve').flush({});
     api.reject('1', 'r', 'why').subscribe();
     expect(backend.expectOne('/api/branch/requests/1/reject').request.body).toEqual({ reasonId: 'r', comment: 'why' });
     api.issue('1', 'G-1').subscribe();

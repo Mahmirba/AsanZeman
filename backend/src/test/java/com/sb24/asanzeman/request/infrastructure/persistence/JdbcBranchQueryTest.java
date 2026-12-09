@@ -86,13 +86,14 @@ class JdbcBranchQueryTest {
     @Test
     void theInboxHoldsOnlyTheRequestsInWorkAndAStatusFilterChoosesOthers() {
         UUID waiting = request(1, "0123", "1000000011", RequestStatus.PENDING_BRANCH_REVIEW, T0);
-        UUID review = request(2, "0123", "1000000011", RequestStatus.UNDER_REVIEW, T0.plusSeconds(1));
+        UUID pending = request(2, "0123", "1000000011", RequestStatus.REVOCATION_PENDING, T0.plusSeconds(1));
         UUID action = request(3, "0123", "1000000011", RequestStatus.UNDER_ACTION, T0.plusSeconds(2));
         UUID issued = request(4, "0123", "1000000011", RequestStatus.ISSUED, T0.plusSeconds(3));
         UUID rejected = request(5, "0123", "1000000011", RequestStatus.REJECTED, T0.plusSeconds(4));
         request(6, "0123", "1000000011", RequestStatus.REGISTERED_AT_AGENCY, T0.plusSeconds(5)); // not at the branch
 
-        assertThat(ids(branch("0123"))).containsExactly(action, review, waiting);
+        assertThat(ids(branch("0123"))).containsExactly(action, waiting);
+        assertThat(pending).isNotNull(); // waiting for its revocation: the revocation request is the work
         assertThat(ids(new BranchSearchCriteria("0123", Set.of(RequestStatus.ISSUED, RequestStatus.REJECTED), null,
                 null, null, null, null))).containsExactly(rejected, issued);
     }
@@ -149,9 +150,9 @@ class JdbcBranchQueryTest {
     @Test
     void aHeldRequestShowsWhoHoldsItAndTheBranchThatHandlesItAndTheRecordedRejectionAndNumber() {
         UUID held = request(1, "0123", "1000000011", RequestStatus.PENDING_BRANCH_REVIEW, T0);
-        UUID rejected = request(2, "0123", "1000000011", RequestStatus.UNDER_REVIEW, T0.plusSeconds(1));
+        UUID rejected = request(2, "0123", "1000000011", RequestStatus.UNDER_ACTION, T0.plusSeconds(1));
         UUID issued = request(3, "0123", "1000000011", RequestStatus.UNDER_ACTION, T0.plusSeconds(2));
-        reviews.save(held, RequestStatus.UNDER_REVIEW, new ReviewLock(UUID.randomUUID(), "ali.b", T0, T0), T0);
+        reviews.save(held, RequestStatus.UNDER_ACTION, new ReviewLock(UUID.randomUUID(), "ali.b", T0, T0), T0);
         UUID reason = UUID.randomUUID();
         jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text) VALUES (:id, 'ISSUANCE', 'Incomplete')")
                 .param("id", RawUuid.toBytes(reason), Types.VARBINARY).update();

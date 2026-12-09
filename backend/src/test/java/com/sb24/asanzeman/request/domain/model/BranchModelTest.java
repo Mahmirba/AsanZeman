@@ -29,7 +29,7 @@ class BranchModelTest {
         var criteria = new BranchSearchCriteria("0123", null, null, null, null, null, null);
 
         assertThat(criteria.statuses()).containsExactlyInAnyOrder(RequestStatus.PENDING_BRANCH_REVIEW,
-                RequestStatus.UNDER_REVIEW, RequestStatus.UNDER_ACTION);
+                RequestStatus.UNDER_ACTION);
         assertThat(new BranchSearchCriteria("0123", Set.of(), null, null, null, null, null).statuses())
                 .isEqualTo(BranchSearchCriteria.INBOX);
         assertThat(criteria.types()).isEmpty(); // both kinds

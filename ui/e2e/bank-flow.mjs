@@ -166,7 +166,7 @@ check('the menu has both review queues and the report', ['بررسی درخوا�
 check('a branch user has no base-data menu', !inbox.includes('اطلاعات پایه'));
 await shot('b2-inbox');
 
-// --- issue: take, approve, then the Farangin number
+// --- issue: take («در حال اقدام» at once, D66), then the Farangin number
 check('the inbox finds the request by tracking code', (await openRequest(toIssue)) === 1);
 const facts = await dialogText();
 check('the dialog shows the customer, the companions and the collateral', facts.includes(toIssue.code) && facts.includes('همراهان') && facts.includes('D-100'));
@@ -174,13 +174,9 @@ check('a pending request offers only «اقدام»', JSON.stringify(await actio
 await shot('b3-pending');
 
 check('takes the request after a confirmation', await actAndConfirm('اقدام'));
-await waitForDone('در حال بررسی');
-check('in review it offers approve, reject and give back', JSON.stringify(await actionButtons()) === JSON.stringify(['تایید درخواست صدور', 'رد درخواست صدور', 'انصراف از درخواست']), JSON.stringify(await actionButtons()));
-check('the dialog names this user as the holder', (await dialogText()).includes('e2e-branch'));
-
-check('approves the request after a confirmation', await actAndConfirm('تایید درخواست صدور'));
 await waitForDone('در حال اقدام');
-check('in action it offers the guarantee number and «لغو اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['ثبت شمارهٔ ضمانت‌نامه', 'لغو اقدام']), JSON.stringify(await actionButtons()));
+check('in action it offers the guarantee number, reject and «لغو اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['ثبت شمارهٔ ضمانت‌نامه', 'رد درخواست صدور', 'لغو اقدام']), JSON.stringify(await actionButtons()));
+check('the dialog names this user as the holder', (await dialogText()).includes('e2e-branch'));
 await shot('b4-under-action');
 
 await clickText('app-review-dialog .modal-dialog__actions', 'ثبت شمارهٔ ضمانت‌نامه', true);
@@ -223,7 +219,7 @@ await sleep(1200);
 // --- reject: take, then a reason and a comment
 await openRequest(toReject);
 check('takes the second request', await actAndConfirm('اقدام'));
-await waitForDone('در حال بررسی');
+await waitForDone('در حال اقدام');
 await clickText('app-review-dialog .modal-dialog__actions', 'رد درخواست صدور', true);
 await page.waitForSelector('#review-reason', { timeout: 5000 });
 await sleep(800);
@@ -275,9 +271,9 @@ check('the revocation queue finds the new revocation', (await openRequest({ trac
 await shot('b7c-revocation');
 check('a waiting revocation offers «اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['اقدام']), JSON.stringify(await actionButtons()));
 check('takes the revocation after a confirmation', await actAndConfirm('اقدام'));
-await waitForDone('در حال بررسی');
-check('in review it offers «تایید درخواست ابطال» and «رد درخواست ابطال»',
-  JSON.stringify(await actionButtons()) === JSON.stringify(['تایید درخواست ابطال', 'رد درخواست ابطال', 'انصراف از درخواست']), JSON.stringify(await actionButtons()));
+await waitForDone('در حال اقدام');
+check('in action it offers «تایید ابطال در فرانگین», «رد درخواست ابطال» and «لغو اقدام»',
+  JSON.stringify(await actionButtons()) === JSON.stringify(['تایید ابطال در فرانگین', 'رد درخواست ابطال', 'لغو اقدام']), JSON.stringify(await actionButtons()));
 await closeDialog();
 
 await signOut();

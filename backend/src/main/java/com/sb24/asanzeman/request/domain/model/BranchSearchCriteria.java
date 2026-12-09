@@ -7,7 +7,7 @@ import java.util.Set;
  * What the branch looks for (SRS UC-AZS-10, 12 and 14). {@code branchCode} is the user's branch: they see the requests of
  * that branch and of the branches it replaced (4.4); {@code null} means every branch (an admin). Only the requests that
  * reached the branch can be listed, so {@code statuses} never holds {@code REGISTERED_AT_AGENCY}; an empty set means the
- * inbox: the three statuses of work in progress.
+ * inbox: waiting and in action.
  *
  * @param types       the request kinds (issuance, revocation): the two review queues and the report; empty means both
  * @param name        part of the customer's full name
@@ -17,9 +17,9 @@ public record BranchSearchCriteria(String branchCode, Set<RequestStatus> statuse
         String customerCif, String trackingCode, Instant registeredFrom, Instant registeredTo, Set<RequestType> types,
         String name, Set<String> agencyCodes) {
 
-    /** The inbox: waiting, in review, in action. */
+    /** The inbox: waiting and in action. */
     public static final Set<RequestStatus> INBOX = Set.of(RequestStatus.PENDING_BRANCH_REVIEW,
-            RequestStatus.UNDER_REVIEW, RequestStatus.UNDER_ACTION);
+            RequestStatus.UNDER_ACTION);
 
     public BranchSearchCriteria {
         statuses = statuses == null || statuses.isEmpty() ? INBOX : Set.copyOf(statuses);

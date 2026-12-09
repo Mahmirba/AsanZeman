@@ -8,7 +8,6 @@ public enum RequestStatus {
     /** ثبت درخواست در پنل آژانس: registered by the agency, waiting for the customer to complete it. */
     REGISTERED_AT_AGENCY,
     PENDING_BRANCH_REVIEW,
-    UNDER_REVIEW,
     UNDER_ACTION,
     ISSUED,
     /**

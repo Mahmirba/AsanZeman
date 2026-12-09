@@ -100,19 +100,19 @@ class BranchReviewServiceTest {
 
         ReviewResult result = service.take(command(ALI, request));
 
-        assertThat(result.status()).isEqualTo(RequestStatus.UNDER_REVIEW);
+        assertThat(result.status()).isEqualTo(RequestStatus.UNDER_ACTION);
         assertThat(result.heldBy()).isEqualTo("ali.b");
         assertThat(result.heldSince()).isEqualTo(NOW);
         var lock = ArgumentCaptor.forClass(ReviewLock.class);
         verify(reviews).save(ArgumentMatchers.eq(request.id()),
-                ArgumentMatchers.eq(RequestStatus.UNDER_REVIEW), lock.capture(),
+                ArgumentMatchers.eq(RequestStatus.UNDER_ACTION), lock.capture(),
                 ArgumentMatchers.eq(NOW));
         assertThat(lock.getValue().holderId()).isEqualTo(ALI.id());
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
         verify(audit).record(entry.capture());
         assertThat(entry.getValue()).extracting(AuditEntry::action, AuditEntry::userRole, AuditEntry::userName,
                 AuditEntry::oldValue, AuditEntry::newValue, AuditEntry::ipAddress)
-                .containsExactly("LOCK", "BRANCH", "ali.b", "PENDING_BRANCH_REVIEW", "UNDER_REVIEW", "10.0.0.5");
+                .containsExactly("LOCK", "BRANCH", "ali.b", "PENDING_BRANCH_REVIEW", "UNDER_ACTION", "10.0.0.5");
     }
 
     @Test
@@ -129,7 +129,7 @@ class BranchReviewServiceTest {
     void aBusyRowAndAnotherUsersLockAreRefusedAndNothingIsSavedOrAudited() {
         Request busy = request(RequestStatus.PENDING_BRANCH_REVIEW);
         when(reviews.findForUpdate(busy.id())).thenThrow(new RequestBusyException());
-        Request held = request(RequestStatus.UNDER_REVIEW);
+        Request held = request(RequestStatus.UNDER_ACTION);
         found(held, ALI);
 
         assertThatThrownBy(() -> service.take(command(SARA, busy))).isInstanceOf(RequestBusyException.class);
@@ -147,20 +147,15 @@ class BranchReviewServiceTest {
                 .isInstanceOf(NotYourBranchException.class);
     }
 
-    // ---- approve, abandon -----------------------------------------------------------------------------------
+    // ---- abandon --------------------------------------------------------------------------------------------
 
     @Test
-    void approvingKeepsTheOwnershipAndAbandoningClearsIt() {
-        Request review = request(RequestStatus.UNDER_REVIEW);
-        found(review, ALI);
+    void cancellingTheActionClearsTheOwnership() {
         Request action = request(RequestStatus.UNDER_ACTION);
         found(action, ALI);
 
-        ReviewResult approved = service.approve(command(ALI, review));
         ReviewResult abandoned = service.abandon(command(ALI, action));
 
-        assertThat(approved.status()).isEqualTo(RequestStatus.UNDER_ACTION);
-        assertThat(approved.heldBy()).isEqualTo("ali.b");
         assertThat(abandoned.status()).isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
         assertThat(abandoned.heldBy()).isNull();
         verify(reviews).save(action.id(), RequestStatus.PENDING_BRANCH_REVIEW, null, NOW);
@@ -170,7 +165,7 @@ class BranchReviewServiceTest {
 
     @Test
     void rejectingRecordsTheReasonAndTheCommentAndTellsTheCustomer() {
-        Request request = request(RequestStatus.UNDER_REVIEW);
+        Request request = request(RequestStatus.UNDER_ACTION);
         found(request, ALI);
         when(reviews.reasonExists(REASON, "ISSUANCE")).thenReturn(true);
 
@@ -184,7 +179,7 @@ class BranchReviewServiceTest {
 
     @Test
     void aRejectionNeedsACommentAndAKnownActiveReasonBeforeAnythingIsTouched() {
-        Request request = request(RequestStatus.UNDER_REVIEW);
+        Request request = request(RequestStatus.UNDER_ACTION);
 
         for (String comment : new String[] {null, "", "   ", "x".repeat(201)}) {
             assertThatThrownBy(() -> service.reject(command(ALI, request), REASON, comment))
@@ -207,7 +202,7 @@ class BranchReviewServiceTest {
 
     @Test
     void aCommentOfExactlyTwoHundredCharactersIsAccepted() {
-        Request request = request(RequestStatus.UNDER_REVIEW);
+        Request request = request(RequestStatus.UNDER_ACTION);
         found(request, ALI);
         when(reviews.reasonExists(REASON, "ISSUANCE")).thenReturn(true);
 
@@ -245,8 +240,8 @@ class BranchReviewServiceTest {
     }
 
     @Test
-    void issuingBeforeTheApprovalIsRefusedAndNothingIsSent() {
-        Request request = request(RequestStatus.UNDER_REVIEW);
+    void issuingARequestNotInActionIsRefusedAndNothingIsSent() {
+        Request request = request(RequestStatus.REVOCATION_PENDING);
         found(request, ALI);
 
         assertThatThrownBy(() -> service.issue(command(ALI, request), "GT-1"))
@@ -272,7 +267,7 @@ class BranchReviewServiceTest {
 
     @Test
     void aRevocationIsRejectedWithAReasonFromTheRevocationListAndTheGuaranteeIsIssuedAgain() {
-        Request revocation = revocation(RequestStatus.UNDER_REVIEW);
+        Request revocation = revocation(RequestStatus.UNDER_ACTION);
         Request issuance = request(RequestStatus.REVOCATION_PENDING);
         foundRevocation(revocation, issuance.id());
         when(reviews.findForUpdate(issuance.id())).thenReturn(Optional.of(new Review(issuance, null, "0123")));
@@ -293,25 +288,25 @@ class BranchReviewServiceTest {
     }
 
     @Test
-    void aRejectedRevocationAskedForBeforeD65LeavesItsIssuanceAsItIs() {
-        Request revocation = revocation(RequestStatus.UNDER_REVIEW);
-        Request issuance = request(RequestStatus.UNDER_ACTION);
+    void aRejectedRevocationGivesARequestInActionBackToItsHolder() {
+        Request revocation = revocation(RequestStatus.UNDER_ACTION);
+        Request issuance = request(RequestStatus.REVOCATION_PENDING);
         foundRevocation(revocation, issuance.id());
-        when(reviews.findForUpdate(issuance.id())).thenReturn(Optional.of(new Review(issuance,
-                new ReviewLock(ALI.id(), "ali.b", NOW, NOW), "0123")));
+        var held = new ReviewLock(ALI.id(), "ali.b", NOW.minusSeconds(900), NOW.minusSeconds(900));
+        when(reviews.findForUpdate(issuance.id())).thenReturn(Optional.of(new Review(issuance, held, "0123")));
         when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
 
         service.reject(command(ALI, revocation), REASON, "still in use");
 
-        verify(reviews, never()).save(eq(issuance.id()), any(), any(), any());
-        verify(audit).record(any());
+        // D66: «در حال اقدام» again, with the same holder, its idle time starting now
+        verify(reviews).save(issuance.id(), RequestStatus.UNDER_ACTION, held.touched(NOW), NOW);
     }
 
     @Test
     void aRejectedRevocationWithoutItsIssuanceIsRefused() {
-        Request orphan = revocation(RequestStatus.UNDER_REVIEW);
+        Request orphan = revocation(RequestStatus.UNDER_ACTION);
         foundRevocation(orphan, null);
-        Request lost = revocation(RequestStatus.UNDER_REVIEW);
+        Request lost = revocation(RequestStatus.UNDER_ACTION);
         foundRevocation(lost, UUID.randomUUID());
         when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
 
@@ -323,7 +318,7 @@ class BranchReviewServiceTest {
 
     @Test
     void anIssuanceReasonCannotRejectARevocation() {
-        Request revocation = revocation(RequestStatus.UNDER_REVIEW);
+        Request revocation = revocation(RequestStatus.UNDER_ACTION);
         foundRevocation(revocation, UUID.randomUUID());
         when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(false);
 
@@ -338,7 +333,8 @@ class BranchReviewServiceTest {
         UUID issuanceId = UUID.randomUUID();
         Request revocation = revocation(RequestStatus.UNDER_ACTION);
         foundRevocation(revocation, issuanceId);
-        Request issued = new Request(issuanceId, RequestTest.CODE, RequestType.ISSUANCE, RequestStatus.ISSUED,
+        Request issued = new Request(issuanceId, RequestTest.CODE, RequestType.ISSUANCE,
+                RequestStatus.REVOCATION_PENDING,
                 revocation.agencyId(), "0123", Rials.of(1000), LocalDate.of(2027, 1, 20), revocation.customer(),
                 List.of(), "Sky Travel", NOW);
         when(reviews.findForUpdate(issuanceId)).thenReturn(Optional.of(new Review(issued, null, "0123")));
@@ -363,7 +359,8 @@ class BranchReviewServiceTest {
         UUID issuanceId = UUID.randomUUID();
         Request revocation = revocation(RequestStatus.UNDER_ACTION);
         foundRevocation(revocation, issuanceId);
-        Request working = new Request(issuanceId, RequestTest.CODE, RequestType.ISSUANCE, RequestStatus.UNDER_ACTION,
+        Request working = new Request(issuanceId, RequestTest.CODE, RequestType.ISSUANCE,
+                RequestStatus.REVOCATION_PENDING,
                 revocation.agencyId(), "0123", Rials.of(1000), LocalDate.of(2027, 1, 20), revocation.customer(),
                 List.of(), "Sky Travel", NOW);
         when(reviews.findForUpdate(issuanceId)).thenReturn(Optional.of(new Review(working,
@@ -421,11 +418,11 @@ class BranchReviewServiceTest {
     // ---- the idle job ---------------------------------------------------------------------------------------
 
     @Test
-    void idleReviewsAreFreedAndAuditedAndTheOthersAreLeftAlone() {
-        Request idle = request(RequestStatus.UNDER_REVIEW);
-        Request fresh = request(RequestStatus.UNDER_REVIEW);
-        Request busy = request(RequestStatus.UNDER_REVIEW);
-        Request gone = request(RequestStatus.UNDER_REVIEW);
+    void idleRequestsInActionAreFreedAndAuditedAndTheOthersAreLeftAlone() {
+        Request idle = request(RequestStatus.UNDER_ACTION);
+        Request fresh = request(RequestStatus.UNDER_ACTION);
+        Request busy = request(RequestStatus.UNDER_ACTION);
+        Request gone = request(RequestStatus.UNDER_ACTION);
         when(reviews.idleReviews(NOW.minus(Duration.ofMinutes(60)))).thenReturn(
                 List.of(idle.id(), fresh.id(), busy.id(), gone.id()));
         when(reviews.findForUpdate(idle.id())).thenReturn(Optional.of(new Review(idle,

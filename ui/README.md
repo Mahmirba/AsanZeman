@@ -42,10 +42,10 @@ The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored
 | Screen | What it does |
 |---|---|
 | Sign in | `POST /auth/agency/login` with an ARcaptcha token; refresh and logout; no cookies (D5, D7) |
-| «ثبت درخواست صدور» (`/register`) | UC-AZS-8: customer lookup, branch autocomplete, amount, due date, up to 5 companions (D52), then «ادامه» to a preview with «ویرایش اطلاعات» and «ثبت نهایی» |
-| «ثبت درخواست ابطال» (`/revocation`) | UC-AZS-11: the agency's issued guarantees (`status=ISSUED`), each with «ثبت درخواست ابطال» after the SRS confirmation (D64), and those waiting for it (`REVOCATION_PENDING`, «در انتظار بررسی درخواست ابطال ضمانت‌نامه», D65) without it; a request not issued yet is withdrawn from its details |
-| «پیگیری درخواست‌ها» (`/requests`) | UC-AZS-13: filters (tracking code, name, national code, customer number, type, Jalali date range), paging, the server-built file, the grid's pinned operations column, and «ثبت درخواست جدید» as a modal |
-| Request details | A modal over the list: facts, companions, and «ثبت درخواست انصراف» (until issued, not while the branch reviews it) or «ثبت درخواست ابطال» (issued) with a confirmation (D64) |
+| «ثبت درخواست صدور» (`/register`) | UC-AZS-8, UC-AZS-11 (D66): the agency's issuance requests (`type=ISSUANCE`, no type filter), except those waiting for their revocation (`REVOCATION_PENDING`). «ثبت درخواست جدید» opens the form (customer lookup, branch autocomplete, amount, due date, up to 5 companions (D52), then «ادامه» to a preview with «ویرایش اطلاعات» and «ثبت نهایی»); it does not open by itself. Each row has «ثبت درخواست انصراف» until a branch user takes it, «ثبت درخواست ابطال» (SRS confirmation) once one is working on it or it is issued |
+| «ثبت درخواست ابطال» (`/revocation`) | UC-AZS-11: the agency's revocation requests (`type=REVOCATION`, no type filter), to follow them; «مشاهده جزئیات» only |
+| «پیگیری درخواست‌ها» (`/requests`) | UC-AZS-13: filters (tracking code, name, national code, customer number, type, Jalali date range), paging, the server-built file, the grid's pinned operations column; no registration button (D66) |
+| Request details | A modal over the list: facts, companions, and «ثبت درخواست انصراف» (until «اقدام») or «ثبت درخواست ابطال» (in action or issued) with a confirmation (D66) |
 | Header | The agency's name and code from `GET /agency/profile`, and sign out |
 
 ## The customer panel (`/customer`)
@@ -64,8 +64,8 @@ against the fake Notifier). Against the fakes, customer `1000000011` passes ever
 
 | Screen | Who | What it does |
 |---|---|---|
-| «بررسی درخواست صدور» (`/requests/issuance`) | Branch, Admin | UC-AZS-10: the issuance requests waiting for or held by the branch, a status filter, «بررسی» opens the review modal (facts, companions, collateral, and «استعلامات اخذ شده»: the latest run's inquiries with their result and date): «اقدام», «تایید/رد درخواست صدور», «انصراف از درخواست», the guarantee number, «لغو اقدام», and for an Admin «آزادسازی درخواست» |
-| «بررسی درخواست ابطال» (`/requests/revocation`) | Branch, Admin | UC-AZS-11: the same for revocation requests, with «تایید/رد درخواست ابطال» |
+| «بررسی درخواست صدور» (`/requests/issuance`) | Branch, Admin | UC-AZS-10: the issuance requests waiting for or held by the branch, a status filter, «بررسی» opens the review modal (facts, companions, collateral, and «استعلامات اخذ شده»: the latest run's inquiries with their result and date): «اقدام» (straight to «در حال اقدام», D66), the guarantee number, «رد درخواست صدور», «لغو اقدام», and for an Admin «آزادسازی درخواست» |
+| «بررسی درخواست ابطال» (`/requests/revocation`) | Branch, Admin | UC-AZS-12: the same for revocation requests, with «تایید ابطال در فرانگین» and «رد درخواست ابطال» |
 | «گزارش درخواست‌ها» (`/report`) | Branch, Admin | UC-AZS-14: every status by default; type, status and agency (`GET /branch/agencies`) multiselects, tracking code, name, national code, customer number, dates; the completion, rejection, issue and revocation times and the last inquiry status; the CSV of the current filter in the SRS column order |
 | «آژانس‌های هواپیمایی مجاز» (`/admin/agencies`) | Admin | UC-AZS-7 (D61): «افزودن آژانس» finds the agency by its national ID in Yaghut («جستجو») and stores it with «ثبت» under the next agency code; search, edit (the code and Yaghut's details are shown, not edited), «فعال/غیرفعال‌سازی» after a confirmation |
 | «دلایل رد درخواست صدور / ابطال» (`/admin/reasons/issuance`, `/admin/reasons/revocation`) | Admin | UC-AZS-5 and 6: search, add, edit (at most 50 characters, no duplicates), «فعال/غیرفعال‌سازی» after a confirmation |

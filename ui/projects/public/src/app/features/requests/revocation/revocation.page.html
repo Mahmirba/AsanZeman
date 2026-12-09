@@ -1,20 +1,13 @@
 <main class="page">
   <sbui-page-header
     title="ثبت درخواست ابطال ضمانت‌نامه"
-    description="ضمانت‌نامه‌های صادرشدهٔ آژانس؛ برای ابطال، «ثبت درخواست ابطال» را بزنید تا درخواست برای شعبهٔ مربوطه ارسال شود."
+    description="درخواست‌های ابطال آژانس و وضعیت بررسی آن‌ها در شعبه. درخواست ابطال از صفحهٔ «ثبت درخواست صدور»، روی خود درخواست ثبت می‌شود."
     ariaLabel="مسیر صفحه"
     [items]="breadcrumbs"
   />
 
-  @if (done()) {
-    <sbui-alert variant="success" role="status">{{ done() }}</sbui-alert>
-  }
-  @if (problem()) {
-    <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
-  }
-
   <sbui-my-grid
-    title="ضمانت‌نامه‌های صادرشده"
+    title="درخواست‌های ابطال"
     [columns]="columns"
     [rowId]="rowId"
     [dataSource]="dataSource"
@@ -34,6 +27,12 @@
         <sbui-form-field controlId="rv-tracking" label="کد رهگیری">
           <sbui-input id="rv-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
         </sbui-form-field>
+        <sbui-form-field controlId="rv-name" label="نام مشتری">
+          <sbui-input id="rv-name" autocomplete="off" [ngModel]="draft().name" (ngModelChange)="setFilter('name', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="rv-national-code" label="کد ملی مشتری">
+          <sbui-input id="rv-national-code" inputmode="numeric" autocomplete="off" [ngModel]="draft().nationalCode" (ngModelChange)="setFilter('nationalCode', $event)" />
+        </sbui-form-field>
         <sbui-form-field controlId="rv-customer-number" label="شمارهٔ مشتری">
           <sbui-input id="rv-customer-number" inputmode="numeric" autocomplete="off" [ngModel]="draft().customerNumber" (ngModelChange)="setFilter('customerNumber', $event)" />
         </sbui-form-field>
@@ -49,19 +48,6 @@
       }
     </div>
   </sbui-my-grid>
-
-  @if (asking()) {
-    <sbui-confirm-dialog
-      [open]="true"
-      title="ثبت درخواست ابطال"
-      [description]="question()"
-      confirmLabel="تایید و ارسال"
-      cancelLabel="خیر"
-      [busy]="working()"
-      (confirmed)="confirm()"
-      (cancelled)="dismiss()"
-    />
-  }
 
   <app-request-details-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="changed()" (openOther)="showRequest($event)" />
 </main>

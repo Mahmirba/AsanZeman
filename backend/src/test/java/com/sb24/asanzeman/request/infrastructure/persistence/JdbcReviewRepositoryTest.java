@@ -82,16 +82,16 @@ class JdbcReviewRepositoryTest {
         UUID id = request(1, RequestStatus.PENDING_BRANCH_REVIEW);
         var lock = new ReviewLock(holder, "ali.b", T0, T0.plusSeconds(90));
 
-        reviews.save(id, RequestStatus.UNDER_REVIEW, lock, T0.plusSeconds(100));
+        reviews.save(id, RequestStatus.UNDER_ACTION, lock, T0.plusSeconds(100));
 
         var review = reviews.findForUpdate(id).orElseThrow();
-        assertThat(review.request().status()).isEqualTo(RequestStatus.UNDER_REVIEW);
+        assertThat(review.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
         assertThat(review.lock()).isEqualTo(lock);
     }
 
     @Test
     void aRejectionAndARevocationAreTimedWhenTheirStatusIsSaved() {
-        UUID rejected = request(1, RequestStatus.UNDER_REVIEW);
+        UUID rejected = request(1, RequestStatus.UNDER_ACTION);
         UUID revoked = request(2, RequestStatus.ISSUED);
         UUID completed = request(3, RequestStatus.UNDER_ACTION);
 
@@ -108,7 +108,7 @@ class JdbcReviewRepositoryTest {
 
     @Test
     void anotherStatusKeepsTheMilestones() {
-        UUID id = request(1, RequestStatus.UNDER_REVIEW);
+        UUID id = request(1, RequestStatus.UNDER_ACTION);
         reviews.save(id, RequestStatus.REJECTED, null, T0);
 
         reviews.save(id, RequestStatus.REJECTED, null, T0.plusSeconds(60));
@@ -125,7 +125,7 @@ class JdbcReviewRepositoryTest {
     @Test
     void clearingTheLockPutsTheRequestBackWithNoOwner() {
         UUID id = request(1, RequestStatus.PENDING_BRANCH_REVIEW);
-        reviews.save(id, RequestStatus.UNDER_REVIEW, new ReviewLock(holder, "ali.b", T0, T0), T0);
+        reviews.save(id, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "ali.b", T0, T0), T0);
 
         reviews.save(id, RequestStatus.PENDING_BRANCH_REVIEW, null, T0.plusSeconds(60));
 
@@ -159,16 +159,15 @@ class JdbcReviewRepositoryTest {
 
     @Test
     void aRevocationOfARequestSomeoneIsWorkingOnIsAlreadyHeldByThem() {
-        // the adapter can store a revocation already held; since D64 only an issued guarantee gets one, held by nobody
         UUID issuance = request(1, RequestStatus.ISSUED);
-        var revocation = revocationOf(issuance, RequestStatus.UNDER_REVIEW, 2);
-        reviews.save(issuance, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "ali.b", T0, T0), T0);
+        var revocation = revocationOf(issuance, RequestStatus.UNDER_ACTION, 2);
+        reviews.save(issuance, RequestStatus.REVOCATION_PENDING, new ReviewLock(holder, "ali.b", T0, T0), T0);
         var lock = new ReviewLock(holder, "ali.b", T0.plusSeconds(5), T0.plusSeconds(5));
 
         reviews.insertRevocation(revocation, issuance, lock);
 
         var review = reviews.findForUpdate(revocation.id()).orElseThrow();
-        assertThat(review.request().status()).isEqualTo(RequestStatus.UNDER_REVIEW);
+        assertThat(review.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
         assertThat(review.lock()).isEqualTo(lock);
         assertThat(reviews.findForUpdate(issuance).orElseThrow().lock().holderId()).isEqualTo(holder);
     }
@@ -184,7 +183,7 @@ class JdbcReviewRepositoryTest {
             reviews.save(revocation.id(), finished, null, T0);
             assertThat(reviews.findForUpdate(issuance).orElseThrow().revocationOpen()).isFalse();
         }
-        for (RequestStatus open : List.of(RequestStatus.UNDER_REVIEW, RequestStatus.UNDER_ACTION)) {
+        for (RequestStatus open : List.of(RequestStatus.PENDING_BRANCH_REVIEW, RequestStatus.UNDER_ACTION)) {
             reviews.save(revocation.id(), open, new ReviewLock(holder, "a", T0, T0), T0);
             assertThat(reviews.findForUpdate(issuance).orElseThrow().revocationOpen()).isTrue();
         }
@@ -192,7 +191,7 @@ class JdbcReviewRepositoryTest {
 
     @Test
     void theRejectionAndTheGuaranteeNumberAreRecorded() {
-        UUID reject = request(1, RequestStatus.UNDER_REVIEW);
+        UUID reject = request(1, RequestStatus.UNDER_ACTION);
         UUID issue = request(2, RequestStatus.UNDER_ACTION);
         UUID reason = reason("ISSUANCE", 1);
 
@@ -244,14 +243,15 @@ class JdbcReviewRepositoryTest {
     }
 
     @Test
-    void theIdleReviewsAreThoseInReviewNobodyTouchedSinceTheLimit() {
+    void theIdleOnesAreThoseInActionNobodyTouchedSinceTheLimit() {
         UUID idle = request(1, RequestStatus.PENDING_BRANCH_REVIEW);
         UUID fresh = request(2, RequestStatus.PENDING_BRANCH_REVIEW);
-        UUID inAction = request(3, RequestStatus.PENDING_BRANCH_REVIEW);
+        UUID waiting = request(3, RequestStatus.PENDING_BRANCH_REVIEW);
         UUID queued = request(4, RequestStatus.PENDING_BRANCH_REVIEW);
-        reviews.save(idle, RequestStatus.UNDER_REVIEW, new ReviewLock(holder, "a", T0, T0), T0);
-        reviews.save(fresh, RequestStatus.UNDER_REVIEW, new ReviewLock(holder, "a", T0, T0.plusSeconds(3000)), T0);
-        reviews.save(inAction, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "a", T0, T0), T0);
+        reviews.save(idle, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "a", T0, T0), T0);
+        reviews.save(fresh, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "a", T0, T0.plusSeconds(3000)), T0);
+        // held, but waiting for its revocation (D66): never freed by the job
+        reviews.save(waiting, RequestStatus.REVOCATION_PENDING, new ReviewLock(holder, "a", T0, T0), T0);
 
         assertThat(reviews.idleReviews(T0.plusSeconds(2999))).containsExactly(idle);
         assertThat(reviews.idleReviews(T0.plusSeconds(3000))).containsExactly(idle, fresh); // inclusive, oldest first

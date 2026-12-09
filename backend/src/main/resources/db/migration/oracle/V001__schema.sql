@@ -243,7 +243,7 @@ CREATE TABLE azs.request (
     CONSTRAINT fk_request_agency FOREIGN KEY (agency_id) REFERENCES azs.agency (id),
     CONSTRAINT fk_request_branch FOREIGN KEY (branch_code) REFERENCES azs.branch (branch_code),
     CONSTRAINT ck_request_type CHECK (request_type IN ('ISSUANCE', 'REVOCATION')),
-    CONSTRAINT ck_request_status CHECK (status IN ('REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW', 'UNDER_REVIEW',
+    CONSTRAINT ck_request_status CHECK (status IN ('REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW',
         'UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REJECTED', 'CANCELLED', 'REVOKED', 'COMPLETED')),
     CONSTRAINT ck_request_amount CHECK (amount > 0),
     CONSTRAINT ck_request_customer_code CHECK (REGEXP_LIKE(customer_code, '^[0-9]{10}$')),

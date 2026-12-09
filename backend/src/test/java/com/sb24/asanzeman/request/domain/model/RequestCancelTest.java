@@ -26,8 +26,8 @@ class RequestCancelTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW", "UNDER_ACTION"})
-    void aRequestThatIsNotIssuedAndNotUnderReviewIsWithdrawnAtOnce(RequestStatus status) {
+    @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW"})
+    void aRequestNobodyAtTheBranchHasTakenIsWithdrawnAtOnce(RequestStatus status) {
         Request original = request(RequestType.ISSUANCE, status);
 
         Request cancelled = original.cancelByAgency();
@@ -38,20 +38,15 @@ class RequestCancelTest {
     }
 
     @Test
-    void whileTheBranchReviewsItTheAgencyWaits() {
-        assertThatThrownBy(() -> request(RequestType.ISSUANCE, RequestStatus.UNDER_REVIEW).cancelByAgency())
-                .isInstanceOf(RequestUnderReviewException.class);
-    }
-
-    @Test
     void aGuaranteeWaitingForItsRevocationCannotGetASecondOne() {
         assertThatThrownBy(() -> request(RequestType.ISSUANCE, RequestStatus.REVOCATION_PENDING).cancelByAgency())
                 .isInstanceOf(RevocationAlreadyRequestedException.class);
     }
 
-    @Test
-    void anIssuedGuaranteeIsNotWithdrawnOnlyRevoked() {
-        assertThatThrownBy(() -> request(RequestType.ISSUANCE, RequestStatus.ISSUED).cancelByAgency())
+    @ParameterizedTest
+    @EnumSource(value = RequestStatus.class, names = {"UNDER_ACTION", "ISSUED"})
+    void aRequestInActionOrIssuedIsNotWithdrawnOnlyRevoked(RequestStatus status) {
+        assertThatThrownBy(() -> request(RequestType.ISSUANCE, status).cancelByAgency())
                 .isInstanceOf(RevocationNotAvailableException.class);
     }
 
@@ -74,7 +69,6 @@ class RequestCancelTest {
         assertThat(new RequestBusyException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
         assertThat(new RequestNotCancellableException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
         assertThat(new RevocationNotAvailableException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
-        assertThat(new RequestUnderReviewException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
         assertThat(CancelOutcome.valueOf("REVOCATION_REQUESTED")).isNotNull();
     }
 

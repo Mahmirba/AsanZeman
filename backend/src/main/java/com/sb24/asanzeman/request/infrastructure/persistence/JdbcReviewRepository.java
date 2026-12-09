@@ -49,7 +49,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
                        b.parent_branch,
                        (SELECT COUNT(*) FROM azs.request c
                          WHERE c.parent_request_id = q.id AND c.request_type = 'REVOCATION'
-                           AND c.status IN ('PENDING_BRANCH_REVIEW', 'UNDER_REVIEW', 'UNDER_ACTION')) AS open_revocations
+                           AND c.status IN ('PENDING_BRANCH_REVIEW', 'UNDER_ACTION')) AS open_revocations
                   FROM azs.request q JOIN azs.branch b ON b.branch_code = q.branch_code
                  WHERE q.id = :id
                 """).param("id", RawUuid.toBytes(requestId), Types.VARBINARY)
@@ -121,7 +121,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
 
     @Override
     public List<UUID> idleReviews(Instant before) {
-        return jdbc.sql("SELECT id FROM azs.request WHERE status = 'UNDER_REVIEW' "
+        return jdbc.sql("SELECT id FROM azs.request WHERE status = 'UNDER_ACTION' "
                 + "AND last_activity_at <= :before ORDER BY last_activity_at")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP)
                 .query((rs, row) -> RawUuid.fromBytes(rs.getBytes("id"))).list();

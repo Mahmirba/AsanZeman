@@ -74,11 +74,11 @@ describe('requests list page (rendered)', () => {
     expect(text).toContain('اعمال فیلتر');
   });
 
-  it('has the register button in the grid toolbar, and no English words', async () => {
+  it('has no register button, and no English words', async () => {
     const fixture = render();
     await settle(fixture);
     const html = fixture.nativeElement as HTMLElement;
-    expect(html.textContent).toContain('ثبت درخواست جدید');
+    expect(html.textContent).not.toContain('ثبت درخواست جدید');
     expect(visibleLatinWords(html)).toEqual([]);
   });
 
@@ -88,18 +88,6 @@ describe('requests list page (rendered)', () => {
     fixture.componentInstance.detailsId.set('r1');
     await settle(fixture);
     expect((fixture.nativeElement as HTMLElement).querySelector('app-request-details-dialog sbui-modal .modal-dialog')).not.toBeNull();
-  });
-
-  it('opens the registration dialog over the list', async () => {
-    const fixture = render();
-    await settle(fixture);
-    fixture.componentInstance.registerOpen.set(true);
-    await settle(fixture);
-    const html = fixture.nativeElement as HTMLElement;
-    expect(html.querySelector('sbui-modal .modal-dialog')).not.toBeNull();
-    expect(html.textContent).toContain('ثبت درخواست ضمانت‌نامه بازگشت از سفر');
-    expect(html.textContent).toContain('جستجوی مشتری');
-    expect(visibleLatinWords(html)).toEqual([]);
   });
 });
 

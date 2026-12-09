@@ -24,7 +24,6 @@ import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
-import com.sb24.asanzeman.request.domain.model.RequestUnderReviewException;
 import com.sb24.asanzeman.request.domain.model.RevocationNotAvailableException;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestCommand;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestResult;
@@ -390,12 +389,8 @@ class AgencyRequestControllerTest {
         doThrow(new RevocationNotAvailableException()).when(cancel)
                 .cancel(any());
         mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("request.revocation-not-available"));
-
-        doThrow(new RequestUnderReviewException()).when(cancel).cancel(any());
-        mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("request.under-review"))
-                .andExpect(jsonPath("$.detail").value("این درخواست در حال بررسی شعبه است و تا پایان بررسی امکان انصراف یا ابطال ندارد."));
+                .andExpect(jsonPath("$.code").value("request.revocation-not-available"))
+                .andExpect(jsonPath("$.detail").value("شعبه روی این درخواست اقدام کرده است؛ برای آن فقط درخواست ابطال ثبت می‌شود."));
 
         doThrow(new RequestBusyException()).when(cancel).cancel(any());
         mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())

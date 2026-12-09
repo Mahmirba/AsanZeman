@@ -13,11 +13,8 @@ import java.util.UUID;
  */
 public interface BranchReviewUseCase {
 
-    /** «اقدام»: takes a request from the queue (or comes back to one the user already holds). */
+    /** «اقدام»: takes a request from the queue, «در حال اقدام» (or comes back to one the user already holds). */
     ReviewResult take(BranchCommand command);
-
-    /** «تایید درخواست صدور»: the holder goes on to the digital signature and Farangin. */
-    ReviewResult approve(BranchCommand command);
 
     /**
      * «رد درخواست صدور»: the holder rejects, with a reason from the admin's list and a comment of at most 200
@@ -34,7 +31,7 @@ public interface BranchReviewUseCase {
      */
     ReviewResult issue(BranchCommand command, String guaranteeNumber);
 
-    /** «انصراف از درخواست» (in review) or «لغو اقدام» (in action): back to the queue. */
+    /** «لغو اقدام»: back to the queue. */
     ReviewResult abandon(BranchCommand command);
 
     /**
@@ -46,6 +43,6 @@ public interface BranchReviewUseCase {
     /** An admin frees a request whoever holds it; the reason is required and audited. */
     ReviewResult forceRelease(BranchCommand command, String reason);
 
-    /** The scheduler's call: frees the reviews nobody has touched for the idle time. @return how many were freed */
+    /** The scheduler's call: frees the requests in action nobody has touched for the idle time. @return how many */
     int releaseIdle();
 }

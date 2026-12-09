@@ -30,7 +30,7 @@ public interface ReviewRepositoryPort {
     /** Records the guarantee number the branch got from Farangin, and when. */
     void recordIssue(UUID requestId, String guaranteeNumber, Instant at);
 
-    /** The requests in review that nobody has touched since {@code before}. */
+    /** The requests in action that nobody has touched since {@code before}. */
     List<UUID> idleReviews(Instant before);
 
     /**
@@ -44,7 +44,7 @@ public interface ReviewRepositoryPort {
 
     /**
      * Stores the revocation request of an issuance request (4.2): linked to it, and already held by {@code lock}'s
-     * user when the issuance request is mid-work (D17).
+     * user when the issuance request is in action (D17, D66).
      *
      * @param lock the holder, or {@code null} to leave it in the branch's queue
      */

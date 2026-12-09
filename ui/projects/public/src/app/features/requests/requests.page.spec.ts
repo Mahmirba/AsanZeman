@@ -70,12 +70,10 @@ describe('RequestsPage', () => {
     expect(page.draft()).toMatchObject({ registeredFrom: '', registeredTo: '' });
   });
 
-  it('opens the registration dialog from the toolbar and closes it again', () => {
-    const page = setup({});
-    page.toolbarActions[0].handler?.();
-    expect(page.registerOpen()).toBe(true);
-    page.closeRegister();
-    expect(page.registerOpen()).toBe(false);
+  it('has no registration button: registration is on «ثبت درخواست صدور» (D66)', () => {
+    const page = setup({}) as unknown as Record<string, unknown>;
+    expect(page['toolbarActions']).toBeUndefined();
+    expect(page['registerOpen']).toBeUndefined();
   });
 
   it('does not fail when a request changes before the grid exists', () => {
