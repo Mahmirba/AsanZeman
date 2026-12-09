@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DatePickerComponent, FormFieldComponent, InputComponent, SelectComponent, type SelectOption } from '@sbui/forms';
 import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
 import { MyGridComponent } from '@sbui/patterns';
-import type { MyGridColumn, MyGridCsvExportSettings, MyGridDataSource, MyGridLabels, MyGridRowAction, MyGridToolbarAction } from '@sbui/patterns';
+import type { MyGridColumn, MyGridCsvExportSettings, MyGridDataSource, MyGridLabels, MyGridRowAction } from '@sbui/patterns';
 import { map } from 'rxjs';
 import {
   AgencyRequestFilters,
@@ -17,7 +17,6 @@ import { formatRials } from '@asanzeman/shared/amount';
 import { pickedDay } from '@asanzeman/shared/day';
 import { FileSaver } from '@asanzeman/shared/download';
 import { RequestDetailsDialog } from './details/request-details.dialog';
-import { RegisterRequestDialog } from './register/register-request.dialog';
 
 
 export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
@@ -87,7 +86,7 @@ export const gridLabels: Partial<MyGridLabels> = {
   rowActionsMenuAriaLabel: 'باز کردن منوی عملیات',
 };
 
-/** The agency's tracking list (SRS UC-AZS-13): filters, paging, the server-built file and the registration dialog. */
+/** The agency's tracking list (SRS UC-AZS-13): filters, paging and the server-built file. Registration is on «ثبت درخواست صدور» (D66). */
 @Component({
   selector: 'app-requests-page',
   standalone: true,
@@ -99,7 +98,6 @@ export const gridLabels: Partial<MyGridLabels> = {
     InputComponent,
     SelectComponent,
     DatePickerComponent,
-    RegisterRequestDialog,
     RequestDetailsDialog,
   ],
   templateUrl: './requests.page.html',
@@ -117,9 +115,6 @@ export class RequestsPage {
   readonly breadcrumbs = breadcrumbs;
   readonly rowId = (row: RequestSummary): string => row.id ?? '';
 
-  readonly toolbarActions: readonly MyGridToolbarAction[] = [
-    { id: 'register', label: 'ثبت درخواست جدید', icon: 'plus', variant: 'primary', handler: () => this.registerOpen.set(true) },
-  ];
   readonly rowActions: readonly MyGridRowAction<RequestSummary>[] = [
     {
       id: 'view',
@@ -137,7 +132,6 @@ export class RequestsPage {
   readonly filterProblem = signal('');
   readonly exportProblem = signal('');
   readonly exporting = signal(false);
-  readonly registerOpen = signal(false);
   /** The request shown in the details dialog; null while it is closed. */
   readonly detailsId = signal<string | null>(null);
 
@@ -174,10 +168,6 @@ export class RequestsPage {
     this.applied.set({ ...emptyFilters });
   }
 
-  closeRegister(): void {
-    this.registerOpen.set(false);
-  }
-
   closeDetails(): void {
     this.detailsId.set(null);
   }
@@ -187,7 +177,7 @@ export class RequestsPage {
     this.detailsId.set(id);
   }
 
-  /** A request was registered, cancelled or revoked in a dialog: show the current state in the list. */
+  /** A request was cancelled or revoked in its details: show the current state in the list. */
   registered(): void {
     this.grid()?.reload();
   }

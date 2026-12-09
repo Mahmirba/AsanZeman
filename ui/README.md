@@ -44,7 +44,7 @@ The `@sbui/*` packages are not on a registry yet, so their tarballs are vendored
 | Sign in | `POST /auth/agency/login` with an ARcaptcha token; refresh and logout; no cookies (D5, D7) |
 | «ثبت درخواست صدور» (`/register`) | UC-AZS-8, UC-AZS-11 (D66): the agency's issuance requests (`type=ISSUANCE`, no type filter), except those waiting for their revocation (`REVOCATION_PENDING`). «ثبت درخواست جدید» opens the form (customer lookup, branch autocomplete, amount, due date, up to 5 companions (D52), then «ادامه» to a preview with «ویرایش اطلاعات» and «ثبت نهایی»); it does not open by itself. Each row has «ثبت درخواست انصراف» until a branch user takes it, «ثبت درخواست ابطال» (SRS confirmation) once one is working on it or it is issued |
 | «ثبت درخواست ابطال» (`/revocation`) | UC-AZS-11: the agency's revocation requests (`type=REVOCATION`, no type filter), to follow them; «مشاهده جزئیات» only |
-| «پیگیری درخواست‌ها» (`/requests`) | UC-AZS-13: filters (tracking code, name, national code, customer number, type, Jalali date range), paging, the server-built file, the grid's pinned operations column, and «ثبت درخواست جدید» as a modal |
+| «پیگیری درخواست‌ها» (`/requests`) | UC-AZS-13: filters (tracking code, name, national code, customer number, type, Jalali date range), paging, the server-built file, the grid's pinned operations column; no registration button (D66) |
 | Request details | A modal over the list: facts, companions, and «ثبت درخواست انصراف» (until «اقدام») or «ثبت درخواست ابطال» (in action or issued) with a confirmation (D66) |
 | Header | The agency's name and code from `GET /agency/profile`, and sign out |
 

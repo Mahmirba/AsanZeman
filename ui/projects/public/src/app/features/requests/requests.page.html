@@ -18,7 +18,6 @@
     [selectable]="false"
     [exportable]="true"
     [csvExport]="csvExport"
-    [toolbarActions]="toolbarActions"
     [rowActions]="rowActions"
     [showTotalCount]="true"
     (applyFilters)="apply()"
@@ -61,6 +60,5 @@
     <p class="problem" role="alert">{{ exportProblem() }}</p>
   }
 
-  <app-register-request-dialog [open]="registerOpen()" (closed)="closeRegister()" (registered)="registered()" />
   <app-request-details-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="registered()" (openOther)="showRequest($event)" />
 </main>

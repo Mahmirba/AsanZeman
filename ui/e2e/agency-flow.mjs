@@ -76,7 +76,10 @@ await sleep(2000);
 check('login lands on the request list', location_ok(page.url(), '/requests'));
 check('header shows the agency name and code', (await text()).includes('Sky Travel'));
 
-// --- register a request
+// --- register a request, from «ثبت درخواست صدور» (D66)
+await page.goto(BASE + '/register', { waitUntil: 'networkidle0' });
+await sleep(1200);
+check('the issuance page does not open the form by itself', !(await page.$('app-register-request-dialog sbui-modal .modal-dialog')));
 const before = Number(((await text()).match(/[0-9۰-۹]+(?=\s*\n?\s*[0-9۰-۹]+-[0-9۰-۹]+\s*\/)/) ?? [0])[0]) || 0;
 await clickText('body', 'ثبت درخواست جدید');
 await sleep(1000);
