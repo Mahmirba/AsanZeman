@@ -29,12 +29,12 @@ const visible = (page: IssuancePage, id: string) => page.rowActions.find((a) => 
 const action = (page: IssuancePage, id: string) => page.rowActions.find((a) => a.id === id)!;
 
 describe('IssuancePage (UC-AZS-8, D66)', () => {
-  it('lists only issuance requests, without a type column', async () => {
+  it('lists only issuance requests, without a type column or those waiting for their revocation', async () => {
     const { page, sent } = setup();
     const result = await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: { ...emptyFilters, type: 'REVOCATION' } }));
     expect(result.rows).toEqual([issued]);
     expect(sent[0].type).toBe('ISSUANCE');
-    expect(sent[0].status).toBeUndefined();
+    expect(sent[0].status).toEqual(['REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW', 'UNDER_ACTION', 'ISSUED', 'REJECTED', 'CANCELLED', 'REVOKED']);
     expect(page.columns.some((c) => c.id === 'type')).toBe(false);
   });
 

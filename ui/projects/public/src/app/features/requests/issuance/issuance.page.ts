@@ -13,6 +13,7 @@ import {
   AgencyRequestFilters,
   AgencyRequestsApi,
   CancelResult,
+  RequestStatus,
   RequestSummary,
   emptyFilters,
   filterError,
@@ -23,6 +24,20 @@ import { RegisterRequestDialog } from '../register/register-request.dialog';
 import { gridLabels, requestColumns } from '../requests.page';
 
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'ثبت درخواست صدور ضمانت‌نامه' }];
+
+/**
+ * The page's rows: every status but «در انتظار بررسی درخواست ابطال ضمانت‌نامه». A request waiting for its revocation
+ * is followed through that revocation, on «ثبت درخواست ابطال» (D66).
+ */
+export const issuanceStatuses: readonly RequestStatus[] = [
+  'REGISTERED_AT_AGENCY',
+  'PENDING_BRANCH_REVIEW',
+  'UNDER_ACTION',
+  'ISSUED',
+  'REJECTED',
+  'CANCELLED',
+  'REVOKED',
+];
 
 /** The SRS question before «تایید و ارسال» of a revocation (UC-AZS-11, step 4). */
 export function revocationQuestion(row: RequestSummary): string {
@@ -121,7 +136,7 @@ export class IssuancePage {
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.list
-      .list({ ...query.filters, type: 'ISSUANCE' }, query.page, query.pageSize)
+      .list({ ...query.filters, type: 'ISSUANCE', status: issuanceStatuses }, query.page, query.pageSize)
       .pipe(map((page) => ({ rows: page.items ?? [], total: page.total ?? 0 })));
 
   setDate(key: 'registeredFrom' | 'registeredTo', value: unknown): void {
