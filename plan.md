@@ -25,10 +25,10 @@ A system for a bank to process **travel-return guarantees** (ضمانتنامه 
 | **Out of scope (manual)** | Farangin (guarantee issuance and revocation) and the Digital Signature system. There is **no API integration** with either one. The branch user does this work by hand while the request is in `UNDER_ACTION`. |
 
 ### Core flows (§2-4)
-1. **Issuance:** The agency registers the request. The customer completes it: the 9 inquiries run in two stages (Sabte Ahval first, then the other 8 in parallel; §5.1), and then the customer chooses collateral. The branch then locks the request and reviews it, and either approves (→ `UNDER_ACTION`) or rejects it. After approval, the branch signs and issues manually outside the system, then enters the guarantee number (→ `ISSUED`) and an SMS goes out.
+1. **Issuance:** The agency registers the request. The customer completes it: the 9 inquiries run in two stages (Sabte Ahval first, then the other 8 in parallel; §5.1), and then the customer chooses collateral. The branch user takes it with «اقدام» (→ `UNDER_ACTION`, D66) and either rejects it or signs and issues manually outside the system, then enters the guarantee number (→ `ISSUED`) and an SMS goes out.
 2. **Cancellation or revocation by the agency.** What happens depends on how far the request has got (§4.2):
    - **Before «اقدام»** (`REGISTERED_AT_AGENCY` or `PENDING_BRANCH_REVIEW`): nothing has been done in the Digital Signature system or Farangin yet, so the request goes straight to **`CANCELLED` (لغو شده)**. No branch review is needed.
-   - **From «اقدام» onward** (`UNDER_REVIEW`, `UNDER_ACTION` or `ISSUED`): something may already have been signed or issued, so a **revocation request (درخواست ابطال)** is sent to the branch. The branch reviews it, revokes manually in Farangin where needed, and confirms (→ **`REVOKED` (ابطال شده)**). The branch can also reject the revocation request.
+   - **From «اقدام» onward** (`UNDER_ACTION` or `ISSUED`, D66): something may already have been signed or issued, so a **revocation request (درخواست ابطال)** is sent to the branch. The branch reviews it, revokes manually in Farangin where needed, and confirms (→ **`REVOKED` (ابطال شده)**). The branch can also reject the revocation request.
 3. **Agency tracking:** Filtered list of the agency's requests, with CSV export (D42).
 4. **Bank reporting:** Advanced filters with streamed CSV export (D42).
 
@@ -42,7 +42,7 @@ The points below were reviewed and decided with the product owner on 1405/08/17,
 
 | # | Topic | Decision | Details |
 |---|---|---|---|
-| D1 | ✅ Locking across the manual work | **Ownership lock** (`locked_by` on the request), with `SELECT … FOR UPDATE NOWAIT` guarding each change to it. See ADR-003 and ADR-008. | §4.1 |
+| D1 | ✅ Locking across the manual work | **Ownership lock** (`locked_by` on the request), with `SELECT … FOR UPDATE NOWAIT` guarding each change to it. See ADR-003 and ADR-008. *(Amended by D66: «اقدام» gives `UNDER_ACTION` directly, and the 60-minute idle release applies to it.)* | §4.1 |
 | D2 | ✅ Customer mobile number (**revised** 1405/08/17) | **Stored in plain text**, together with the other customer details, when the agency registers the request (see D21). | §6.1 |
 | D3 | ✅ Inquiry technical failure | **Block and let the customer retry.** A *negative* answer rejects the request. A *technical* failure (timeout, 5xx, circuit open, unreadable response) blocks completion without rejecting. On retry, only the failed inquiries are re-run. A passed result is reused for **1 hour** (*configurable*). Manual-review fallback is **not** built. | §5.1 |
 | D4 | ✅ Inquiry timeouts and retries | Use the **per-service table in §7-3** (8–15 s, 1–2 retries), not the flat 30 s with 3 retries. The whole run must stay within the **25 s budget** (P99, §9-1). All *configurable*. | §5, §5.1 |
@@ -52,13 +52,13 @@ The points below were reviewed and decided with the product owner on 1405/08/17,
 | D8 | ✅ CI/CD | **GitHub Actions** while the code is on GitHub. The stages mirror §8-2, so the pipeline moves cleanly to GitLab CI later. | §7 Phase 0 |
 | D9 | ✅ Versions (**revised** 1405/08/25) | **Java 26, Spring Boot 4.1.1, Spring Modulith 2.1.x.** Boot 4.1 officially supports Java 17 through 27, so Java 26 is inside its supported range. **Java 26 is not an LTS release** (support ends about September 2026), so the Java runtime must be moved on to the next release, or back to Java 25 LTS, after that; Boot 4.1 covers all of them, so only the base image and the build toolchain change. Java 26 keeps `StructuredTaskScope` in preview (its sixth) and adds `Joiner.onTimeout()`, which `StageRunner` may use for the stage deadlines (D25, D27). Angular 22 with Nx when the UI starts (deferred, D31). Versions are pinned in the build. Older lines (Boot 3.2, Java 17, Angular 17) are past upstream support and were not considered. A Java release of 24 or later is required because, since Java 24, virtual threads no longer pin their carrier thread inside `synchronized` blocks (D24). | §3 |
 | D10 | ✅ Runtime | **Build a Docker image (executable jar) now.** Keep a Tomcat/WAR profile possible. Decide Kubernetes versus VMs with the ops team before Phase 10. | §7 Phase 10 |
-| D11 | ✅ Cancellation versus revocation | **Before «اقدام»:** the request goes to `CANCELLED` (لغو شده) immediately. **From «اقدام» onward**, including approved and issued requests: a revocation request goes to the branch and ends in `REVOKED` (ابطال شده). *(Amended by D64: withdrawal until the guarantee is issued, except while the branch reviews it; a revocation only for an issued guarantee.)* | §4.2 |
+| D11 | ✅ Cancellation versus revocation | **Before «اقدام»:** the request goes to `CANCELLED` (لغو شده) immediately. **From «اقدام» onward**, including approved and issued requests: a revocation request goes to the branch and ends in `REVOKED` (ابطال شده). *(Amended by D64: withdrawal until the guarantee is issued, except while the branch reviews it; a revocation only for an issued guarantee. Amended again by D66: withdrawal until «اقدام», a revocation from «اقدام» on.)* | §4.2 |
 | D12 | ✅ Tracking code (**revised** 1405/08/20) | The **full branch code** (as Yaghut returns it, never truncated) + agency (4) + date YYMMDD (6) + a 4-digit counter, so **17–19 digits** depending on the branch. Codes can't collide, because everything after the branch code is fixed-width. Stored as `VARCHAR2(20)`. The counter runs **per branch + agency + day**, in a `tracking_counter` table incremented under a row lock. | §4 |
 | D13 | ✅ Secrets (**revised** 1405/08/20) | **All secrets live in the single `application.properties`** (D36): the Yaghut technical account, gateway `client_id`/`client_secret`, Notifier `user`/`pass`, AAA technical account, ARcaptcha `site_key`/`secret_key` (per panel), database password and JWT signing key. **The repo copy holds only placeholders (`CHANGE_ME`).** The real values exist only in the copy on each server, readable by ops only. The app refuses to start while any secret is still `CHANGE_ME`. | §6 |
 | D14 | ✅ Pledge formula | **Follow the SRS worked example:** pledge = `(amount − cash) × factor`. For example, 1,000,000,000 rials with 20 % cash pledges 800,000,000 (840,000,000 on expensive deposits). The literal SRS formula, which gives 640,000,000, is treated as a typo. | §4.3 |
 | D15 | ✅ Mixed cheap and expensive pledge | **Cheap deposits are filled first** (×1.00), then expensive ones (×1.05, each capped at 95 % of its balance). Within each group, deposits are filled in the order the customer selected them. | §4.3 |
 | D16 | ❌ Withdrawn (1405/08/24) | ~~Balances re-checked at branch approval.~~ **Dropped by the product owner:** no balance re-check and no Yaghut `deposit` call at approval. Balances are read once, when the customer chooses collateral. | §4.3 |
-| D17 | ✅ Revocation while the branch is mid-work | **Issuance actions stop**, except for recording a guarantee number that was *already* issued in Farangin. The revocation request goes **straight to the user who holds the lock**. An admin can reassign it with force-release. *(Since D64 no new revocation is made for a request in work; this applies only to ones made before.)* | §4.2 |
+| D17 | ✅ Revocation while the branch is mid-work | **Issuance actions stop**, except for recording a guarantee number that was *already* issued in Farangin. The revocation request goes **straight to the user who holds the lock**. An admin can reassign it with force-release. *(The hand-off was retired by D64 and revived by D66 for a request in `UNDER_ACTION`.)* | §4.2 |
 | D18 | ✅ Rounding | Collateral amounts are **rounded up to the whole rial** (`BigDecimal`, `CEILING`), so the bank is never under-covered. | §4.3 |
 | D19 | ✅ Guarantee expiry | **There is no `EXPIRED` status, and no job changes issued guarantees.** Asan Zeman has no connection to Farangin, where the guarantee actually lives, so it can't know when one really ends. `expiry_date` is stored as information only (shown in tracking and reports, and usable as a filter). An `ISSUED` request can be revoked at any time. | §4.2 |
 | D20 | ✅ Database migrations | **Flyway** (§5-7), not Liquibase. Versioned SQL migrations, **forward-fix only**, because Flyway undo is a paid feature. A risky change gets a hand-written undo script for the DBA. | §4, Phase 0 |
@@ -106,7 +106,8 @@ The points below were reviewed and decided with the product owner on 1405/08/17,
 | D62 | ✅ One migration until the first real deployment (1405/09/16) | Asked for by the repository owner, because the project will be deployed to a new environment. **The whole schema is one Flyway migration, `V001__schema.sql`**, and every schema change is made **in that file**: a column, constraint or index goes into its `CREATE TABLE`, and no `V002` is added. An environment built before a change is dropped and built again (`db/undo/U001__schema.sql`, then Flyway), so its data is lost; only development, CI and test environments exist now. `FlywayMigrationIT` fails if any other migration appears. **Amends D20** for this period only: once an environment keeps data that must survive (the first UAT or production deployment), D62 ends, `V001` is never edited again, and every later change is a new versioned migration, forward-fix only, as D20 says. The 16 migrations V001–V016 were folded into the new V001; the schema it builds is the same, column for column. | §5-7, D20 |
 | D63 | ✅ The agency's contact number is Yaghut's `mobile` (1405/09/16) | Asked for by the product owner: in `customerDetailInfo` the `mobile` field **is** the agency's «شماره تماس». So the admin no longer types a mobile number: the optional «موبایل (اختیاری)» field is removed from «افزودن آژانس» and «ویرایش آژانس», and from the API (`AdminAgencyRegistration` is the national ID alone; `AdminAgencyBody` has no `mobile`). «جستجو» shows «شماره تماس» from Yaghut's `mobile`; «ثبت» stores it in `agency.mobile`, and an edit keeps it, like the national ID and address. **Amends D61:** no separate `phone` is read or stored (the `phone` column is dropped, in `V001` per D62), and `agency.mobile` widens to 30 characters, since Yaghut may hold a landline there. The SMS about an agency's revocation request (6.4) still goes to `agency.mobile`, **but only when it is a mobile number** (`09xxxxxxxxx`); otherwise the agency is not texted, as when it has no number. | UC-AZS-7, §6.4, D61, D62 |
 | D64 | ✅ «انصراف» until the guarantee is issued, «ابطال» only after (1405/09/17) | Asked for by the product owner during the agency-panel test: **a revocation request is only for an approved guarantee, and a withdrawal only for a request that is not approved**, where «approved» means **issued** (`ISSUED`). The agency's one action (`POST /agency/requests/{id}/cancel`) is now: `REGISTERED_AT_AGENCY`, `PENDING_BRANCH_REVIEW` or **`UNDER_ACTION`** → «ثبت درخواست انصراف», the request becomes `CANCELLED` at once and the customer gets the SMS; in `UNDER_ACTION` the branch user's hold is cleared too, so their next step is refused. **`UNDER_REVIEW` → neither**: 409 `request.under-review` «این درخواست در حال بررسی شعبه است و تا پایان بررسی امکان انصراف یا ابطال ندارد.»; the agency waits until the branch approves (then «انصراف») or rejects. **`ISSUED` → «ثبت درخواست ابطال»**, a `REVOCATION` request in the branch's queue, as before. **UI:** the page «ثبت درخواست ابطال ضمانت‌نامه» (UC-AZS-11) lists **only issued guarantees** (the agency list takes a new optional `status` filter, here `ISSUED`) with «ثبت درخواست ابطال»; «ثبت درخواست انصراف» is in a request's details, opened from «پیگیری درخواست‌ها». **Amends D11** (the line moves from «اقدام» to the issue) and **retires the hand-off of D17**: a revocation never starts held by a branch user any more, since an issued request is held by nobody; the branch rules of D17 for a revocation already open on a request in work stay, for requests made before D64. | §4.2, UC-AZS-11, D11, D17 |
-| D65 | ✅ A guarantee waits for its revocation (1405/09/17) | Asked for by the product owner during the agency-panel test: once «ثبت درخواست ابطال» is registered, the issued request must show it. New status **`REVOCATION_PENDING`** «در انتظار بررسی درخواست ابطال ضمانت‌نامه»: registering the revocation moves the issuance request `ISSUED` → `REVOCATION_PENDING` in the same transaction (audited as `REQUEST_REVOCATION`, `ISSUED` → `REVOCATION_PENDING`). **The branch completes the revocation** → the issuance becomes `REVOKED`, as before. **The branch rejects it** → the issuance goes back to `ISSUED` (audited `REVOCATION_REJECTED`), so the agency can ask again. While pending, the agency has no action on it (a second revocation is `request.revocation-duplicate`). The revocation page lists `ISSUED` and `REVOCATION_PENDING` guarantees, the button only on `ISSUED`. A revocation asked for before D64/D65 (its issuance still `UNDER_REVIEW`/`UNDER_ACTION`/`ISSUED`) still completes; rejecting it leaves its issuance as it is. The status is added to `ck_request_status` in `V001` (D62), so a database built before must be rebuilt. | §4.2, UC-AZS-11, D11, D64 |
+| D65 | ✅ A guarantee waits for its revocation (1405/09/17) | Asked for by the product owner during the agency-panel test: once «ثبت درخواست ابطال» is registered, the issued request must show it. New status **`REVOCATION_PENDING`** «در انتظار بررسی درخواست ابطال ضمانت‌نامه»: registering the revocation moves the issuance request `ISSUED` → `REVOCATION_PENDING` in the same transaction (audited as `REQUEST_REVOCATION`, `ISSUED` → `REVOCATION_PENDING`). **The branch completes the revocation** → the issuance becomes `REVOKED`, as before. **The branch rejects it** → the issuance goes back to `ISSUED` (audited `REVOCATION_REJECTED`), so the agency can ask again. *(Amended by D66: also from `UNDER_ACTION`, and a rejection returns it there.)* While pending, the agency has no action on it (a second revocation is `request.revocation-duplicate`). The revocation page lists `ISSUED` and `REVOCATION_PENDING` guarantees, the button only on `ISSUED`. A revocation asked for before D64/D65 (its issuance still `UNDER_REVIEW`/`UNDER_ACTION`/`ISSUED`) still completes; rejecting it leaves its issuance as it is. The status is added to `ck_request_status` in `V001` (D62), so a database built before must be rebuilt. | §4.2, UC-AZS-11, D11, D64 |
+| D66 | ✅ No «در حال بررسی»: «اقدام» puts the request in action (1405/09/18) | Asked for by the product owner during the agency-panel test. **The status `UNDER_REVIEW` is removed.** «اقدام» moves a request (issuance or revocation) `PENDING_BRANCH_REVIEW` → **`UNDER_ACTION`** «در حال اقدام», held by the user; there is no separate approval step any more (the `approve` endpoint and «تایید درخواست صدور/ابطال» are gone). In `UNDER_ACTION` the holder can **issue** (issuance) or **complete the revocation** (revocation), **reject** (with a reason and a comment), or «لغو اقدام» (D44). **Idle release now applies to `UNDER_ACTION`:** a request in action untouched for `azs.lock.review-idle-timeout` (60 min) goes back to `PENDING_BRANCH_REVIEW` (audited `AUTO_RELEASE`); a branch user who needs longer in Farangin re-opens it with «اقدام», which refreshes the time. **The agency's one action:** `REGISTERED_AT_AGENCY` or `PENDING_BRANCH_REVIEW` → «ثبت درخواست انصراف» (`CANCELLED`); **`UNDER_ACTION` or `ISSUED` → «ثبت درخواست ابطال»**. From `UNDER_ACTION` the revocation goes **straight to the user working on the request** (the D17 hand-off returns): it is created `UNDER_ACTION`, held by them; the issuance becomes `REVOCATION_PENDING` (D65) and **keeps its holder**, so it is not idle-released and nobody else can take it. Completing the revocation → the issuance `REVOKED`; rejecting it → the issuance goes back to **`UNDER_ACTION` with the same holder** (its idle time restarting), or to `ISSUED` if it was issued. `request.under-review` is gone; `request.revocation-not-available` now reads «شعبه روی این درخواست اقدام کرده است؛ برای آن فقط درخواست ابطال ثبت می‌شود.». **Agency UI:** «ثبت درخواست صدور» is the list of the agency's **issuance** requests, with «ثبت درخواست جدید» (the form opens only from it) and «انصراف»/«ابطال» on each row; «ثبت درخواست ابطال» is the list of its **revocation** requests, to follow them; neither has a type filter; «پیگیری درخواست‌ها» stays as it was. `UNDER_REVIEW` leaves `ck_request_status` in `V001` (D62), so a database built before must be rebuilt. **Amends D1, D11, D44, D64 and D65; revives D17's hand-off.** | §4.1, §4.2, UC-AZS-8, UC-AZS-10, UC-AZS-11, UC-AZS-12 |
 
 
 ---
@@ -169,28 +170,26 @@ stateDiagram-v2
     REGISTERED_AT_AGENCY --> REJECTED: inquiry negative / 7-day auto-reject
     REGISTERED_AT_AGENCY --> CANCELLED: agency cancels (before «اقدام»)
     PENDING_BRANCH_REVIEW --> CANCELLED: agency cancels (before «اقدام»)
-    PENDING_BRANCH_REVIEW --> UNDER_REVIEW: branch user «اقدام» (lock)
-    UNDER_REVIEW --> PENDING_BRANCH_REVIEW: abandon / idle timeout
-    UNDER_REVIEW --> UNDER_ACTION: approve
-    UNDER_REVIEW --> REJECTED: reject (reason + comment)
-    UNDER_ACTION --> PENDING_BRANCH_REVIEW: "لغو اقدام" (cancel action) / admin force-release
-    UNDER_ACTION --> ISSUED: guarantee_number entered (issuance)
-    UNDER_REVIEW --> REVOKED: revocation completed (§4.2)
-    UNDER_ACTION --> REVOKED: revocation completed (§4.2)
-    ISSUED --> REVOKED: revocation completed (§4.2)
+    PENDING_BRANCH_REVIEW --> UNDER_ACTION: branch user «اقدام» (lock, D66)
+    UNDER_ACTION --> PENDING_BRANCH_REVIEW: "لغو اقدام" / idle 60 min / admin force-release
+    UNDER_ACTION --> REJECTED: reject (reason + comment)
+    UNDER_ACTION --> ISSUED: guarantee_number entered
+    UNDER_ACTION --> REVOCATION_PENDING: agency asks for revocation (holder kept, D66)
+    ISSUED --> REVOCATION_PENDING: agency asks for revocation (D65)
+    REVOCATION_PENDING --> REVOKED: revocation completed (§4.2)
+    REVOCATION_PENDING --> UNDER_ACTION: revocation rejected, it was in action
+    REVOCATION_PENDING --> ISSUED: revocation rejected, it was issued
 ```
 
 **Revocation request** (`request_type = REVOCATION`, linked to its issuance request by `parent_request_id`). It goes through the same branch review and lock process as an issuance request:
 
 ```mermaid
 stateDiagram-v2
-    [*] --> PENDING_BRANCH_REVIEW: agency submits revocation (parent is in or past «اقدام»)
-    [*] --> UNDER_REVIEW: parent is locked → assigned straight to the lock holder (D17)
-    PENDING_BRANCH_REVIEW --> UNDER_REVIEW: branch user «اقدام» (lock)
-    UNDER_REVIEW --> PENDING_BRANCH_REVIEW: abandon / idle timeout
-    UNDER_REVIEW --> UNDER_ACTION: approve revocation
-    UNDER_REVIEW --> REJECTED: reject (revocation rejection reason + comment)
-    UNDER_ACTION --> PENDING_BRANCH_REVIEW: abandon / admin force-release
+    [*] --> PENDING_BRANCH_REVIEW: agency submits revocation (parent ISSUED)
+    [*] --> UNDER_ACTION: parent in action → held straight by its holder (D17, D66)
+    PENDING_BRANCH_REVIEW --> UNDER_ACTION: branch user «اقدام» (lock)
+    UNDER_ACTION --> REJECTED: reject (revocation rejection reason + comment)
+    UNDER_ACTION --> PENDING_BRANCH_REVIEW: "لغو اقدام" / idle 60 min / admin force-release
     UNDER_ACTION --> COMPLETED: branch confirms revocation done in Farangin (or that nothing was issued)
 ```
 
@@ -211,7 +210,7 @@ stateDiagram-v2
 
 ### 4.1 Request locking (resolves D1, amends ADR-003)
 
-**The problem.** A database row lock from `SELECT … FOR UPDATE NOWAIT` is released at the end of its transaction, so it can't last longer than one HTTP request. The SRS says that once a branch user clicks **«اقدام»** (take action), the request is locked and disappears from every other user's inbox. It stays that way until the user finishes, or clicks **«انصراف از درخواست»** (abandon). That covers the whole `UNDER_REVIEW` and `UNDER_ACTION` period, including the manual digital-signature and Farangin steps, which can take hours.
+**The problem.** A database row lock from `SELECT … FOR UPDATE NOWAIT` is released at the end of its transaction, so it can't last longer than one HTTP request. The SRS says that once a branch user clicks **«اقدام»** (take action), the request is locked and disappears from every other user's inbox. It stays that way until the user finishes, or clicks **«انصراف از درخواست»** (abandon). That covers the whole `UNDER_ACTION` period (D66), including the manual digital-signature and Farangin steps, which can take hours.
 
 **The design.** The lock is two layers working together:
 
@@ -219,7 +218,7 @@ stateDiagram-v2
    - `locked_by` (RAW(16), the branch user), `locked_by_name` (for the inbox label), `locked_at` and `last_activity_at`
    - `version` (NUMBER, JPA `@Version`), as a second safeguard
 
-   A request is locked whenever `locked_by IS NOT NULL`. The status says which phase it is in: `UNDER_REVIEW` or `UNDER_ACTION`.
+   A request is locked whenever `locked_by IS NOT NULL`. The status is `UNDER_ACTION` (D66), or `REVOCATION_PENDING` while the request waits for a revocation its holder reviews.
 
 2. **Row lock (lasts one transaction).** **Every** command that reads or changes ownership runs inside a single short transaction:
    ```
@@ -234,20 +233,19 @@ stateDiagram-v2
 
 | Command | Allowed when | Effect |
 |---|---|---|
-| `POST /api/branch/requests/{id}/lock` («اقدام») | `PENDING_BRANCH_REVIEW` and request belongs to the user's branch, **or** the user already holds it (idempotent re-entry) | `UNDER_REVIEW`, sets `locked_by`, `locked_at` and `last_activity_at` |
-| `approve` | `UNDER_REVIEW` and `locked_by = me` | `UNDER_ACTION`. **Ownership is kept** through the manual signing and Farangin steps |
-| `reject` | `UNDER_REVIEW` and `locked_by = me` | `REJECTED`, clears the lock |
+| `POST /api/branch/requests/{id}/lock` («اقدام») | `PENDING_BRANCH_REVIEW` and request belongs to the user's branch, **or** the user already holds it (idempotent re-entry) | `UNDER_ACTION` (D66), sets `locked_by`, `locked_at` and `last_activity_at` |
+| `reject` | `UNDER_ACTION` and `locked_by = me` | `REJECTED`, clears the lock |
 | `issue` (enter guarantee number) / `complete-revocation` | `UNDER_ACTION` and `locked_by = me` | Issuance request → `ISSUED`. Revocation request → `COMPLETED`, and its issuance request → `REVOKED`. Clears the lock. |
-| `abandon` («انصراف از درخواست» in `UNDER_REVIEW`, «لغو اقدام» in `UNDER_ACTION`, D44) | `UNDER_REVIEW` or `UNDER_ACTION`, and `locked_by = me` | `PENDING_BRANCH_REVIEW`, clears the lock |
+| `abandon` («لغو اقدام», D44) | `UNDER_ACTION` and `locked_by = me` | `PENDING_BRANCH_REVIEW`, clears the lock |
 | `force-release` (ADMIN only, reason required) | locked by anyone | `PENDING_BRANCH_REVIEW`, clears the lock, **audited** |
 | any other mutating call while `locked_by ≠ me` | — | **409**, with the holder's name and the time it was locked |
 
-- **Inbox (SRS):** locked requests are removed from other users' *action* lists but stay **visible read-only**, labelled "در حال بررسی / در حال اقدام — {name}". All branch users can still open the details. Which requests a user sees and can act on follows the branch rule in §4.4. The holder's name shown is their `accountName` (D33).
+- **Inbox (SRS):** locked requests are removed from other users' *action* lists but stay **visible read-only**, labelled "در حال اقدام — {name}". All branch users can still open the details. Which requests a user sees and can act on follows the branch rule in §4.4. The holder's name shown is their `accountName` (D33).
 - **Stale locks.** ADR-003 says the lock is freed if the user's session crashes, but an ownership lock doesn't free itself. So:
-  - **`UNDER_REVIEW`:** a scheduler job releases locks idle longer than `azs.lock.review-idle-timeout` (default **60 min**, configurable) back to `PENDING_BRANCH_REVIEW`. This is audited as `AUTO_RELEASE`.
-  - **`UNDER_ACTION`:** **never** released automatically, because the user may be partway through Farangin. It is freed only by the holder (abandon or complete) or by an admin force-release.
+  - **`UNDER_ACTION` (D66):** a scheduler job releases locks idle longer than `azs.lock.review-idle-timeout` (default **60 min**, configurable) back to `PENDING_BRANCH_REVIEW`. This is audited as `AUTO_RELEASE`. A user partway through Farangin keeps the request by opening it with «اقدام» again, which refreshes the time. *(Before D66 the job freed only `UNDER_REVIEW` and never `UNDER_ACTION`.)*
+  - **`REVOCATION_PENDING`:** a held request waiting for its revocation is never released by the job; its revocation request is.
 - **Every lock event is audited:** LOCK, ABANDON, AUTO_RELEASE and FORCE_RELEASE, with who did it, when, the IP and the reason.
-- **Tests (Phase 4):** concurrent lock attempts (exactly one wins and the other gets 409); a non-owner trying approve, reject or issue (409); idempotent re-lock by the owner; auto-release of `UNDER_REVIEW` only; admin force-release; the lock surviving between HTTP calls.
+- **Tests (Phase 4):** concurrent lock attempts (exactly one wins and the other gets 409); a non-owner trying approve, reject or issue (409); idempotent re-lock by the owner; auto-release of idle `UNDER_ACTION` (D66); admin force-release; the lock surviving between HTTP calls.
 
 ### 4.2 Agency cancellation versus revocation (resolves D11)
 
@@ -263,20 +261,19 @@ BEGIN
   check agency ownership
   CASE status
     REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW        → status = CANCELLED                       (لغو)
-    UNDER_REVIEW, UNDER_ACTION, ISSUED                 → create REVOCATION request (parent_request_id)  (ابطال)
+    UNDER_ACTION, ISSUED                               → create REVOCATION request (parent_request_id)  (ابطال, D66)
     REJECTED, CANCELLED, REVOKED                       → 409 (nothing to cancel)
     a revocation is already open                       → 409 (duplicate)
 COMMIT
 ```
 
 - **The confirmation message the agency sees depends on the status.** Before «اقدام», it says the request will be cancelled immediately. From «اقدام» onward, it uses the SRS text: «… پس از تایید، درخواست برای شعبه مربوطه ارسال خواهد شد» (after confirmation, the request will be sent to the branch). The API response also says which outcome happened (`CANCELLED` or `REVOCATION_REQUESTED`).
-- **Race with the branch.** Suppose the agency clicks cancel at the same moment a branch user clicks «اقدام». The row lock lets only one of them go first. If the branch wins, the agency's call sees `UNDER_REVIEW` and creates a revocation request instead, which is the correct outcome. If the agency wins, the request is cancelled, and the branch user's «اقدام» gets a 409.
-- **When the issuance request is mid-work (D17).** If it is in `UNDER_REVIEW` or `UNDER_ACTION`:
-  - approve and reject on the issuance request are disabled
-  - the holder may still record a guarantee number that was *already* issued in Farangin, so the records match reality
-  - the new revocation request is assigned directly to that holder, with its status set to `UNDER_REVIEW` and its `locked_by` set to the holder
+- **Race with the branch.** Suppose the agency clicks cancel at the same moment a branch user clicks «اقدام». The row lock lets only one of them go first. If the branch wins, the agency's call sees `UNDER_ACTION` and creates a revocation request instead, which is the correct outcome. If the agency wins, the request is cancelled, and the branch user's «اقدام» gets a 409.
+- **When the issuance request is mid-work (D17, D66).** If it is in `UNDER_ACTION`:
+  - it becomes `REVOCATION_PENDING` and keeps its holder; no step on it is possible until the revocation ends
+  - the new revocation request is assigned directly to that holder, with its status set to `UNDER_ACTION` and its `locked_by` set to the holder
 - **When revocation completes:** the issuance request moves to `REVOKED`, an audit row is written, and the customer and agency receive an SMS. If nothing had actually been issued in Farangin, the branch confirms that instead, and the issuance request still ends as `REVOKED`.
-- **When revocation is rejected:** the revocation request becomes `REJECTED`, with a reason from the admin-managed list of revocation rejection reasons (SRS use case 6) and a comment. The issuance request is unchanged. If it was mid-work, its normal flow resumes.
+- **When revocation is rejected:** the revocation request becomes `REJECTED`, with a reason from the admin-managed list of revocation rejection reasons (SRS use case 6) and a comment. The issuance request goes back to `ISSUED`, or to `UNDER_ACTION` with its holder if it was mid-work (D65, D66).
 - **No expiry (D19).** Asan Zeman never changes an `ISSUED` request because of its `expiry_date`, since the real guarantee lives in Farangin. An `ISSUED` request can be revoked at any time. `expiry_date` is shown, and can be filtered on, in tracking and reports.
 - **Reports and tracking** show `CANCELLED` and `REVOKED` as separate statuses. Both the agency and the bank panels can filter on each.
 - **Tests (Phase 5):**
@@ -875,7 +872,7 @@ Each phase ends with a demoable result and its own exit criteria. External servi
 ### Phase 4 — Branch review and manual issuance
 - `BranchSyncJob`, the integrity check, and the `set_branch_replacement.sql` template (§4.4). `branch` must be populated before requests can be registered, so the sync job can be pulled forward into Phase 2.
 - Branch inbox and the `can_act` rule (§4.4): the original branch **or** its replacement, enforced by the API.
-- Ownership lock as designed in §4.1: «اقدام», approve, reject, abandon, admin force-release, and the idle auto-release job for `UNDER_REVIEW`.
+- Ownership lock as designed in §4.1: «اقدام», reject, abandon, admin force-release, and the idle auto-release job (for `UNDER_ACTION` since D66).
 - `UNDER_ACTION` API: guarantee-number entry with format validation, and «لغو اقدام» (cancel action, D44) which returns the request to `PENDING_BRANCH_REVIEW`.
 - The inbox API returns locked requests with the holder's `accountName`.
 
@@ -907,7 +904,7 @@ Each phase ends with a demoable result and its own exit criteria. External servi
 
 ### Phase 8 — Scheduler
 - Leader election through `scheduler_lock`, shedlock style.
-- Jobs: auto-reject requests left incomplete after 7 days, release idle `UNDER_REVIEW` locks (§4.1), `BranchSyncJob` and the branch integrity check (§4.4), purge old `otp_challenge` rows and blacklist entries. There is **no** expiry job for issued guarantees (D19).
+- Jobs: auto-reject requests left incomplete after 7 days, release idle `UNDER_ACTION` locks (§4.1, D66), `BranchSyncJob` and the branch integrity check (§4.4), purge old `otp_challenge` rows and blacklist entries. There is **no** expiry job for issued guarantees (D19).
 
 **Exit:** with 2 instances running, each job runs exactly once.
 

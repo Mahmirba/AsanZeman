@@ -9,13 +9,12 @@ export interface Queue {
   readonly title: string;
   readonly description: string;
   readonly empty: string;
-  /** The statuses a search in this queue may pick; none picked is the queue itself (waiting, in review, in action). */
+  /** The statuses a search in this queue may pick; none picked is the queue itself (waiting, in action). */
   readonly statuses: readonly MultiselectOption[];
 }
 
 const inWork: readonly MultiselectOption[] = [
   { label: 'در انتظار بررسی شعبه', value: 'PENDING_BRANCH_REVIEW' },
-  { label: 'در حال بررسی', value: 'UNDER_REVIEW' },
   { label: 'در حال اقدام', value: 'UNDER_ACTION' },
 ];
 

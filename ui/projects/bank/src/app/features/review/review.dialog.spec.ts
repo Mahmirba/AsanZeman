@@ -85,8 +85,8 @@ describe('ReviewDialog', () => {
 
   it('takes the request after the confirmation, says so, and reloads', () => {
     let calls = 0;
-    const take = vi.fn(() => of({ requestId: 'r1', status: 'UNDER_REVIEW', statusLabel: 'در حال بررسی' }));
-    const { dialog } = setup({ details: () => of(details(calls++ ? 'UNDER_REVIEW' : 'PENDING_BRANCH_REVIEW', calls > 1 ? 'ali' : undefined)), take });
+    const take = vi.fn(() => of({ requestId: 'r1', status: 'UNDER_ACTION', statusLabel: 'در حال اقدام' }));
+    const { dialog } = setup({ details: () => of(details(calls++ ? 'UNDER_ACTION' : 'PENDING_BRANCH_REVIEW', calls > 1 ? 'ali' : undefined)), take });
     const changed = vi.fn();
     dialog.changed.subscribe(changed);
     dialog.start('take');
@@ -94,8 +94,8 @@ describe('ReviewDialog', () => {
     dialog.confirm();
     expect(take).toHaveBeenCalledWith('r1');
     expect(changed).toHaveBeenCalled();
-    expect(dialog.done()).toContain('در حال بررسی');
-    expect(dialog.actions()).toEqual(['approve', 'reject', 'abandon']);
+    expect(dialog.done()).toContain('در حال اقدام');
+    expect(dialog.actions()).toEqual(['issue', 'reject', 'abandon']);
   });
 
   it('shows the backend message when someone else took it first', () => {
@@ -110,7 +110,7 @@ describe('ReviewDialog', () => {
   it('rejects only with a reason and a comment, from the reasons of the request type', () => {
     const reject = vi.fn(() => of({ requestId: 'r1', status: 'REJECTED', statusLabel: 'رد شده' }));
     const reasons = vi.fn(() => of([{ id: 'x', text: 'Documents are incomplete' }]));
-    const { dialog } = setup({ details: () => of(details('UNDER_REVIEW', 'ali')), reasons, reject });
+    const { dialog } = setup({ details: () => of(details('UNDER_ACTION', 'ali')), reasons, reject });
     dialog.start('reject');
     expect(reasons).toHaveBeenCalledWith('ISSUANCE');
     expect(dialog.reasonOptions()).toEqual([{ label: 'Documents are incomplete', value: 'x' }]);
@@ -128,7 +128,7 @@ describe('ReviewDialog', () => {
   });
 
   it('says when the reasons cannot be read', () => {
-    const { dialog } = setup({ details: () => of(details('UNDER_REVIEW', 'ali')), reasons: () => throwError(() => new Error('x')) });
+    const { dialog } = setup({ details: () => of(details('UNDER_ACTION', 'ali')), reasons: () => throwError(() => new Error('x')) });
     dialog.start('reject');
     expect(dialog.formError()).toContain('دلایل رد');
   });
@@ -136,7 +136,7 @@ describe('ReviewDialog', () => {
   it('issues with a valid guarantee number, in Latin digits', () => {
     const issue = vi.fn(() => of({ requestId: 'r1', status: 'ISSUED', statusLabel: 'صادر شده' }));
     const { dialog } = setup({ details: () => of(details('UNDER_ACTION', 'ali')), issue });
-    expect(dialog.actions()).toEqual(['issue', 'abandon']);
+    expect(dialog.actions()).toEqual(['issue', 'reject', 'abandon']);
     expect(dialog.label('abandon')).toBe('لغو اقدام');
     dialog.start('issue');
     dialog.guaranteeNumber.set('بد');
@@ -150,7 +150,7 @@ describe('ReviewDialog', () => {
   it('lets an admin free a request someone else holds, with a reason', () => {
     const forceRelease = vi.fn(() => of({ requestId: 'r1', status: 'PENDING_BRANCH_REVIEW', statusLabel: 'در انتظار' }));
     const admin: BankUser = { ...ali, name: 'boss', role: 'admin' };
-    const { dialog } = setup({ details: () => of(details('UNDER_REVIEW', 'reza')), forceRelease }, admin);
+    const { dialog } = setup({ details: () => of(details('UNDER_ACTION', 'reza')), forceRelease }, admin);
     expect(dialog.readOnlyNote()).toContain('reza');
     expect(dialog.actions()).toEqual(['forceRelease']);
     dialog.start('forceRelease');
@@ -166,13 +166,12 @@ describe('ReviewDialog', () => {
 
   it('calls the other steps on their own endpoints', () => {
     const result = of({ requestId: 'r1', status: 'X', statusLabel: 'X' });
-    const api = { details: () => of(details('UNDER_ACTION', 'ali')), approve: vi.fn(() => result), abandon: vi.fn(() => result), completeRevocation: vi.fn(() => result) };
+    const api = { details: () => of(details('UNDER_ACTION', 'ali')), abandon: vi.fn(() => result), completeRevocation: vi.fn(() => result) };
     const { dialog } = setup(api);
-    for (const action of ['approve', 'abandon', 'completeRevocation'] as const) {
+    for (const action of ['abandon', 'completeRevocation'] as const) {
       dialog.start(action);
       dialog.confirm();
     }
-    expect(api.approve).toHaveBeenCalled();
     expect(api.abandon).toHaveBeenCalled();
     expect(api.completeRevocation).toHaveBeenCalled();
   });
@@ -190,7 +189,7 @@ describe('ReviewDialog', () => {
   });
 
   it('closes unless a step is running, and cancel clears the form', () => {
-    const { dialog } = setup({ details: () => of(details('UNDER_REVIEW', 'ali')), reasons: () => of([]) });
+    const { dialog } = setup({ details: () => of(details('UNDER_ACTION', 'ali')), reasons: () => of([]) });
     const closed = vi.fn();
     dialog.closed.subscribe(closed);
     dialog.start('reject');

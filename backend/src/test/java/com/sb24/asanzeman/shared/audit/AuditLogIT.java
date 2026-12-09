@@ -42,7 +42,7 @@ class AuditLogIT {
         UUID entityId = UUID.randomUUID();
 
         tx.executeWithoutResult(s -> audit.record(new AuditEntry(UUID.randomUUID(), "ali", "BRANCH", "REQUEST",
-                entityId, "LOCK", "PENDING_BRANCH_REVIEW", "UNDER_REVIEW", "تست", "10.0.0.1", "curl", "corr-it")));
+                entityId, "LOCK", "PENDING_BRANCH_REVIEW", "UNDER_ACTION", "تست", "10.0.0.1", "curl", "corr-it")));
 
         var row = jdbc.queryForMap("SELECT action, user_name, reason, new_value, correlation_id "
                 + "FROM azs.audit_log WHERE entity_id = ?", (Object) toRaw(entityId));

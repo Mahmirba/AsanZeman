@@ -20,7 +20,7 @@
     <div sbuiMyGridFilters class="stack">
       <div class="field-grid">
         <sbui-form-field controlId="flt-status" label="وضعیت">
-          <sbui-multiselect id="flt-status" label="وضعیت" [hideLabel]="true" placeholder="در انتظار، در حال بررسی و اقدام" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="queue.statuses" [ngModel]="draft().status" (ngModelChange)="setFilter('status', $event)" />
+          <sbui-multiselect id="flt-status" label="وضعیت" [hideLabel]="true" placeholder="در انتظار و در حال اقدام" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="queue.statuses" [ngModel]="draft().status" (ngModelChange)="setFilter('status', $event)" />
         </sbui-form-field>
         <sbui-form-field controlId="flt-tracking" label="کد رهگیری">
           <sbui-input id="flt-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />

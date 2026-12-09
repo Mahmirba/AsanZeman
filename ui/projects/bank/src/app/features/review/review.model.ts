@@ -4,15 +4,14 @@ import type { BankUser } from '../../auth/bank-session.store';
 import type { BranchRequest, RequestStatus } from '../../api/branch-requests.api';
 
 /** A step the branch can take on a request (4.1, 4.2). */
-export type ReviewAction = 'take' | 'approve' | 'reject' | 'issue' | 'completeRevocation' | 'abandon' | 'forceRelease';
+export type ReviewAction = 'take' | 'reject' | 'issue' | 'completeRevocation' | 'abandon' | 'forceRelease';
 
 export const actionLabels: Readonly<Record<ReviewAction, string>> = {
   take: 'اقدام',
-  approve: 'تایید درخواست',
   reject: 'رد درخواست',
   issue: 'ثبت شمارهٔ ضمانت‌نامه',
   completeRevocation: 'تایید ابطال در فرانگین',
-  abandon: 'انصراف از درخواست',
+  abandon: 'لغو اقدام',
   forceRelease: 'آزادسازی درخواست',
 };
 
@@ -37,37 +36,22 @@ export function availableActions(row: BranchRequest, user: BankUser | null): Rev
   const mine = heldByMe(row, user);
   if (row.canAct && !heldByOther(row, user)) {
     if (status === 'PENDING_BRANCH_REVIEW') actions.push('take');
-    if (status === 'UNDER_REVIEW' && mine) actions.push('approve', 'reject', 'abandon');
+    // «اقدام» puts the request in action (D66): the holder finishes it, rejects it, or gives it back
     if (status === 'UNDER_ACTION' && mine) {
-      actions.push(row.request?.type === 'REVOCATION' ? 'completeRevocation' : 'issue', 'abandon');
+      actions.push(row.request?.type === 'REVOCATION' ? 'completeRevocation' : 'issue', 'reject', 'abandon');
     }
   }
   if (user?.role === 'admin' && row.lockedBy) actions.push('forceRelease');
   return actions;
 }
 
-/** «انصراف از درخواست» while in review, «لغو اقدام» while in action (D44). */
-export function abandonLabel(row: BranchRequest): string {
-  return row.request?.status === 'UNDER_ACTION' ? 'لغو اقدام' : actionLabels.abandon;
-}
-
 /**
- * The button text of a step on this request, as the SRS names it: «تایید/رد درخواست صدور» on an issuance request
- * (UC-AZS-10), «تایید/رد درخواست ابطال» on a revocation request (UC-AZS-12).
+ * The button text of a step on this request, as the SRS names it: «رد درخواست صدور» on an issuance request
+ * (UC-AZS-10), «رد درخواست ابطال» on a revocation request (UC-AZS-12).
  */
 export function actionLabel(action: ReviewAction, row: BranchRequest | null): string {
-  if (!row) return actionLabels[action];
-  const kind = row.request?.type === 'REVOCATION' ? 'ابطال' : 'صدور';
-  switch (action) {
-    case 'abandon':
-      return abandonLabel(row);
-    case 'approve':
-      return `تایید درخواست ${kind}`;
-    case 'reject':
-      return `رد درخواست ${kind}`;
-    default:
-      return actionLabels[action];
-  }
+  if (!row || action !== 'reject') return actionLabels[action];
+  return `رد درخواست ${row.request?.type === 'REVOCATION' ? 'ابطال' : 'صدور'}`;
 }
 
 /** The guarantee number: 1 to 30 letters, digits, `-`, `/` or `_` (the contract's rule). */
@@ -85,7 +69,6 @@ export function statusVariant(status: RequestStatus | undefined): BadgeVariant {
       return 'success';
     case 'REJECTED':
       return 'danger';
-    case 'UNDER_REVIEW':
     case 'UNDER_ACTION':
     case 'REVOCATION_PENDING':
       return 'info';

@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-/** Revocation (4.2, D11, D17): the request it creates, its review, and what completing it does to the issuance. */
+/** Revocation (4.2, D11, D17, D66): the request it creates, its review, and what it does to the issuance. */
 class RevocationTest {
 
     private static final Instant T0 = Instant.parse("2026-11-23T10:00:00Z");
@@ -39,14 +39,16 @@ class RevocationTest {
 
     // ---- asking for it --------------------------------------------------------------------------------------
 
-    @Test
-    void onlyAnIssuedGuaranteeIsUndoneByARevocation() {
-        assertThat(issuance(RequestStatus.ISSUED).needsRevocation()).isTrue();
+    @ParameterizedTest
+    @EnumSource(value = RequestStatus.class, names = {"UNDER_ACTION", "ISSUED"})
+    void aRequestInActionOrIssuedIsUndoneByARevocation(RequestStatus status) {
+        assertThat(issuance(status).needsRevocation()).isTrue();
+        assertThat(issuance(status).awaitingRevocation().status()).isEqualTo(RequestStatus.REVOCATION_PENDING);
     }
 
     @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW", "UNDER_REVIEW",
-            "UNDER_ACTION", "REVOCATION_PENDING", "REJECTED", "CANCELLED", "REVOKED", "COMPLETED"})
+    @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW",
+            "REVOCATION_PENDING", "REJECTED", "CANCELLED", "REVOKED", "COMPLETED"})
     void beforeTheIssueAndAfterTheEndThereIsNothingToRevoke(RequestStatus status) {
         assertThat(issuance(status).needsRevocation()).isFalse();
         assertThatThrownBy(() -> issuance(status).requestRevocation(UUID.randomUUID(), CODE,
@@ -66,16 +68,19 @@ class RevocationTest {
     }
 
     @Test
-    void aRejectedRevocationIssuesTheGuaranteeAgainAndLeavesOlderCasesAlone() {
-        var lock = lockOf(ALI);
-        Review waiting = new Review(issuance(RequestStatus.REVOCATION_PENDING), null, "0123");
-        Review inAction = new Review(issuance(RequestStatus.UNDER_ACTION), lock, "0123");
+    void aRejectedRevocationPutsTheRequestBackWhereItWas() {
+        Review issued = new Review(issuance(RequestStatus.REVOCATION_PENDING), null, "0123");
+        Review held = new Review(issuance(RequestStatus.REVOCATION_PENDING), lockOf(ALI), "0123");
 
-        assertThat(waiting.revocationRejected().request().status()).isEqualTo(RequestStatus.ISSUED);
-        assertThat(inAction.revocationRejected().request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
-        assertThat(inAction.revocationRejected().lock()).isEqualTo(lock);
-        assertThatThrownBy(() -> new Review(revocation(RequestStatus.UNDER_REVIEW), null, "0123").revocationRejected())
+        assertThat(issued.revocationRejected(T1).request().status()).isEqualTo(RequestStatus.ISSUED);
+        assertThat(issued.revocationRejected(T1).lock()).isNull();
+        // back to its holder, in action, its idle time starting again
+        assertThat(held.revocationRejected(T1).request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
+        assertThat(held.revocationRejected(T1).lock()).isEqualTo(new ReviewLock(ALI.id(), "ali.b", T0, T1));
+        assertThatThrownBy(() -> new Review(issuance(RequestStatus.ISSUED), null, "0123").revocationRejected(T1))
                 .isInstanceOf(RequestNotReviewableException.class);
+        assertThatThrownBy(() -> new Review(revocation(RequestStatus.UNDER_ACTION), lockOf(ALI), "0123")
+                .revocationRejected(T1)).isInstanceOf(RequestNotReviewableException.class);
     }
 
     @Test
@@ -103,22 +108,20 @@ class RevocationTest {
     // ---- reviewing it ---------------------------------------------------------------------------------------
 
     @Test
-    void theBranchTakesApprovesAndCompletesARevocationAndTheLockIsClearedAtTheEnd() {
+    void theBranchTakesAndCompletesARevocationAndTheLockIsClearedAtTheEnd() {
         var queued = new Review(revocation(RequestStatus.PENDING_BRANCH_REVIEW), null, "0123");
 
         Review taken = queued.take(ALI, T0);
-        Review approved = taken.approve(ALI, T1);
-        Review completed = approved.completeRevocation(ALI);
+        Review completed = taken.completeRevocation(ALI);
 
-        assertThat(taken.request().status()).isEqualTo(RequestStatus.UNDER_REVIEW);
-        assertThat(approved.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
+        assertThat(taken.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
         assertThat(completed.request().status()).isEqualTo(RequestStatus.COMPLETED);
         assertThat(completed.lock()).isNull();
     }
 
     @Test
     void aRevocationCanBeRejectedAndAbandonedLikeAnyOtherRequest() {
-        var held = new Review(revocation(RequestStatus.UNDER_REVIEW), lockOf(ALI), "0123");
+        var held = new Review(revocation(RequestStatus.UNDER_ACTION), lockOf(ALI), "0123");
 
         assertThat(held.reject(ALI).request().status()).isEqualTo(RequestStatus.REJECTED);
         assertThat(held.abandon(ALI).request().status()).isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
@@ -137,21 +140,19 @@ class RevocationTest {
 
     @Test
     void completingARevocationNeedsItsHolderAndTheRightStatus() {
-        var inReview = new Review(revocation(RequestStatus.UNDER_REVIEW), lockOf(ALI), "0123");
+        var queued = new Review(revocation(RequestStatus.PENDING_BRANCH_REVIEW), lockOf(ALI), "0123");
         var inAction = new Review(revocation(RequestStatus.UNDER_ACTION), lockOf(ALI), "0123");
 
-        assertThatThrownBy(() -> inReview.completeRevocation(ALI)).isInstanceOf(RequestNotReviewableException.class);
+        assertThatThrownBy(() -> queued.completeRevocation(ALI)).isInstanceOf(RequestNotReviewableException.class);
         assertThatThrownBy(() -> inAction.completeRevocation(SARA))
                 .isInstanceOf(RequestLockedByOtherException.class);
     }
 
     // ---- what it does to the issuance request ---------------------------------------------------------------
 
-    @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"REVOCATION_PENDING", "ISSUED", "UNDER_REVIEW", "UNDER_ACTION"})
-    void aCompletedRevocationRevokesTheIssuanceWhateverStateItWasInAndFreesIt(RequestStatus status) {
-        boolean held = status == RequestStatus.UNDER_REVIEW || status == RequestStatus.UNDER_ACTION;
-        var issuance = new Review(issuance(status), held ? lockOf(ALI) : null, "0123");
+    @Test
+    void aCompletedRevocationRevokesTheRequestWaitingForItAndFreesIt() {
+        var issuance = new Review(issuance(RequestStatus.REVOCATION_PENDING), lockOf(ALI), "0123");
 
         Review revoked = issuance.revoked();
 
@@ -160,8 +161,9 @@ class RevocationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"PENDING_BRANCH_REVIEW", "REJECTED", "CANCELLED", "REVOKED"})
-    void anIssuanceThatWasNeverIssuedOrWorkedOnCannotBeRevoked(RequestStatus status) {
+    @EnumSource(value = RequestStatus.class, names = {"PENDING_BRANCH_REVIEW", "UNDER_ACTION", "ISSUED", "REJECTED",
+            "CANCELLED", "REVOKED"})
+    void anIssuanceNotWaitingForARevocationCannotBeRevoked(RequestStatus status) {
         assertThatThrownBy(() -> new Review(issuance(status), null, "0123").revoked())
                 .isInstanceOf(RequestNotReviewableException.class);
     }
@@ -179,19 +181,9 @@ class RevocationTest {
     }
 
     @Test
-    void anIssuanceWithARevocationOpenCanNoLongerBeApprovedOrRejected() {
-        assertThatThrownBy(() -> withOpenRevocation(RequestStatus.UNDER_REVIEW).approve(ALI, T1))
+    void anIssuanceWithARevocationOpenCanNoLongerBeRejected() {
+        assertThatThrownBy(() -> withOpenRevocation(RequestStatus.UNDER_ACTION).reject(ALI))
                 .isInstanceOf(RequestNotReviewableException.class).hasMessageContaining("revocation");
-        assertThatThrownBy(() -> withOpenRevocation(RequestStatus.UNDER_REVIEW).reject(ALI))
-                .isInstanceOf(RequestNotReviewableException.class);
-    }
-
-    @Test
-    void theHolderMayStillRecordAGuaranteeThatWasAlreadyIssuedAndLetGoOfTheRequest() {
-        assertThat(withOpenRevocation(RequestStatus.UNDER_ACTION).issue(ALI).request().status())
-                .isEqualTo(RequestStatus.ISSUED);
-        assertThat(withOpenRevocation(RequestStatus.UNDER_ACTION).abandon(ALI).request().status())
-                .isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
     }
 
     @Test

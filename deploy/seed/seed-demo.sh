@@ -74,14 +74,14 @@ want() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 
 if want A; then echo "A  ISSUED                       (0123)"
   id=$(register 1000000011 0123 120000000 1405/11/15 "$COMPANION") && customer_flow 1000000011 "$id" \
-    && branch 0123 "$id" lock && branch 0123 "$id" approve && branch 0123 "$id" issue "{\"guaranteeNumber\":\"G-$STAMP-1\"}"; echo
+    && branch 0123 "$id" lock && branch 0123 "$id" issue "{\"guaranteeNumber\":\"G-$STAMP-1\"}"; echo
 fi
 if want B; then echo "B  UNDER_ACTION                 (0456)"
   id=$(register 1000000079 0456 80000000 1405/12/01) && customer_flow 1000000079 "$id" \
-    && branch 0456 "$id" lock && branch 0456 "$id" approve; echo
+    && branch 0456 "$id" lock; echo
 fi
-if want C; then echo "C  UNDER_REVIEW                 (0123)"
-  id=$(register "$C1" 0123 45000000 1405/10/20) && customer_flow "$C1" "$id" && branch 0123 "$id" lock; echo
+if want C; then echo "C  UNDER_ACTION + revocation held by the same branch user (0123, D66)"
+  id=$(register "$C1" 0123 45000000 1405/10/20) && customer_flow "$C1" "$id" && branch 0123 "$id" lock     && post "/agency/requests/$id/cancel" "$AGENCY" | code; echo
 fi
 if want D; then echo "D  PENDING_BRANCH_REVIEW        (0456)"
   id=$(register "$C2" 0456 60000000 1405/11/05) && customer_flow "$C2" "$id"
@@ -98,7 +98,7 @@ if want G; then echo "G  CANCELLED                    (0123)"
 fi
 if want H; then echo "H  ISSUED + revocation pending  (0456)"
   id=$(register "$C6" 0456 90000000 1405/11/30) && customer_flow "$C6" "$id" \
-    && branch 0456 "$id" lock && branch 0456 "$id" approve && branch 0456 "$id" issue "{\"guaranteeNumber\":\"G-$STAMP-2\"}" \
+    && branch 0456 "$id" lock && branch 0456 "$id" issue "{\"guaranteeNumber\":\"G-$STAMP-2\"}" \
     && post "/agency/requests/$id/cancel" "$AGENCY" | code; echo
 fi
 if want I; then echo "I  inquiry retried: Sepad times out once, then passes (0123)"

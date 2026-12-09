@@ -7,28 +7,27 @@ sequenceDiagram
     actor B as Branch user (original or replacement)
     participant F as Farangin (manual)
     AG->>P: submit revocation request
-    P->>R: POST .../{id}/revocation
+    P->>R: POST .../{id}/cancel
     R->>DB: SELECT FOR UPDATE NOWAIT, check agency ownership
     alt before Eqdam (registered or pending branch review)
         R->>DB: CANCELLED, outbox SMS 6, audit
         R-->>P: outcome CANCELLED
-    else from Eqdam on (under review, under action or issued)
-        alt parent locked by a branch user
-            R->>DB: create REVOCATION, UNDER_REVIEW, locked_by = holder
-        else not locked
+    else from Eqdam on (under action or issued, D66)
+        alt under action: held by a branch user
+            R->>DB: create REVOCATION, UNDER_ACTION, locked_by = holder (D17)
+        else issued
             R->>DB: create REVOCATION, pending branch review
         end
+        R->>DB: parent REVOCATION_PENDING, holder kept (D65)
         R-->>P: outcome: revocation requested
     else already closed, or a revocation is already open
         R-->>P: 409
     end
-    B->>R: lock and review the revocation request
+    B->>R: Eqdam on the revocation request (if it waits in the queue)
     alt reject
         B->>R: reject with revocation rejection reason
-        R->>DB: REVOCATION REJECTED, parent unchanged, outbox SMS 5
-    else approve
-        B->>R: approve
-        R->>DB: REVOCATION UNDER_ACTION
+        R->>DB: REVOCATION REJECTED, parent back to UNDER_ACTION with its holder or to ISSUED, outbox SMS 5
+    else complete
         B->>F: revoke the guarantee (if it was issued)
         B->>R: POST .../complete-revocation
         R->>DB: REVOCATION COMPLETED, parent REVOKED, outbox SMS 4, audit

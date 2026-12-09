@@ -53,7 +53,7 @@ class ReviewTest {
     @Test
     void aStrangerCannotTakeOrDoAnything() {
         assertThatThrownBy(() -> pending().take(STRANGER, T0)).isInstanceOf(NotYourBranchException.class);
-        assertThatThrownBy(() -> heldBy(STRANGER, RequestStatus.UNDER_REVIEW).approve(STRANGER, T1))
+        assertThatThrownBy(() -> heldBy(STRANGER, RequestStatus.UNDER_ACTION).reject(STRANGER))
                 .isInstanceOf(NotYourBranchException.class); // even a lock he somehow holds does not help
         assertThat(new NotYourBranchException().kind()).isEqualTo(DomainException.Kind.FORBIDDEN);
     }
@@ -61,10 +61,10 @@ class ReviewTest {
     // ---- «اقدام» ---------------------------------------------------------------------------------------------
 
     @Test
-    void takingARequestInTheQueueStartsTheReviewAndOwnsIt() {
+    void takingARequestInTheQueuePutsItInActionAndOwnsIt() {
         Review taken = pending().take(ALI, T0);
 
-        assertThat(taken.request().status()).isEqualTo(RequestStatus.UNDER_REVIEW);
+        assertThat(taken.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
         assertThat(taken.lock()).isEqualTo(new ReviewLock(ALI.id(), "ali.b", T0, T0));
         assertThat(taken.handlingBranch()).isEqualTo("0456");
     }
@@ -87,7 +87,7 @@ class ReviewTest {
 
     @Test
     void anotherUserCannotTakeARequestSomeoneHolds() {
-        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.UNDER_REVIEW).take(SARA, T1))
+        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.UNDER_ACTION).take(SARA, T1))
                 .isInstanceOf(RequestLockedByOtherException.class)
                 .satisfies(e -> {
                     var ex = (RequestLockedByOtherException) e;
@@ -98,8 +98,8 @@ class ReviewTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"REGISTERED_AT_AGENCY", "ISSUED", "REJECTED", "CANCELLED", "REVOKED", "COMPLETED",
-            "UNDER_REVIEW", "UNDER_ACTION"})
+    @ValueSource(strings = {"REGISTERED_AT_AGENCY", "ISSUED", "REVOCATION_PENDING", "REJECTED", "CANCELLED", "REVOKED",
+            "COMPLETED", "UNDER_ACTION"})
     void aRequestThatIsNotInTheQueueAndHasNoHolderCannotBeTaken(RequestStatus status) {
         assertThatThrownBy(() -> new Review(request(RequestType.ISSUANCE, status), null, "0456").take(ALI, T0))
                 .isInstanceOf(RequestNotReviewableException.class);
@@ -111,24 +111,15 @@ class ReviewTest {
 
         Review taken = review.take(ALI, T0);
 
-        assertThat(taken.request().status()).isEqualTo(RequestStatus.UNDER_REVIEW);
+        assertThat(taken.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
         assertThat(taken.lock().holderId()).isEqualTo(ALI.id());
     }
 
-    // ---- approve, reject, issue -----------------------------------------------------------------------------
-
-    @Test
-    void theHolderApprovesAndKeepsTheRequestThroughTheSigningAndFarangin() {
-        Review approved = heldBy(ALI, RequestStatus.UNDER_REVIEW).approve(ALI, T1);
-
-        assertThat(approved.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
-        assertThat(approved.lock().holderId()).isEqualTo(ALI.id());
-        assertThat(approved.lock().lastActivityAt()).isEqualTo(T1);
-    }
+    // ---- reject, issue ---------------------------------------------------------------------------------------
 
     @Test
     void theHolderRejectsAndTheLockIsCleared() {
-        Review rejected = heldBy(ALI, RequestStatus.UNDER_REVIEW).reject(ALI);
+        Review rejected = heldBy(ALI, RequestStatus.UNDER_ACTION).reject(ALI);
 
         assertThat(rejected.request().status()).isEqualTo(RequestStatus.REJECTED);
         assertThat(rejected.lock()).isNull();
@@ -144,20 +135,17 @@ class ReviewTest {
 
     @Test
     void eachStepIsAllowedFromItsOwnStatusOnly() {
-        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.UNDER_ACTION).approve(ALI, T1))
+        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.REVOCATION_PENDING).reject(ALI))
                 .isInstanceOf(RequestNotReviewableException.class);
-        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.UNDER_ACTION).reject(ALI))
-                .isInstanceOf(RequestNotReviewableException.class);
-        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.UNDER_REVIEW).issue(ALI))
+        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.REVOCATION_PENDING).issue(ALI))
                 .isInstanceOf(RequestNotReviewableException.class)
-                .hasMessageContaining("UNDER_REVIEW");
+                .hasMessageContaining("REVOCATION_PENDING");
     }
 
     @Test
     void anyStepByAnotherUserIsRefusedWithTheHoldersName() {
-        var review = heldBy(ALI, RequestStatus.UNDER_REVIEW);
+        var review = heldBy(ALI, RequestStatus.UNDER_ACTION);
 
-        assertThatThrownBy(() -> review.approve(SARA, T1)).isInstanceOf(RequestLockedByOtherException.class);
         assertThatThrownBy(() -> review.reject(SARA)).isInstanceOf(RequestLockedByOtherException.class);
         assertThatThrownBy(() -> review.abandon(SARA)).isInstanceOf(RequestLockedByOtherException.class);
         assertThatThrownBy(() -> heldBy(ALI, RequestStatus.UNDER_ACTION).issue(SARA))
@@ -166,9 +154,8 @@ class ReviewTest {
 
     @Test
     void aStepOnARequestNobodyTookIsRefused() {
-        assertThatThrownBy(() -> pending().approve(ALI, T1)).isInstanceOf(RequestNotReviewableException.class)
+        assertThatThrownBy(() -> pending().reject(ALI)).isInstanceOf(RequestNotReviewableException.class)
                 .hasMessageContaining("اقدام");
-        assertThatThrownBy(() -> pending().reject(ALI)).isInstanceOf(RequestNotReviewableException.class);
         assertThatThrownBy(() -> pending().issue(ALI)).isInstanceOf(RequestNotReviewableException.class);
         assertThatThrownBy(() -> pending().abandon(ALI)).isInstanceOf(RequestNotReviewableException.class);
         assertThat(new RequestNotReviewableException("x").kind()).isEqualTo(DomainException.Kind.CONFLICT);
@@ -177,19 +164,16 @@ class ReviewTest {
 
     // ---- abandon, force release, auto release ---------------------------------------------------------------
 
-    @ParameterizedTest
-    @ValueSource(strings = {"UNDER_REVIEW", "UNDER_ACTION"})
-    void theHolderMayAbandonInReviewAndCancelTheActionAndTheRequestGoesBackToTheQueue(RequestStatus status) {
-        Review released = heldBy(ALI, status).abandon(ALI);
+    @Test
+    void theHolderMayCancelTheActionAndTheRequestGoesBackToTheQueue() {
+        Review released = heldBy(ALI, RequestStatus.UNDER_ACTION).abandon(ALI);
 
         assertThat(released.request().status()).isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
         assertThat(released.lock()).isNull();
     }
 
     @Test
-    void anAdminCanReleaseARequestWhoeverHoldsItInEitherState() {
-        assertThat(heldBy(ALI, RequestStatus.UNDER_REVIEW).forceRelease().request().status())
-                .isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
+    void anAdminCanReleaseARequestWhoeverHoldsIt() {
         var released = heldBy(ALI, RequestStatus.UNDER_ACTION).forceRelease();
 
         assertThat(released.request().status()).isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
@@ -202,8 +186,14 @@ class ReviewTest {
     }
 
     @Test
-    void aReviewLeftAloneForTheIdleTimeGoesBackToTheQueue() {
-        var review = heldBy(ALI, RequestStatus.UNDER_REVIEW);
+    void anAdminCannotReleaseARequestWaitingForItsRevocation() {
+        assertThatThrownBy(() -> heldBy(ALI, RequestStatus.REVOCATION_PENDING).forceRelease())
+                .isInstanceOf(RequestNotReviewableException.class);
+    }
+
+    @Test
+    void aRequestInActionLeftAloneForTheIdleTimeGoesBackToTheQueue() {
+        var review = heldBy(ALI, RequestStatus.UNDER_ACTION);
 
         assertThat(review.autoReleased(T0.plus(Duration.ofMinutes(60)), Duration.ofMinutes(60))).hasValueSatisfying(r -> {
             assertThat(r.request().status()).isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
@@ -213,8 +203,8 @@ class ReviewTest {
     }
 
     @Test
-    void aRequestInActionNeverGoesBackOnItsOwnAndNeitherDoesOneNobodyHolds() {
-        assertThat(heldBy(ALI, RequestStatus.UNDER_ACTION).autoReleased(T0.plus(Duration.ofDays(30)),
+    void aRequestWaitingForItsRevocationNeverGoesBackOnItsOwnAndNeitherDoesOneNobodyHolds() {
+        assertThat(heldBy(ALI, RequestStatus.REVOCATION_PENDING).autoReleased(T0.plus(Duration.ofDays(30)),
                 Duration.ofMinutes(60))).isEmpty();
         assertThat(pending().autoReleased(T0.plus(Duration.ofDays(30)), Duration.ofMinutes(60))).isEmpty();
     }
@@ -225,7 +215,7 @@ class ReviewTest {
                 .isInstanceOf(RequestNotReviewableException.class);
         assertThatThrownBy(() -> request(RequestType.REVOCATION, RequestStatus.PENDING_BRANCH_REVIEW).releasedToBranch())
                 .isInstanceOf(RequestNotReviewableException.class);
-        assertThat(request(RequestType.REVOCATION, RequestStatus.UNDER_REVIEW).releasedToBranch().status())
+        assertThat(request(RequestType.REVOCATION, RequestStatus.UNDER_ACTION).releasedToBranch().status())
                 .isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
     }
 

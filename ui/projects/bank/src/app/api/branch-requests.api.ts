@@ -128,10 +128,6 @@ export class BranchRequestsApi {
     return this.http.post<ReviewResult>(this.url(id, 'lock'), {});
   }
 
-  approve(id: string): Observable<ReviewResult> {
-    return this.http.post<ReviewResult>(this.url(id, 'approve'), {});
-  }
-
   reject(id: string, reasonId: string, comment: string): Observable<ReviewResult> {
     return this.http.post<ReviewResult>(this.url(id, 'reject'), { reasonId, comment });
   }

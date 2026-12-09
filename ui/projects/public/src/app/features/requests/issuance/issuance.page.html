@@ -1,0 +1,75 @@
+<main class="page">
+  <sbui-page-header
+    title="ثبت درخواست صدور ضمانت‌نامه بازگشت از سفر"
+    description="درخواست‌های صدور آژانس؛ برای درخواست تازه «ثبت درخواست جدید» را بزنید. تا شعبه روی درخواست اقدام نکرده، انصراف و پس از آن ابطال ثبت می‌شود."
+    ariaLabel="مسیر صفحه"
+    [items]="breadcrumbs"
+  />
+
+  @if (done()) {
+    <sbui-alert variant="success" role="status">{{ done() }}</sbui-alert>
+  }
+  @if (problem()) {
+    <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+  }
+
+  <sbui-my-grid
+    title="درخواست‌های صدور"
+    [columns]="columns"
+    [rowId]="rowId"
+    [dataSource]="dataSource"
+    [filters]="applied()"
+    [labels]="labels"
+    [searchable]="false"
+    [filtersEnabled]="true"
+    [selectable]="false"
+    [exportable]="false"
+    [toolbarActions]="toolbarActions"
+    [rowActions]="rowActions"
+    [showTotalCount]="true"
+    (applyFilters)="apply()"
+    (resetFilters)="reset()"
+  >
+    <div sbuiMyGridFilters class="stack">
+      <div class="field-grid">
+        <sbui-form-field controlId="is-tracking" label="کد رهگیری">
+          <sbui-input id="is-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="is-name" label="نام مشتری">
+          <sbui-input id="is-name" autocomplete="off" [ngModel]="draft().name" (ngModelChange)="setFilter('name', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="is-national-code" label="کد ملی مشتری">
+          <sbui-input id="is-national-code" inputmode="numeric" autocomplete="off" [ngModel]="draft().nationalCode" (ngModelChange)="setFilter('nationalCode', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="is-customer-number" label="شمارهٔ مشتری">
+          <sbui-input id="is-customer-number" inputmode="numeric" autocomplete="off" [ngModel]="draft().customerNumber" (ngModelChange)="setFilter('customerNumber', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="is-from" label="ثبت از تاریخ">
+          <sbui-date-picker id="is-from" label="ثبت از تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setDate('registeredFrom', $event)" />
+        </sbui-form-field>
+        <sbui-form-field controlId="is-to" label="ثبت تا تاریخ">
+          <sbui-date-picker id="is-to" label="ثبت تا تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredTo" (ngModelChange)="setDate('registeredTo', $event)" />
+        </sbui-form-field>
+      </div>
+      @if (filterProblem()) {
+        <p class="problem" role="alert">{{ filterProblem() }}</p>
+      }
+    </div>
+  </sbui-my-grid>
+
+  @if (asking()) {
+    <sbui-confirm-dialog
+      [open]="true"
+      [title]="confirmTitle()"
+      [description]="question()"
+      [confirmLabel]="confirmLabel()"
+      cancelLabel="خیر"
+      [busy]="working()"
+      (confirmed)="confirm()"
+      (cancelled)="dismiss()"
+    />
+  }
+
+  <app-register-request-dialog [open]="registerOpen()" (closed)="closeRegister()" (registered)="changed()" />
+  <app-request-details-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="changed()" (openOther)="showRequest($event)" />
+</main>

@@ -1,18 +1,17 @@
 import { actionTexts, requestAction, statusVariant } from './request-details.model';
 
 describe('requestAction', () => {
-  it('lets the agency withdraw a request until it is issued, also once the branch approved it (D64)', () => {
+  it('lets the agency withdraw a request until a branch user takes it (D66)', () => {
     expect(requestAction({ type: 'ISSUANCE', status: 'REGISTERED_AT_AGENCY' })).toBe('cancel');
     expect(requestAction({ type: 'ISSUANCE', status: 'PENDING_BRANCH_REVIEW' })).toBe('cancel');
-    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_ACTION' })).toBe('cancel');
   });
 
-  it('asks for a revocation only for an issued guarantee', () => {
+  it('asks for a revocation once a branch user works on it or it is issued (D66)', () => {
+    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_ACTION' })).toBe('revoke');
     expect(requestAction({ type: 'ISSUANCE', status: 'ISSUED' })).toBe('revoke');
   });
 
-  it('offers nothing while the branch is reviewing the request or its revocation (D65)', () => {
-    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_REVIEW' })).toBeNull();
+  it('offers nothing while the branch reviews its revocation (D65)', () => {
     expect(requestAction({ type: 'ISSUANCE', status: 'REVOCATION_PENDING' })).toBeNull();
   });
 
@@ -52,7 +51,6 @@ describe('statusVariant', () => {
     expect(statusVariant('ISSUED')).toBe('success');
     expect(statusVariant('COMPLETED')).toBe('success');
     expect(statusVariant('REJECTED')).toBe('danger');
-    expect(statusVariant('UNDER_REVIEW')).toBe('info');
     expect(statusVariant('UNDER_ACTION')).toBe('info');
     expect(statusVariant('REVOCATION_PENDING')).toBe('info');
     expect(statusVariant('REGISTERED_AT_AGENCY')).toBe('warning');

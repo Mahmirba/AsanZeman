@@ -36,7 +36,6 @@ export const customerGridLabels = {
 export const customerStatusOptions: readonly MultiselectOption[] = [
   { label: 'ثبت درخواست در پنل آژانس', value: 'REGISTERED_AT_AGENCY' },
   { label: 'در انتظار بررسی شعبه', value: 'PENDING_BRANCH_REVIEW' },
-  { label: 'در حال بررسی', value: 'UNDER_REVIEW' },
   { label: 'در حال اقدام', value: 'UNDER_ACTION' },
   { label: 'صادر شده', value: 'ISSUED' },
   { label: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه', value: 'REVOCATION_PENDING' },

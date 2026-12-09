@@ -18,9 +18,8 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 const formActions: readonly ReviewAction[] = ['reject', 'issue', 'forceRelease'];
 
 const confirmTexts: Partial<Record<ReviewAction, { title: string; description: string }>> = {
-  take: { title: 'اقدام روی درخواست', description: 'درخواست به نام شما در حال بررسی قرار می‌گیرد و دیگران فقط آن را می‌بینند.' },
-  approve: { title: 'تایید درخواست', description: 'درخواست برای امضای دیجیتال و ثبت در فرانگین در اختیار شما می‌ماند.' },
-  abandon: { title: 'بازگرداندن درخواست', description: 'درخواست به صف شعبه برمی‌گردد و دیگر در اختیار شما نیست.' },
+  take: { title: 'اقدام روی درخواست', description: 'درخواست به نام شما در حال اقدام قرار می‌گیرد و دیگران فقط آن را می‌بینند. اگر ۶۰ دقیقه کاری روی آن انجام نشود، به صف شعبه برمی‌گردد.' },
+  abandon: { title: 'لغو اقدام', description: 'درخواست به صف شعبه برمی‌گردد و دیگر در اختیار شما نیست.' },
   completeRevocation: { title: 'تایید ابطال', description: 'ضمانت‌نامه در فرانگین ابطال شده است؛ درخواست ابطال تکمیل و ضمانت‌نامه ابطال‌شده ثبت می‌شود.' },
 };
 
@@ -206,8 +205,6 @@ export class ReviewDialog {
     switch (action) {
       case 'take':
         return this.api.take(id);
-      case 'approve':
-        return this.api.approve(id);
       case 'reject':
         return this.api.reject(id, this.reasonId(), this.comment().trim());
       case 'issue':

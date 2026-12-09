@@ -495,7 +495,7 @@ export interface paths {
                     name?: string;
                     registeredFrom?: string;
                     registeredTo?: string;
-                    /** @description Only these statuses; the revocation page asks for ISSUED (D64) */
+                    /** @description Only these statuses; none means every status */
                     status?: components["schemas"]["RequestStatus"][];
                     page?: number;
                     size?: number;
@@ -657,13 +657,14 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * «انصراف» until the guarantee is issued, then «ثبت درخواست ابطال» (4.2, D64)
-         * @description Decided under the row lock. `REGISTERED_AT_AGENCY`, `PENDING_BRANCH_REVIEW` or `UNDER_ACTION` becomes
-         *     `CANCELLED` («انصراف»; a branch user's hold is cleared) and the customer is sent an SMS (outcome `CANCELLED`).
-         *     `ISSUED` gets a new `REVOCATION` request with its own tracking code, in the branch queue (outcome
-         *     `REVOCATION_REQUESTED`; `requestId` is the revocation's). 409s: `request.under-review` (`UNDER_REVIEW`: the
-         *     agency waits for the branch), `request.revocation-duplicate` (one is already open), `request.busy`,
-         *     `request.not-cancellable` (finished, or itself a revocation). 404 for an unknown or foreign request.
+         * «انصراف» until a branch user takes the request, then «ثبت درخواست ابطال» (4.2, D66)
+         * @description Decided under the row lock. `REGISTERED_AT_AGENCY` or `PENDING_BRANCH_REVIEW` becomes `CANCELLED`
+         *     («انصراف») and the customer is sent an SMS (outcome `CANCELLED`). `UNDER_ACTION` or `ISSUED` gets a new
+         *     `REVOCATION` request with its own tracking code (outcome `REVOCATION_REQUESTED`; `requestId` is the
+         *     revocation's), and the request becomes `REVOCATION_PENDING`: from `UNDER_ACTION` the revocation is
+         *     `UNDER_ACTION` too, held by the same branch user (D17); from `ISSUED` it waits in the branch queue. 409s:
+         *     `request.revocation-duplicate` (one is already open), `request.busy`, `request.not-cancellable` (finished,
+         *     or itself a revocation). 404 for an unknown or foreign request.
          */
         post: {
             parameters: {
@@ -1306,7 +1307,7 @@ export interface paths {
         /**
          * «اقدام»: take a request (4.1, D1)
          * @description Atomic: two users clicking at the same moment cannot both win (one gets 409). PENDING_BRANCH_REVIEW becomes
-         *     UNDER_REVIEW and the caller owns it. Taking a request you already hold is fine. 403 `request.branch-forbidden`
+         *     UNDER_ACTION and the caller owns it (D66); idle for 60 minutes, it goes back to PENDING_BRANCH_REVIEW. Taking a request you already hold is fine. 403 `request.branch-forbidden`
          *     (another branch); 409 `request.locked-by-other` (names the holder and since when), `request.busy`,
          *     `request.not-reviewable`.
          */
@@ -1333,37 +1334,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/branch/requests/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** «تایید درخواست صدور»: UNDER_REVIEW becomes UNDER_ACTION; the holder keeps the request */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path: {
-                    id: string;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                200: components["responses"]["ReviewResult"];
-                409: components["responses"]["Problem"];
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/branch/requests/{id}/reject": {
         parameters: {
             query?: never;
@@ -1373,7 +1343,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** «رد درخواست صدور»: UNDER_REVIEW becomes REJECTED; the customer is sent an SMS */
+        /** «رد درخواست»: UNDER_ACTION becomes REJECTED; the customer is sent an SMS */
         post: {
             parameters: {
                 query?: never;
@@ -1457,7 +1427,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** «انصراف از درخواست» (in review) or «لغو اقدام» (in action, D44): back to the queue */
+        /** «لغو اقدام» (D44): UNDER_ACTION goes back to the queue */
         post: {
             parameters: {
                 query?: never;
@@ -1903,7 +1873,7 @@ export interface components {
             status?: "REGISTERED_AT_AGENCY";
         };
         /** @enum {string} */
-        RequestStatus: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
+        RequestStatus: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
         /** @description A request as the branch sees it (4.1, 4.4). */
         BranchRequest: {
             request?: components["schemas"]["RequestSummary"];
@@ -1927,7 +1897,7 @@ export interface components {
             type?: "ISSUANCE" | "REVOCATION";
             typeLabel?: string;
             /** @enum {string} */
-            status?: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
+            status?: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
             statusLabel?: string;
             customerCode?: string;
             customerCif?: string;

@@ -39,16 +39,6 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.reviewStarted(), new ReviewLock(user.id(), user.name(), now, now));
     }
 
-    /**
-     * «تایید»: the holder approves; the request stays theirs through the signing and Farangin. While a revocation is open
-     * against an issuance request, the issuance can no longer be approved (D17).
-     */
-    public Review approve(BranchUser user, Instant now) {
-        requireHolder(user);
-        requireNoRevocation();
-        return with(request.approvedForAction(), lock.touched(now));
-    }
-
     /** «رد»: the holder rejects; the lock is cleared. An issuance with a revocation open cannot be rejected (D17). */
     public Review reject(BranchUser user) {
         requireHolder(user);
@@ -56,10 +46,7 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.rejectedByBranch(), null);
     }
 
-    /**
-     * The holder entered the guarantee number: «صادر شده»; the lock is cleared. This stays possible while a revocation is
-     * open: the holder may record a guarantee that was already issued in Farangin, so the records match reality (D17).
-     */
+    /** The holder entered the guarantee number: «صادر شده»; the lock is cleared. */
     public Review issue(BranchUser user) {
         requireHolder(user);
         return with(request.issued(), null);
@@ -76,12 +63,16 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.revoked(), null);
     }
 
-    /** Its revocation was rejected: a guarantee waiting for it is issued again (D65); the lock is unchanged. */
-    public Review revocationRejected() {
-        return with(request.revocationRejected(), lock);
+    /**
+     * Its revocation was rejected (D65, D66): a request whose holder kept it while the revocation was reviewed goes back
+     * to them, «در حال اقدام», its idle time starting again; one nobody held is «صادر شده» again.
+     */
+    public Review revocationRejected(Instant now) {
+        return lock == null ? with(request.revocationRejected(false), null)
+                : with(request.revocationRejected(true), lock.touched(now));
     }
 
-    /** «انصراف از درخواست» (in review) or «لغو اقدام» (in action): back to the queue, the lock cleared. */
+    /** «لغو اقدام»: back to the queue, the lock cleared. */
     public Review abandon(BranchUser user) {
         requireHolder(user);
         return with(request.releasedToBranch(), null);
@@ -95,12 +86,9 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.releasedToBranch(), null);
     }
 
-    /**
-     * A request in review that its holder has left alone for {@code idle} goes back to the queue. A request in action
-     * never does: the user may be half-way through Farangin (4.1).
-     */
+    /** A request in action that its holder has left alone for {@code idle} goes back to the queue (4.1, D66). */
     public Optional<Review> autoReleased(Instant now, Duration idle) {
-        boolean abandoned = lock != null && request.status() == RequestStatus.UNDER_REVIEW
+        boolean abandoned = lock != null && request.status() == RequestStatus.UNDER_ACTION
                 && !lock.lastActivityAt().plus(idle).isAfter(now);
         return abandoned ? Optional.of(with(request.releasedToBranch(), null)) : Optional.empty();
     }

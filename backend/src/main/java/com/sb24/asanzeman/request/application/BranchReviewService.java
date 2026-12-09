@@ -61,11 +61,6 @@ public class BranchReviewService implements BranchReviewUseCase {
     }
 
     @Override
-    public ReviewResult approve(BranchCommand command) {
-        return apply(command, "APPROVE", (review, now) -> review.approve(command.user(), now), null).result();
-    }
-
-    @Override
     public ReviewResult reject(BranchCommand command, UUID reasonId, String comment) {
         String text = comment == null ? "" : comment.trim();
         if (text.isEmpty() || text.length() > COMMENT_MAX) {
@@ -91,18 +86,17 @@ public class BranchReviewService implements BranchReviewUseCase {
         return applied.result();
     }
 
-    /** A rejected revocation gives the guarantee back its «صادر شده» status (D65), in the same transaction. */
+    /** A rejected revocation puts its issuance request back where it was (D65, D66), in the same transaction. */
     private void reissue(BranchCommand command, UUID issuanceId) {
         if (issuanceId == null) {
             throw new RequestNotFoundException(); // a revocation always belongs to an issuance request
         }
         Review issuance = reviews.findForUpdate(issuanceId).orElseThrow(RequestNotFoundException::new);
-        Review back = issuance.revocationRejected();
-        if (back.request().status() != issuance.request().status()) {
-            reviews.save(issuanceId, back.request().status(), back.lock(), clock.instant());
-            record(command, issuanceId, "REVOCATION_REJECTED", issuance.request().status().name(),
-                    back.request().status().name(), "by revocation " + command.requestId());
-        }
+        Instant now = clock.instant();
+        Review back = issuance.revocationRejected(now);
+        reviews.save(issuanceId, back.request().status(), back.lock(), now);
+        record(command, issuanceId, "REVOCATION_REJECTED", issuance.request().status().name(),
+                back.request().status().name(), "by revocation " + command.requestId());
     }
 
     @Override
@@ -122,7 +116,7 @@ public class BranchReviewService implements BranchReviewUseCase {
         if (issuanceId == null) {
             throw new RequestNotFoundException(); // a revocation always belongs to an issuance request
         }
-        // the issuance request is revoked in the same transaction, whatever state it was in (4.2)
+        // the issuance request, waiting for this revocation (D65), is revoked in the same transaction (4.2)
         Review issuance = reviews.findForUpdate(issuanceId).orElseThrow(RequestNotFoundException::new);
         Review revoked = issuance.revoked();
         Instant now = clock.instant();

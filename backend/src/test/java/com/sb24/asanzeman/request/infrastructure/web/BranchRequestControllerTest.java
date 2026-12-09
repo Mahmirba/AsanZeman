@@ -97,7 +97,7 @@ class BranchRequestControllerTest {
 
     private static BranchRequestRow row(String lockedBy) {
         return new BranchRequestRow(new RequestSummary(REQUEST, "012300420509020001", RequestType.ISSUANCE,
-                RequestStatus.UNDER_REVIEW, "1000000011", "555", "Ali Rezaei", 1_000_000_000L, "0123", "Valiasr",
+                RequestStatus.UNDER_ACTION, "1000000011", "555", "Ali Rezaei", 1_000_000_000L, "0123", "Valiasr",
                 LocalDate.of(2027, 3, 11), NOW, "Sky Travel", "09121234567"), lockedBy, lockedBy == null ? null : NOW,
                 "0456", null, null, null);
     }
@@ -139,7 +139,7 @@ class BranchRequestControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.items[0].request.trackingCode").value("012300420509020001"))
-                .andExpect(jsonPath("$.items[0].request.statusLabel").value("در حال بررسی"))
+                .andExpect(jsonPath("$.items[0].request.statusLabel").value("در حال اقدام"))
                 .andExpect(jsonPath("$.items[0].lockedBy").value("sara"))
                 .andExpect(jsonPath("$.items[0].canAct").value(true))
                 .andExpect(jsonPath("$.items[0].handlingBranch").value("0456"));
@@ -241,7 +241,7 @@ class BranchRequestControllerTest {
     // ---- acting ---------------------------------------------------------------------------------------------
 
     private static ReviewResult held() {
-        return new ReviewResult(REQUEST, RequestStatus.UNDER_REVIEW, "ali", NOW);
+        return new ReviewResult(REQUEST, RequestStatus.UNDER_ACTION, "ali", NOW);
     }
 
     private BranchCommand sent(String ip) {
@@ -261,8 +261,8 @@ class BranchRequestControllerTest {
                             return request;
                         }))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UNDER_REVIEW"))
-                .andExpect(jsonPath("$.statusLabel").value("در حال بررسی"))
+                .andExpect(jsonPath("$.status").value("UNDER_ACTION"))
+                .andExpect(jsonPath("$.statusLabel").value("در حال اقدام"))
                 .andExpect(jsonPath("$.heldBy").value("ali"));
 
         BranchCommand command = sent("10.0.0.5");
@@ -284,16 +284,14 @@ class BranchRequestControllerTest {
     }
 
     @Test
-    void approveAbandonAndTheOthersCallTheirUseCases() throws Exception {
+    void abandonAndTheOthersCallTheirUseCases() throws Exception {
         UUID reason = UUID.randomUUID();
-        when(reviews.approve(any())).thenReturn(held());
         when(reviews.abandon(any())).thenReturn(held());
         when(reviews.reject(any(), eq(reason), eq("missing page"))).thenReturn(held());
         when(reviews.issue(any(), eq("GT-1"))).thenReturn(held());
         when(reviews.forceRelease(any(), eq("on leave"))).thenReturn(held());
         when(reviews.completeRevocation(any())).thenReturn(held());
 
-        mvc.perform(post("/api/branch/requests/" + REQUEST + "/approve")).andExpect(status().isOk());
         mvc.perform(post("/api/branch/requests/" + REQUEST + "/abandon")).andExpect(status().isOk());
         mvc.perform(post("/api/branch/requests/" + REQUEST + "/complete-revocation")).andExpect(status().isOk());
         mvc.perform(post("/api/branch/requests/" + REQUEST + "/reject").contentType(MediaType.APPLICATION_JSON)
@@ -319,13 +317,15 @@ class BranchRequestControllerTest {
     @Test
     void theRefusalsHaveTheirStatusAndPersianText() throws Exception {
         when(reviews.take(any())).thenThrow(new NotYourBranchException());
-        when(reviews.approve(any())).thenThrow(new RequestLockedByOtherException(
+        when(reviews.reject(any(), any(), any())).thenThrow(new RequestLockedByOtherException(
                 new ReviewLock(UUID.randomUUID(), "sara", NOW, NOW)));
         when(reviews.abandon(any())).thenThrow(new InvalidRequestDataException("x"));
 
         mvc.perform(post("/api/branch/requests/" + REQUEST + "/lock")).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("request.branch-forbidden"));
-        mvc.perform(post("/api/branch/requests/" + REQUEST + "/approve")).andExpect(status().isConflict())
+        mvc.perform(post("/api/branch/requests/" + REQUEST + "/reject").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reasonId\":\"" + UUID.randomUUID() + "\",\"comment\":\"x\"}"))
+                .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("این درخواست در حال اقدام توسط sara است (از 1405/09/02 13:30)."));
         mvc.perform(post("/api/branch/requests/" + REQUEST + "/abandon")).andExpect(status().isBadRequest());
     }

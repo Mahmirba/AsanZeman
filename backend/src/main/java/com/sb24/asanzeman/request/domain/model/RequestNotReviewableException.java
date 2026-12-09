@@ -3,8 +3,8 @@ package com.sb24.asanzeman.request.domain.model;
 import com.sb24.asanzeman.shared.model.DomainException;
 
 /**
- * The branch action does not fit where the request is (4.1): for example approving a request nobody has taken, or
- * entering a guarantee number before the request was approved. 409.
+ * The branch action does not fit where the request is (4.1): for example rejecting a request nobody has taken, or
+ * entering a guarantee number for one still in the queue. 409.
  */
 public class RequestNotReviewableException extends DomainException {
 

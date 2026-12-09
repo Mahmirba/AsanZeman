@@ -20,7 +20,6 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestTest;
 import com.sb24.asanzeman.request.domain.model.RequestType;
-import com.sb24.asanzeman.request.domain.model.RequestUnderReviewException;
 import com.sb24.asanzeman.request.domain.model.Review;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
 import com.sb24.asanzeman.request.domain.model.RevocationAlreadyRequestedException;
@@ -95,7 +94,7 @@ class CancelRequestServiceTest {
         return review;
     }
 
-    // ---- not issued yet: «انصراف» (D64) -----------------------------------------------------------------------
+    // ---- not taken yet: «انصراف» (D66) ------------------------------------------------------------------------
 
     @ParameterizedTest
     @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW"})
@@ -162,28 +161,27 @@ class CancelRequestServiceTest {
     }
 
     @Test
-    void withdrawsAnApprovedRequestInActionAndClearsTheBranchUsersHold() {
+    void aRequestInActionGetsARevocationHeldByTheSameBranchUserAndKeepsItsHolder() {
         Request request = request(AGENCY, RequestStatus.UNDER_ACTION);
-        found(request, new ReviewLock(UUID.randomUUID(), "ali.b", NOW.minusSeconds(3600), NOW.minusSeconds(60)), false);
+        var holder = new ReviewLock(UUID.randomUUID(), "ali.b", NOW.minusSeconds(3600), NOW.minusSeconds(60));
+        found(request, holder, false);
+        agencyIsActive();
 
         CancelRequestResult result = service.cancel(command(request));
 
-        assertThat(result).isEqualTo(new CancelRequestResult(request.id(), CancelOutcome.CANCELLED,
-                RequestStatus.CANCELLED));
-        verify(reviews).save(request.id(), RequestStatus.CANCELLED, null, NOW);
-        verify(notifier).requestCancelled(request.id(), "09121234567", "Sky Travel", "1405/08/30");
-        verify(reviews, never()).insertRevocation(any(), any(), any());
-    }
-
-    @Test
-    void aRequestTheBranchIsReviewingCanBeNeitherWithdrawnNorRevoked() {
-        Request request = request(AGENCY, RequestStatus.UNDER_REVIEW);
-        found(request, new ReviewLock(UUID.randomUUID(), "ali.b", NOW.minusSeconds(60), NOW.minusSeconds(60)), false);
-
-        assertThatThrownBy(() -> service.cancel(command(request))).isInstanceOf(RequestUnderReviewException.class);
-        verify(reviews, never()).save(any(), any(), any(), any());
-        verify(reviews, never()).insertRevocation(any(), any(), any());
-        verifyNoInteractions(notifier, audit, trackingCodes);
+        // D17, D66: straight to the user working on it, in action, the lock starting now
+        assertThat(result.outcome()).isEqualTo(CancelOutcome.REVOCATION_REQUESTED);
+        assertThat(result.status()).isEqualTo(RequestStatus.UNDER_ACTION);
+        var revocation = ArgumentCaptor.forClass(Request.class);
+        verify(reviews).insertRevocation(revocation.capture(), eq(request.id()),
+                eq(new ReviewLock(holder.holderId(), "ali.b", NOW, NOW)));
+        assertThat(revocation.getValue().status()).isEqualTo(RequestStatus.UNDER_ACTION);
+        verify(reviews).save(request.id(), RequestStatus.REVOCATION_PENDING, holder, NOW);
+        verifyNoInteractions(notifier);
+        var entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(audit).record(entry.capture());
+        assertThat(entry.getValue()).extracting(AuditEntry::oldValue, AuditEntry::newValue)
+                .containsExactly("UNDER_ACTION", "REVOCATION_PENDING");
     }
 
     // ---- issued: a revocation request ----------------------------------------------------------------------
