@@ -302,6 +302,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/requests/{requestId}/inquiries/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The request's latest run, in every status (D67)
+         * @description The newest run with its results, whatever the request's status, so the customer still sees how their inquiries
+         *     went after the request went to the branch, was rejected or was issued. 204 before the first run; 404 for a
+         *     request that is not the customer's.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    requestId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The latest run. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["InquiryRun"];
+                    };
+                };
+                /** @description No run yet */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                404: components["responses"]["Problem"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/requests/{requestId}/inquiries/{runId}": {
         parameters: {
             query?: never;
@@ -2030,6 +2081,10 @@ export interface components {
             decision?: "PROCEED" | "BLOCKED" | "REJECT";
             /** @description The Persian text to show for a REJECT or a BLOCKED run */
             message?: string;
+            /** @description When the run started: Jalali yyyy/MM/dd HH:mm:ss, Tehran time */
+            startedAtJalali?: string;
+            /** @description When it finished, same format; absent while it runs */
+            finishedAtJalali?: string;
             inquiries: {
                 /** @enum {string} */
                 type: "SABT_AHVAL" | "SHAHKAR" | "SEPAD" | "BLACKLIST" | "SAMA_CHEQUE" | "SAMAT" | "BOARD_RELATION" | "IMPORT_COMMITMENT" | "EXPORT_COMMITMENT";

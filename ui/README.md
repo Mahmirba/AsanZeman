@@ -56,7 +56,7 @@ against the fake Notifier). Against the fakes, customer `1000000011` passes ever
 | Screen | What it does |
 |---|---|
 | Sign in | Two steps: `POST /auth/customer/login` (password, ARcaptcha) then `POST /auth/customer/otp/verify` (the 4-digit code, with a countdown). One 30-minute token, **no refresh token** (D7, D53): a 401 ends the session |
-| «تکمیل / پیگیری درخواست» | UC-AZS-9: the customer's name, customer number and national code; a search by status, tracking code and dates (on screen: the contract has no paging or filters); «ادامه عملیات» on an issuance request that waits for the customer, «مشاهده جزئیات» on every row |
+| «تکمیل / پیگیری درخواست» | UC-AZS-9: the customer's name, customer number and national code; a search by status, tracking code and dates (on screen: the contract has no paging or filters); «ادامه عملیات» on an issuance request that waits for the customer, «مشاهده جزئیات» on every row; the dialog shows the latest inquiry run with its results and date in every status (D67) |
 | «ادامه عملیات» | A modal over the list: facts, companions, the inquiries (start, poll, the nine results, the decision: proceed / blocked / rejected), then «شرایط و ضوابط» with «قبول شرایط» and «ادامه», then the collateral (cash share, deposits for cash and pledge, the backend's calculation) and sending the request to the branch |
 | «مشاهده جزئیات» | The same modal, read-only |
 

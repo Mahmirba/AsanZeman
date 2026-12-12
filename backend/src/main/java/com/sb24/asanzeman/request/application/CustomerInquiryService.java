@@ -8,6 +8,7 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestNotInquirableException;
 import com.sb24.asanzeman.request.domain.port.in.CustomerInquiryUseCase;
 import com.sb24.asanzeman.request.domain.port.out.RequestRepositoryPort;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -41,6 +42,11 @@ public class CustomerInquiryService implements CustomerInquiryUseCase {
     @Override
     public InquiryRunView get(String nationalCode, UUID requestId, UUID runId) {
         return inquiries.get(owned(nationalCode, requestId).id(), runId);
+    }
+
+    @Override
+    public Optional<InquiryRunView> latest(String nationalCode, UUID requestId) {
+        return inquiries.latest(owned(nationalCode, requestId).id());
     }
 
     private Request owned(String nationalCode, UUID requestId) {

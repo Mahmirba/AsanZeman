@@ -74,6 +74,11 @@ export class CustomerRequestsApi {
     );
   }
 
+  /** The request's latest run, in every status (D67); null (204) before the first run. */
+  latestInquiryRun(requestId: string): Observable<InquiryRun | null> {
+    return this.http.get<InquiryRun | null>(`${this.api}/customer/requests/${encodeURIComponent(requestId)}/inquiries/latest`);
+  }
+
   /** The deposits the customer may offer, with their balances now. 409 unless every inquiry passed. */
   deposits(requestId: string): Observable<Deposit[]> {
     return this.http.get<Deposit[]>(`${this.api}/customer/requests/${encodeURIComponent(requestId)}/deposits`);

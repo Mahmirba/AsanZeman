@@ -86,6 +86,7 @@ describe('customer requests page (rendered)', () => {
   const api = {
     list: () => of([summary]),
     details: () => of({ request: summary, companions: [] }),
+    latestInquiryRun: () => of(null),
     startInquiries: () => of({ runId: 'x', status: 'RUNNING', inquiries: [] }),
     inquiryRun: () => of({ runId: 'x', status: 'RUNNING', inquiries: [] }),
   };
@@ -139,6 +140,7 @@ describe('collateral step (rendered)', () => {
           provide: CustomerRequestsApi,
           useValue: {
             details: () => of({ request: summary, companions: [] }),
+            latestInquiryRun: () => of(null),
             startInquiries: () => of({ runId: 'x', status: 'FINISHED', decision: 'PROCEED', inquiries: [] }),
             deposits: () =>
               of([
@@ -181,6 +183,7 @@ describe('customer request dialog (rendered)', () => {
           provide: CustomerRequestsApi,
           useValue: {
             details: () => of({ request: summary, companions: [] }),
+            latestInquiryRun: () => of(null),
             startInquiries: () => of({ runId: 'x', status: 'RUNNING', inquiries: [] }),
             inquiryRun: () => of({ runId: 'x', status: 'RUNNING', inquiries: [] }),
           },

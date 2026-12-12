@@ -159,6 +159,24 @@ paths:
               schema: { $ref: "#/components/schemas/InquiryRun" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /customer/requests/{requestId}/inquiries/latest:
+    get:
+      tags: [customer]
+      summary: "The request's latest run, in every status (D67)"
+      description: |
+        The newest run with its results, whatever the request's status, so the customer still sees how their inquiries
+        went after the request went to the branch, was rejected or was issued. 204 before the first run; 404 for a
+        request that is not the customer's.
+      parameters:
+        - { name: requestId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: The latest run.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InquiryRun" }
+        "204": { description: No run yet }
+        "404": { $ref: "#/components/responses/Problem" }
   /customer/requests/{requestId}/inquiries/{runId}:
     get:
       tags: [customer]
@@ -995,6 +1013,8 @@ components:
         status: { type: string, enum: [RUNNING, FINISHED, STALE] }
         decision: { type: string, enum: [PROCEED, BLOCKED, REJECT], description: Set once the run has finished }
         message: { type: string, description: The Persian text to show for a REJECT or a BLOCKED run }
+        startedAtJalali: { type: string, description: "When the run started: Jalali yyyy/MM/dd HH:mm:ss, Tehran time" }
+        finishedAtJalali: { type: string, description: "When it finished, same format; absent while it runs" }
         inquiries:
           type: array
           items:

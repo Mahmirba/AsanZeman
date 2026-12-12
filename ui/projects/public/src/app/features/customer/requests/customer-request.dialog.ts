@@ -30,7 +30,8 @@ export const POLL_MILLISECONDS = 1500;
 /**
  * One of the customer's requests in a dialog over the list (SRS UC-AZS-9): its facts and companions, and with
  * «ادامه عملیات», while the request waits for them, the customer's inquiries (5.1), then «شرایط و ضوابط» with
- * «قبول شرایط» and «ادامه», then the collateral and «ثبت درخواست».
+ * «قبول شرایط» and «ادامه», then the collateral and «ثبت درخواست». In every status it shows the request's latest
+ * inquiry run with its results and date (D67).
  */
 @Component({
   selector: 'app-customer-request-dialog',
@@ -98,7 +99,10 @@ export class CustomerRequestDialog {
         this.termsTicked.set(false);
         this.termsAccepted.set(false);
         this.details.set(null);
-        if (id !== null) this.load();
+        if (id !== null) {
+          this.load();
+          this.loadLatestRun(id);
+        }
       });
     });
   }
@@ -113,6 +117,21 @@ export class CustomerRequestDialog {
         this.state.set('ready');
       },
       error: (error: unknown) => this.state.set(error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error'),
+    });
+  }
+
+  /**
+   * The latest run, so the customer sees how their inquiries went in any status (D67). It is only a view: a run the
+   * customer started meanwhile wins, and a run still going is followed until it ends. A failure leaves the section out.
+   */
+  private loadLatestRun(id: string): void {
+    this.api.latestInquiryRun(id).subscribe({
+      next: (run) => {
+        if (run === null || this.requestId() !== id || this.run() !== null || this.starting()) return;
+        this.run.set(run);
+        if (!runIsOver(run)) this.poll(id, run.runId);
+      },
+      error: () => undefined,
     });
   }
 

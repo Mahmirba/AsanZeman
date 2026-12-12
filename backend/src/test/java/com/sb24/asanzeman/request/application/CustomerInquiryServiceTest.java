@@ -106,4 +106,16 @@ class CustomerInquiryServiceTest {
 
         assertThat(service.get(request.customer().code(), request.id(), runId)).isSameAs(found);
     }
+
+    @Test
+    void theLatestRunIsReadForTheOwnerInAnyStatus() {
+        Request request = request(RequestType.ISSUANCE, RequestStatus.PENDING_BRANCH_REVIEW);
+        var found = view();
+        when(requests.findById(request.id())).thenReturn(Optional.of(request));
+        when(inquiries.latest(request.id())).thenReturn(Optional.of(found));
+
+        assertThat(service.latest(request.customer().code(), request.id())).containsSame(found);
+        assertThatThrownBy(() -> service.latest("1000000028", request.id()))
+                .isInstanceOf(RequestNotFoundException.class);
+    }
 }

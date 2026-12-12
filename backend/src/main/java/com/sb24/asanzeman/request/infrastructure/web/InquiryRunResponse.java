@@ -11,10 +11,11 @@ import org.springframework.context.MessageSource;
 /**
  * A run as the customer panel polls it (5.1). {@code status} is {@code RUNNING}, {@code FINISHED} or {@code STALE};
  * {@code decision} is {@code PROCEED}, {@code BLOCKED} or {@code REJECT} once it has finished. {@code message} is what
- * to show the customer: the SRS rejection text, or the "try again in a few minutes" text when it is blocked.
+ * to show the customer: the SRS rejection text, or the "try again in a few minutes" text when it is blocked. The
+ * start and end are Jalali, Tehran time; the end is null while the run is going.
  */
 public record InquiryRunResponse(UUID runId, String status, String decision, String message,
-        List<Item> inquiries) {
+        String startedAtJalali, String finishedAtJalali, List<Item> inquiries) {
 
     /** One inquiry of the run: its result, and the kind of failure when there was no usable answer. */
     public record Item(String type, String result, String failure) {
@@ -24,6 +25,7 @@ public record InquiryRunResponse(UUID runId, String status, String decision, Str
         var run = view.run();
         return new InquiryRunResponse(run.id(), run.status().name(),
                 run.decision() == null ? null : run.decision().name(), message(view, messages),
+                RequestSummaryResponse.jalaliOrNull(run.startedAt()), RequestSummaryResponse.jalaliOrNull(run.finishedAt()),
                 view.outcomes().stream().map(o -> new Item(o.type().name(), o.result().name(),
                         o.failure() == null ? null : o.failure().name())).toList());
     }
