@@ -6,7 +6,7 @@
       <sbui-loading-state message="در حال دریافت سپرده‌ها" />
     }
     @case ('blocked') {
-      <sbui-alert variant="warning" role="alert">{{ blockedMessage() || 'دریافت سپرده‌ها اکنون ممکن نیست. کمی بعد دوباره تلاش کنید.' }}</sbui-alert>
+      <sbui-alert variant="warning" role="alert" [title]="blockedMessage() || 'دریافت سپرده‌ها اکنون ممکن نیست. کمی بعد دوباره تلاش کنید.'" />
       <div><sbui-button type="button" variant="secondary" (click)="load()">تلاش دوباره</sbui-button></div>
     }
     @case ('error') {
@@ -15,7 +15,7 @@
     }
     @case ('ready') {
       @if (!deposits().length) {
-        <sbui-alert variant="warning" role="status">سپردهٔ واجد شرایطی برای وثیقه پیدا نشد. سپرده باید انفرادی، ریالی و باز باشد.</sbui-alert>
+        <sbui-alert variant="warning" role="status" [title]="'سپردهٔ واجد شرایطی برای وثیقه پیدا نشد.'">سپرده باید انفرادی، ریالی و باز باشد.</sbui-alert>
       } @else {
         <p>سهم وجه نقد را انتخاب کنید (دست‌کم ۲۰ درصد) و سپرده‌های مورد نظر را برای وجه نقد و توثیق علامت بزنید. موجودی سپرده‌ها همین لحظه از بانک خوانده می‌شود.</p>
 
@@ -79,7 +79,7 @@
         </div>
 
         @if (problem()) {
-          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+          <sbui-alert variant="danger" role="alert" [title]="problem()" />
         }
 
         <div class="collateral__actions">

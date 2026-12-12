@@ -2,10 +2,10 @@
   <sbui-page-header [title]="title" description="دلایلی که شعبه هنگام رد درخواست از فهرست انتخاب می‌کند. دلیل غیرفعال در فهرست شعبه نمی‌آید." ariaLabel="مسیر صفحه" [items]="breadcrumbs" />
 
   @if (done()) {
-    <sbui-alert variant="success" role="status">{{ done() }}</sbui-alert>
+    <sbui-alert variant="success" role="status" [title]="done()" />
   }
   @if (failed()) {
-    <sbui-alert variant="danger" role="alert">{{ failed() }}</sbui-alert>
+    <sbui-alert variant="danger" role="alert" [title]="failed()" />
   }
 
   <sbui-my-grid
@@ -30,7 +30,7 @@
       </div>
       <div class="modal-dialog__body stack">
         @if (problem()) {
-          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+          <sbui-alert variant="danger" role="alert" [title]="problem()" />
         }
         <sbui-form-field controlId="reason-text" label="دلیل رد درخواست" [required]="true" [description]="'حداکثر ' + maxLength + ' نویسه، بدون تکرار'">
           <sbui-textarea id="reason-text" [rows]="2" [maxlength]="maxLength" [ngModel]="draft().text" (ngModelChange)="setText($event)" />
