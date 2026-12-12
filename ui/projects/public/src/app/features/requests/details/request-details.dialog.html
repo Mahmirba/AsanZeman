@@ -45,7 +45,7 @@
               </sbui-alert>
             }
             @if (problem()) {
-              <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+              <sbui-alert variant="danger" role="alert" [title]="problem()" />
             }
 
             <section class="surface details__card" aria-labelledby="details-facts">

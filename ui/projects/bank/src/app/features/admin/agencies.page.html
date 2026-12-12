@@ -2,10 +2,10 @@
   <sbui-page-header title="تعریف آژانس‌های هواپیمایی مجاز" description="آژانس‌هایی که می‌توانند در پنل آژانس وارد شوند و درخواست ثبت کنند. آژانس غیرفعال نمی‌تواند وارد شود." ariaLabel="مسیر صفحه" [items]="breadcrumbs" />
 
   @if (done()) {
-    <sbui-alert variant="success" role="status">{{ done() }}</sbui-alert>
+    <sbui-alert variant="success" role="status" [title]="done()" />
   }
   @if (failed()) {
-    <sbui-alert variant="danger" role="alert">{{ failed() }}</sbui-alert>
+    <sbui-alert variant="danger" role="alert" [title]="failed()" />
   }
 
   <sbui-my-grid
@@ -30,7 +30,7 @@
       </div>
       <div class="modal-dialog__body stack">
         @if (problem()) {
-          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+          <sbui-alert variant="danger" role="alert" [title]="problem()" />
         }
         <div class="field-grid">
           <sbui-form-field controlId="agency-national-id" label="شناسهٔ ملی" [required]="true" description="اطلاعات آژانس از یاقوت خوانده می‌شود.">
@@ -48,7 +48,7 @@
             <div><dt>شماره تماس</dt><dd><bdi>{{ agency.mobile || '—' }}</bdi></dd></div>
             <div><dt>شناسهٔ ملی</dt><dd><bdi>{{ agency.nationalId }}</bdi></dd></div>
           </dl>
-          <sbui-alert variant="info">کد آژانس پس از ثبت به‌طور خودکار تخصیص داده می‌شود.</sbui-alert>
+          <sbui-alert variant="info" [title]="'کد آژانس پس از ثبت به‌طور خودکار تخصیص داده می‌شود.'" />
         }
       </div>
       <div class="modal-dialog__actions">
@@ -65,7 +65,7 @@
       </div>
       <div class="modal-dialog__body stack">
         @if (problem()) {
-          <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+          <sbui-alert variant="danger" role="alert" [title]="problem()" />
         }
         @if (editing(); as agency) {
           <dl class="details__facts">

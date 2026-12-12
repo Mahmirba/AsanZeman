@@ -28,13 +28,13 @@
         @case ('ready') {
           @if (row(); as row) {
             @if (done()) {
-              <sbui-alert variant="success" role="status">{{ done() }}</sbui-alert>
+              <sbui-alert variant="success" role="status" [title]="done()" />
             }
             @if (problem()) {
-              <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+              <sbui-alert variant="danger" role="alert" [title]="problem()" />
             }
             @if (readOnlyNote()) {
-              <sbui-alert variant="info" role="status">{{ readOnlyNote() }}</sbui-alert>
+              <sbui-alert variant="info" role="status" [title]="readOnlyNote()" />
             }
 
             <section class="surface details__card" aria-labelledby="review-facts">

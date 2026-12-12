@@ -35,7 +35,7 @@
         @case ('ready') {
           @if (request(); as r) {
             @if (problem()) {
-              <sbui-alert variant="danger" role="alert">{{ problem() }}</sbui-alert>
+              <sbui-alert variant="danger" role="alert" [title]="problem()" />
             }
 
             <section class="surface details__card" aria-labelledby="customer-facts">
@@ -76,7 +76,7 @@
             </section>
 
             @if (sent(); as done) {
-              <sbui-alert variant="success" role="status">درخواست شما به شعبه ارسال شد و در انتظار بررسی شعبه است.</sbui-alert>
+              <sbui-alert variant="success" role="status" [title]="'درخواست شما به شعبه ارسال شد و در انتظار بررسی شعبه است.'" />
             }
 
             @if (inquirable() || run()) {
@@ -91,7 +91,7 @@
                   <p>برای ادامهٔ درخواست، استعلام‌های لازم باید انجام شود. این کار چند لحظه طول می‌کشد.</p>
                 }
                 @if (finished() && message()) {
-                  <sbui-alert [variant]="decision() === 'PROCEED' ? 'success' : decision() === 'REJECT' ? 'danger' : 'warning'" role="status">{{ message() }}</sbui-alert>
+                  <sbui-alert [variant]="decision() === 'PROCEED' ? 'success' : decision() === 'REJECT' ? 'danger' : 'warning'" role="status" [title]="message()" />
                 }
                 <ul class="inquiry__list" aria-live="polite">
                   @for (row of rows(); track row.type) {
