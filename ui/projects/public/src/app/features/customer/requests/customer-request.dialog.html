@@ -79,9 +79,14 @@
               <sbui-alert variant="success" role="status">درخواست شما به شعبه ارسال شد و در انتظار بررسی شعبه است.</sbui-alert>
             }
 
-            @if (!sent() && (inquirable() || run())) {
+            @if (inquirable() || run()) {
               <section class="surface details__card" aria-labelledby="customer-inquiries">
                 <h3 id="customer-inquiries" class="section-title">استعلام‌ها</h3>
+                @if (run(); as current) {
+                  @if (current.finishedAtJalali || current.startedAtJalali) {
+                    <p class="inquiry__note">تاریخ آخرین استعلام: <bdi>{{ current.finishedAtJalali || current.startedAtJalali }}</bdi></p>
+                  }
+                }
                 @if (!run() && !running()) {
                   <p>برای ادامهٔ درخواست، استعلام‌های لازم باید انجام شود. این کار چند لحظه طول می‌کشد.</p>
                 }
@@ -114,7 +119,7 @@
               <section class="surface details__card" aria-labelledby="customer-terms">
                 <h3 id="customer-terms" class="section-title">شرایط و ضوابط</h3>
                 <ul class="stack">
-                  @for (paragraph of terms; track $index) {
+                  @for (paragraph of terms(); track $index) {
                     <li>{{ paragraph }}</li>
                   }
                 </ul>

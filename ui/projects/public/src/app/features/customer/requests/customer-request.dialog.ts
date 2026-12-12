@@ -14,12 +14,19 @@ import { canInquire, inquiryRows, resultTexts, resultVariants, runIsOver, runMes
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
-/** «شرایط و ضوابط» (SRS UC-AZS-9, step 5), shown after the inquiries and before the deposits. */
-export const termsParagraphs: readonly string[] = [
+/**
+ * «شرایط و ضوابط» (SRS UC-AZS-9, step 5), shown after the inquiries and before the deposits. The fee is the server's
+ * setting (D68); while it is unknown the sentence leaves the amount out.
+ */
+export function termsParagraphs(fee: number | null): readonly string[] {
+  return [
   'پیش از ثبت درخواست صدور ضمانت‌نامه، وضعیت مشتری (متقاضی دریافت ضمانت‌نامه) از نهادهای ذی‌صلاح استعلام گرفته می‌شود و در صورت تأیید و احراز شرایط لازم، ثبت درخواست امکان‌پذیر است.',
   'در صورت تأیید درخواست صدور ضمانت‌نامه توسط شعبهٔ مربوطه، باید ظرف ۴۸ ساعت، فرم‌ها و قراردادهای مربوطه توسط مشتری در اپلیکیشن موبایلت بانک تأیید و امضای دیجیتال شود.',
-  'کارمزد صدور ضمانت‌نامهٔ بازگشت از سفر پس از بررسی و تأیید توسط شعبهٔ بانک از یکی از حساب‌های شما نزد بانک کسر می‌گردد.',
-];
+    fee === null
+      ? 'کارمزد صدور ضمانت‌نامهٔ بازگشت از سفر پس از بررسی و تأیید توسط شعبهٔ بانک از یکی از حساب‌های شما نزد بانک کسر می‌گردد.'
+      : `کارمزد صدور ضمانت‌نامهٔ بازگشت از سفر، معادل ${formatRials(fee)} ریال است که پس از بررسی و تأیید توسط شعبهٔ بانک از یکی از حساب‌های شما نزد بانک کسر می‌گردد.`,
+  ];
+}
 
 /** What the dialog is opened for: «ادامه عملیات» (inquiries, terms, collateral) or «مشاهده جزئیات» only. */
 export type CustomerDialogMode = 'continue' | 'view';
@@ -30,7 +37,8 @@ export const POLL_MILLISECONDS = 1500;
 /**
  * One of the customer's requests in a dialog over the list (SRS UC-AZS-9): its facts and companions, and with
  * «ادامه عملیات», while the request waits for them, the customer's inquiries (5.1), then «شرایط و ضوابط» with
- * «قبول شرایط» and «ادامه», then the collateral and «ثبت درخواست».
+ * «قبول شرایط» and «ادامه», then the collateral and «ثبت درخواست». In every status it shows the request's latest
+ * inquiry run with its results and date (D67).
  */
 @Component({
   selector: 'app-customer-request-dialog',
@@ -66,7 +74,9 @@ export class CustomerRequestDialog {
   /** «قبول شرایط» is ticked; «ادامه» then shows the collateral. */
   readonly termsTicked = signal(false);
   readonly termsAccepted = signal(false);
-  readonly terms = termsParagraphs;
+  /** The issuance fee in rials, read when the request waits for the customer (D68). */
+  readonly fee = signal<number | null>(null);
+  readonly terms = computed(() => termsParagraphs(this.fee()));
 
   readonly request = computed(() => this.details()?.request ?? null);
   readonly companions = computed(() => this.details()?.companions ?? []);
@@ -98,7 +108,10 @@ export class CustomerRequestDialog {
         this.termsTicked.set(false);
         this.termsAccepted.set(false);
         this.details.set(null);
-        if (id !== null) this.load();
+        if (id !== null) {
+          this.load();
+          this.loadLatestRun(id);
+        }
       });
     });
   }
@@ -111,9 +124,29 @@ export class CustomerRequestDialog {
       next: (details) => {
         this.details.set(details);
         this.state.set('ready');
+        if (this.inquirable() && this.fee() === null) this.loadFee();
       },
       error: (error: unknown) => this.state.set(error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error'),
     });
+  }
+
+  /**
+   * The latest run, so the customer sees how their inquiries went in any status (D67). It is only a view: a run the
+   * customer started meanwhile wins, and a run still going is followed until it ends. A failure leaves the section out.
+   */
+  private loadLatestRun(id: string): void {
+    this.api.latestInquiryRun(id).subscribe({
+      next: (run) => {
+        if (run === null || this.requestId() !== id || this.run() !== null || this.starting()) return;
+        this.run.set(run);
+        if (!runIsOver(run)) this.poll(id, run.runId);
+      },
+      error: () => undefined,
+    });
+  }
+
+  private loadFee(): void {
+    this.api.terms().subscribe({ next: (terms) => this.fee.set(terms.issuanceFee), error: () => undefined });
   }
 
   /** Start the inquiries (a second start while one runs returns that run, so a double click is harmless). */

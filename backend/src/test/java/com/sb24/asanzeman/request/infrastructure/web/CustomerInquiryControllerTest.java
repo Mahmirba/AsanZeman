@@ -22,6 +22,7 @@ import com.sb24.asanzeman.request.domain.port.in.CustomerInquiryUseCase;
 import com.sb24.asanzeman.shared.web.ProblemDetailExceptionHandler;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -150,6 +151,27 @@ class CustomerInquiryControllerTest {
 
         mvc.perform(post("/api/customer/requests/" + REQUEST + "/inquiries")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.not-inquirable"));
+    }
+
+    @Test
+    void theLatestRunIsReadInEveryStatusWithItsJalaliTimes() throws Exception {
+        var done = run(RunStatus.FINISHED, Decision.PROCEED);
+        when(inquiries.latest(CUSTOMER, REQUEST))
+                .thenReturn(Optional.of(new InquiryRunView(done, List.of(InquiryOutcome.passed(InquiryType.SAMAT)))));
+
+        mvc.perform(get("/api/customer/requests/" + REQUEST + "/inquiries/latest"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.runId").value(done.id().toString()))
+                .andExpect(jsonPath("$.startedAtJalali").value("1405/09/02 13:30:00"))
+                .andExpect(jsonPath("$.finishedAtJalali").value("1405/09/02 13:30:08"))
+                .andExpect(jsonPath("$.inquiries[0].type").value("SAMAT"));
+    }
+
+    @Test
+    void noRunYetIs204() throws Exception {
+        when(inquiries.latest(CUSTOMER, REQUEST)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/customer/requests/" + REQUEST + "/inquiries/latest")).andExpect(status().isNoContent());
     }
 
     @Test

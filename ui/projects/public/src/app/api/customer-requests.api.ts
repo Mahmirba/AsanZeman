@@ -6,6 +6,9 @@ import type { components } from '@asanzeman/shared/api/schema';
 import type { RequestDetails, RequestSummary } from './agency-requests.api';
 
 export type InquiryRun = components['schemas']['InquiryRun'];
+export interface CustomerTerms {
+  readonly issuanceFee: number;
+}
 export type InquiryType = InquiryRun['inquiries'][number]['type'];
 export type InquiryResult = InquiryRun['inquiries'][number];
 
@@ -72,6 +75,16 @@ export class CustomerRequestsApi {
     return this.http.get<InquiryRun>(
       `${this.api}/customer/requests/${encodeURIComponent(requestId)}/inquiries/${encodeURIComponent(runId)}`,
     );
+  }
+
+  /** What «شرایط و ضوابط» shows: the issuance fee in rials, from the server's setting (D68). */
+  terms(): Observable<CustomerTerms> {
+    return this.http.get<CustomerTerms>(`${this.api}/customer/terms`);
+  }
+
+  /** The request's latest run, in every status (D67); null (204) before the first run. */
+  latestInquiryRun(requestId: string): Observable<InquiryRun | null> {
+    return this.http.get<InquiryRun | null>(`${this.api}/customer/requests/${encodeURIComponent(requestId)}/inquiries/latest`);
   }
 
   /** The deposits the customer may offer, with their balances now. 409 unless every inquiry passed. */
