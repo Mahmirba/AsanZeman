@@ -302,6 +302,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/customer/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What «شرایط و ضوابط» shows: the issuance fee (D68)
+         * @description The issuance fee in whole rials, from the setting `azs.request.issuance-fee` (SRS UC-AZS-9, step 5).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The terms. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * Format: int64
+                             * @description Whole rials
+                             */
+                            issuanceFee: number;
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/customer/requests/{requestId}/inquiries/latest": {
         parameters: {
             query?: never;

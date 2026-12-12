@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
 import type { RequestDetails } from '../../../api/agency-requests.api';
 import { CustomerRequestsApi, InquiryRun } from '../../../api/customer-requests.api';
-import { CustomerRequestDialog, POLL_MILLISECONDS } from './customer-request.dialog';
+import { CustomerRequestDialog, POLL_MILLISECONDS, termsParagraphs } from './customer-request.dialog';
 
 const details = (status: string): RequestDetails => ({
   request: { id: 'r1', trackingCode: '0123', type: 'ISSUANCE', status: status as never, statusLabel: 'x', typeLabel: 'صدور', amount: 1000 },
@@ -16,7 +16,7 @@ const finished = (decision: 'PROCEED' | 'BLOCKED' | 'REJECT'): InquiryRun => ({
 
 function setup(api: Record<string, unknown>) {
   // the collateral step (shown after a passing run) reads the deposits; these tests are not about it
-  TestBed.configureTestingModule({ providers: [{ provide: CustomerRequestsApi, useValue: { deposits: () => of([]), latestInquiryRun: () => of(null), ...api } }] });
+  TestBed.configureTestingModule({ providers: [{ provide: CustomerRequestsApi, useValue: { deposits: () => of([]), latestInquiryRun: () => of(null), terms: () => of({ issuanceFee: 1500000 }), ...api } }] });
   const fixture = TestBed.createComponent(CustomerRequestDialog);
   fixture.componentRef.setInput('requestId', 'r1');
   fixture.detectChanges();
@@ -125,6 +125,19 @@ describe('CustomerRequestDialog', () => {
     const dialog = setup({ details: () => of(details('CANCELLED')), latestInquiryRun: () => throwError(() => new Error('x')) });
     expect(dialog.run()).toBeNull();
     expect(dialog.state()).toBe('ready');
+  });
+
+  it('states the issuance fee from the server in the terms', () => {
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')) });
+    expect(dialog.fee()).toBe(1500000);
+    expect(dialog.terms()[2]).toContain('معادل ۱٬۵۰۰٬۰۰۰ ریال است');
+  });
+
+  it('does not ask for the fee when the request does not wait for the customer', () => {
+    const terms = vi.fn(() => of({ issuanceFee: 1 }));
+    setup({ details: () => of(details('ISSUED')), terms });
+    expect(terms).not.toHaveBeenCalled();
+    expect(termsParagraphs(null)[2]).not.toContain('معادل');
   });
 
   it('stops polling when the dialog is closed', () => {

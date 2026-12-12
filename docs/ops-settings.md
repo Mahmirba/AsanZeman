@@ -30,3 +30,13 @@ server.tomcat.remoteip.internal-proxies=10\.1\.2\.(3|4)
 * Check it after setting: log in through the proxy and look at `ip_address` of the latest `LOGIN` row in `AZS.AUDIT_LOG`;
   it must be the client's address, and a request that sets its own `X-Forwarded-For` straight at the application must not
   change it.
+
+## Issuance fee (D68)
+
+The customer's «شرایط و ضوابط» states the issuance fee from `azs.request.issuance-fee`, in whole rials. The value in git is
+a placeholder: set the bank's real amount in the public server's configuration file. It must be positive, or the
+application does not start.
+
+```
+azs.request.issuance-fee=1000000
+```

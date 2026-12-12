@@ -119,7 +119,7 @@
               <section class="surface details__card" aria-labelledby="customer-terms">
                 <h3 id="customer-terms" class="section-title">شرایط و ضوابط</h3>
                 <ul class="stack">
-                  @for (paragraph of terms; track $index) {
+                  @for (paragraph of terms(); track $index) {
                     <li>{{ paragraph }}</li>
                   }
                 </ul>

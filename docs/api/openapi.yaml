@@ -159,6 +159,21 @@ paths:
               schema: { $ref: "#/components/schemas/InquiryRun" }
         "404": { $ref: "#/components/responses/Problem" }
         "409": { $ref: "#/components/responses/Problem" }
+  /customer/terms:
+    get:
+      tags: [customer]
+      summary: "What «شرایط و ضوابط» shows: the issuance fee (D68)"
+      description: The issuance fee in whole rials, from the setting `azs.request.issuance-fee` (SRS UC-AZS-9, step 5).
+      responses:
+        "200":
+          description: The terms.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [issuanceFee]
+                properties:
+                  issuanceFee: { type: integer, format: int64, description: Whole rials }
   /customer/requests/{requestId}/inquiries/latest:
     get:
       tags: [customer]
