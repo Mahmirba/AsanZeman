@@ -28,13 +28,13 @@
     [selectable]="false"
     [exportable]="false"
     [rowActions]="rowActions"
-    [showTotalCount]="true"
+    [showTotalCount]="false"
     (applyFilters)="apply()"
     (resetFilters)="reset()"
   >
     <div sbuiMyGridFilters class="stack">
       <div class="field-grid">
-        <sbui-form-field controlId="cf-status" label="وضعیت">
+        <sbui-form-field class="field-grid__wide" controlId="cf-status" label="وضعیت">
           <sbui-multiselect id="cf-status" label="وضعیت" [hideLabel]="true" placeholder="همهٔ وضعیت‌ها" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="statusOptions" [ngModel]="draft().status" (ngModelChange)="setFilter('status', $event)" />
         </sbui-form-field>
         <sbui-form-field controlId="cf-tracking" label="کد رهگیری">
