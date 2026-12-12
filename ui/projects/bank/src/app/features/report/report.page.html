@@ -19,7 +19,7 @@
     [exportable]="true"
     [csvExport]="csvExport"
     [rowActions]="rowActions"
-    [showTotalCount]="true"
+    [showTotalCount]="false"
     (applyFilters)="apply()"
     (resetFilters)="reset()"
   >
@@ -28,7 +28,7 @@
         <sbui-form-field controlId="flt-type" label="نوع درخواست">
           <sbui-multiselect id="flt-type" label="نوع درخواست" [hideLabel]="true" placeholder="صدور و ابطال" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="typeOptions" [ngModel]="draft().type" (ngModelChange)="setFilter('type', $event)" />
         </sbui-form-field>
-        <sbui-form-field controlId="flt-status" label="وضعیت">
+        <sbui-form-field class="field-grid__wide" controlId="flt-status" label="وضعیت">
           <sbui-multiselect id="flt-status" label="وضعیت" [hideLabel]="true" placeholder="همهٔ وضعیت‌ها" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="statusOptions" [ngModel]="draft().status" (ngModelChange)="setFilter('status', $event)" />
         </sbui-form-field>
         <sbui-form-field controlId="flt-agency" label="آژانس هواپیمایی">

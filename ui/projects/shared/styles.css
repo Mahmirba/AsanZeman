@@ -295,6 +295,13 @@ main {
   align-items: start;
 }
 
+/* A field twice as wide as the others (the status multiselect); one column on a narrow screen. */
+@media (min-width: 40rem) {
+  .field-grid__wide {
+    grid-column: span 2;
+  }
+}
+
 .problem {
   margin: 0;
   color: var(--sbui-text-danger);
