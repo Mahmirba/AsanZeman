@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePickerComponent, FormFieldComponent, InputComponent, SelectComponent, type SelectOption } from '@sbui/forms';
+import { DatePickerComponent, FormFieldComponent, InputComponent, MultiselectComponent, SelectComponent, type SelectOption } from '@sbui/forms';
 import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
 import { MyGridComponent } from '@sbui/patterns';
 import type { MyGridColumn, MyGridCsvExportSettings, MyGridDataSource, MyGridLabels, MyGridRowAction } from '@sbui/patterns';
@@ -9,9 +9,12 @@ import { map } from 'rxjs';
 import {
   AgencyRequestFilters,
   AgencyRequestsApi,
+  RequestStatus,
   RequestSummary,
+  allStatuses,
   emptyFilters,
   filterError,
+  statusOptions,
 } from '../../api/agency-requests.api';
 import { formatRials } from '@asanzeman/shared/amount';
 import { pickedDay } from '@asanzeman/shared/day';
@@ -96,6 +99,7 @@ export const gridLabels: Partial<MyGridLabels> = {
     PageHeaderComponent,
     FormFieldComponent,
     InputComponent,
+    MultiselectComponent,
     SelectComponent,
     DatePickerComponent,
     RequestDetailsDialog,
@@ -112,6 +116,8 @@ export class RequestsPage {
   readonly columns = requestColumns;
   readonly labels = gridLabels;
   readonly typeOptions = typeOptions;
+  /** The status search (D70): any of the nine statuses; none picked means all. */
+  readonly statusOptions = statusOptions(allStatuses);
   readonly breadcrumbs = breadcrumbs;
   readonly rowId = (row: RequestSummary): string => row.id ?? '';
 
@@ -127,8 +133,8 @@ export class RequestsPage {
   ];
 
   /** What the user is typing, and what the grid is actually showing. */
-  readonly draft = signal<AgencyRequestFilters>({ ...emptyFilters });
-  readonly applied = signal<AgencyRequestFilters>({ ...emptyFilters });
+  readonly draft = signal<AgencyRequestFilters>({ ...emptyFilters, status: [] });
+  readonly applied = signal<AgencyRequestFilters>({ ...emptyFilters, status: [] });
   readonly filterProblem = signal('');
   readonly exportProblem = signal('');
   readonly exporting = signal(false);
@@ -151,6 +157,10 @@ export class RequestsPage {
     this.setFilter(key, pickedDay(value));
   }
 
+  setStatuses(value: unknown): void {
+    this.draft.update((draft) => ({ ...draft, status: Array.isArray(value) ? (value as RequestStatus[]) : [] }));
+  }
+
   /** One filter field changed; the empty value of a cleared control is stored as ''. */
   setFilter<K extends keyof AgencyRequestFilters>(key: K, value: AgencyRequestFilters[K] | null | undefined): void {
     this.draft.update((draft) => ({ ...draft, [key]: value ?? '' }));
@@ -164,8 +174,8 @@ export class RequestsPage {
 
   reset(): void {
     this.filterProblem.set('');
-    this.draft.set({ ...emptyFilters });
-    this.applied.set({ ...emptyFilters });
+    this.draft.set({ ...emptyFilters, status: [] });
+    this.applied.set({ ...emptyFilters, status: [] });
   }
 
   closeDetails(): void {

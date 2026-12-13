@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { AgencyRequestDetailsApi, AgencyRequestsApi, emptyFilters, filterError, toParams } from './agency-requests.api';
+import { AgencyRequestDetailsApi, AgencyRequestsApi, allStatuses, emptyFilters, filterError, statusOptions, statusesWithin, toParams } from './agency-requests.api';
 
 describe('toParams', () => {
   it('drops blank filters and keeps only the paging', () => {
@@ -36,6 +36,26 @@ describe('toParams', () => {
 });
 
 describe('filterError', () => {  it('is null for empty filters, a single bound and a forward range', () => {    expect(filterError(emptyFilters)).toBeNull();    expect(filterError({ ...emptyFilters, registeredFrom: '2026-11-01' })).toBeNull();    expect(filterError({ ...emptyFilters, registeredFrom: '2026-11-01', registeredTo: '2026-11-01' })).toBeNull();    expect(filterError({ ...emptyFilters, registeredFrom: '2026-11-01', registeredTo: '2026-12-01' })).toBeNull();  });  it('names a backwards range in Persian', () => {    expect(filterError({ ...emptyFilters, registeredFrom: '2026-12-01', registeredTo: '2026-11-01' })).toContain('تاریخ');  });});describe('toParams dates', () => {  it('writes both bounds as Jalali days and ignores anything that is not a picker day', () => {    const params = toParams({ ...emptyFilters, registeredFrom: '2026-11-29', registeredTo: 'soon' });    expect(params.get('registeredFrom')).toBe('1405/09/08');    expect(params.has('registeredTo')).toBe(false);  });});
+
+describe('status filter (D70)', () => {
+  const page = ['UNDER_ACTION', 'ISSUED'] as const;
+
+  it('labels the options as the server labels the statuses', () => {
+    expect(allStatuses).toHaveLength(9);
+    expect(statusOptions(page)).toEqual([
+      { label: 'در حال اقدام', value: 'UNDER_ACTION' },
+      { label: 'ضمانت‌نامه صادر شده', value: 'ISSUED' },
+    ]);
+  });
+
+  it('never asks for a status outside the page; none picked means all of them', () => {
+    expect(statusesWithin(page, ['CANCELLED', 'ISSUED'])).toEqual(['ISSUED']);
+    expect(statusesWithin(page, ['CANCELLED'])).toEqual(page);
+    expect(statusesWithin(page, 'ISSUED')).toEqual(['ISSUED']);
+    expect(statusesWithin(page, undefined)).toEqual(page);
+    expect(statusesWithin(page, '')).toEqual(page);
+  });
+});
 
 describe('AgencyRequestsApi', () => {
   function setup() {

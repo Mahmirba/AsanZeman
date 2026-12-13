@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import { AgencyRequestDetailsApi, AgencyRequestFilters, AgencyRequestsApi, RequestSummary, emptyFilters } from '../../../api/agency-requests.api';
-import { RevocationPage, revocationQuestion, statusesToList } from './revocation.page';
+import { RevocationPage, revocationQuestion } from './revocation.page';
 
 const inAction: RequestSummary = { id: 'r4', trackingCode: 'T-4', type: 'ISSUANCE', status: 'UNDER_ACTION' };
 const issued: RequestSummary = { id: 'r1', trackingCode: 'T-1', type: 'ISSUANCE', status: 'ISSUED' };
@@ -38,13 +38,6 @@ describe('RevocationPage (UC-AZS-11, D69)', () => {
     expect(sent[1].status).toEqual(['ISSUED']);
     expect(page.columns.some((c) => c.id === 'type')).toBe(false);
     expect(page.statusOptions.map((o) => o.value)).toEqual(ALL);
-  });
-
-  it('never asks for a status outside the page', () => {
-    expect(statusesToList(['CANCELLED', 'ISSUED'])).toEqual(['ISSUED']);
-    expect(statusesToList(['CANCELLED'])).toEqual(ALL);
-    expect(statusesToList('REVOKED')).toEqual(['REVOKED']);
-    expect(statusesToList(undefined)).toEqual(ALL);
   });
 
   it('offers «ثبت درخواست ابطال» in action or issued, and the details on every row', () => {

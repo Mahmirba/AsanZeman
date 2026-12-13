@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePickerComponent, FormFieldComponent, InputComponent } from '@sbui/forms';
+import { DatePickerComponent, FormFieldComponent, InputComponent, MultiselectComponent } from '@sbui/forms';
 import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
 import { MyGridComponent } from '@sbui/patterns';
 import type { MyGridDataSource, MyGridRowAction, MyGridToolbarAction } from '@sbui/patterns';
@@ -16,6 +16,8 @@ import {
   RequestSummary,
   emptyFilters,
   filterError,
+  statusOptions,
+  statusesWithin,
 } from '../../../api/agency-requests.api';
 import { RequestDetailsDialog } from '../details/request-details.dialog';
 import { actionTexts, requestAction } from '../details/request-details.model';
@@ -45,7 +47,7 @@ export const issuanceStatuses: readonly RequestStatus[] = [
 @Component({
   selector: 'app-issuance-page',
   standalone: true,
-  imports: [AlertComponent, ConfirmDialogComponent, DatePickerComponent, FormFieldComponent, FormsModule, InputComponent, MyGridComponent, PageHeaderComponent, RegisterRequestDialog, RequestDetailsDialog],
+  imports: [AlertComponent, ConfirmDialogComponent, DatePickerComponent, FormFieldComponent, FormsModule, InputComponent, MultiselectComponent, MyGridComponent, PageHeaderComponent, RegisterRequestDialog, RequestDetailsDialog],
   templateUrl: './issuance.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -57,10 +59,12 @@ export class IssuancePage {
   readonly columns = requestColumns.filter((c) => c.id !== 'type');
   readonly labels = { ...gridLabels, emptyDescription: 'هنوز درخواست صدوری برای این آژانس ثبت نشده است.' };
   readonly breadcrumbs = breadcrumbs;
+  /** The status search (D70): one or more of the page's statuses. */
+  readonly statusOptions = statusOptions(issuanceStatuses);
   readonly rowId = (row: RequestSummary): string => row.id ?? '';
 
-  readonly draft = signal<AgencyRequestFilters>({ ...emptyFilters });
-  readonly applied = signal<AgencyRequestFilters>({ ...emptyFilters });
+  readonly draft = signal<AgencyRequestFilters>({ ...emptyFilters, status: [] });
+  readonly applied = signal<AgencyRequestFilters>({ ...emptyFilters, status: [] });
   readonly filterProblem = signal('');
   readonly registerOpen = signal(false);
   readonly detailsId = signal<string | null>(null);
@@ -97,11 +101,15 @@ export class IssuancePage {
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.list
-      .list({ ...query.filters, type: 'ISSUANCE', status: issuanceStatuses }, query.page, query.pageSize)
+      .list({ ...query.filters, type: 'ISSUANCE', status: statusesWithin(issuanceStatuses, query.filters.status) }, query.page, query.pageSize)
       .pipe(map((page) => ({ rows: page.items ?? [], total: page.total ?? 0 })));
 
   setDate(key: 'registeredFrom' | 'registeredTo', value: unknown): void {
     this.setFilter(key, pickedDay(value));
+  }
+
+  setStatuses(value: unknown): void {
+    this.draft.update((draft) => ({ ...draft, status: Array.isArray(value) ? (value as RequestStatus[]) : [] }));
   }
 
   setFilter<K extends keyof AgencyRequestFilters>(key: K, value: AgencyRequestFilters[K] | null | undefined): void {
@@ -116,8 +124,8 @@ export class IssuancePage {
 
   reset(): void {
     this.filterProblem.set('');
-    this.draft.set({ ...emptyFilters });
-    this.applied.set({ ...emptyFilters });
+    this.draft.set({ ...emptyFilters, status: [] });
+    this.applied.set({ ...emptyFilters, status: [] });
   }
 
   ask(row: RequestSummary): void {
