@@ -32,6 +32,9 @@
   >
     <div sbuiMyGridFilters class="stack">
       <div class="field-grid">
+        <sbui-form-field class="field-grid__wide" controlId="is-status" label="وضعیت">
+          <sbui-multiselect id="is-status" label="وضعیت" [hideLabel]="true" placeholder="همهٔ وضعیت‌ها" searchLabel="جستجو" emptyLabel="موردی نیست" clearLabel="پاک کردن" selectAllLabel="انتخاب همه" selectVisibleLabel="انتخاب موارد نمایش‌داده‌شده" removeLabel="حذف" selectedLabel="انتخاب شده" [options]="statusOptions" [ngModel]="draft().status" (ngModelChange)="setStatuses($event)" />
+        </sbui-form-field>
         <sbui-form-field controlId="is-tracking" label="کد رهگیری">
           <sbui-input id="is-tracking" autocomplete="off" [ngModel]="draft().trackingCode" (ngModelChange)="setFilter('trackingCode', $event)" />
         </sbui-form-field>

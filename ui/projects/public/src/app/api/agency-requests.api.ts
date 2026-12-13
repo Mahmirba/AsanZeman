@@ -5,6 +5,7 @@ import { API_URL } from '../features/authentication/current-user.store';
 import { pickedDay } from '@asanzeman/shared/day';
 import { isoToJalali, normalizeDigits } from '@asanzeman/shared/jalali';
 import type { components } from '@asanzeman/shared/api/schema';
+import type { MultiselectOption } from '@sbui/forms';
 
 export type RequestSummary = components['schemas']['RequestSummary'];
 export type RequestPage = components['schemas']['RequestPage'];
@@ -22,6 +23,32 @@ export interface AgencyRequestFilters extends Record<string, string | readonly s
   registeredTo: string;
   /** The statuses to show, or '' for all; the revocation page asks for the issued guarantees (D64, D65). */
   status?: '' | RequestStatus | readonly RequestStatus[];
+}
+
+/** Every status, labelled as the server labels it (messages_fa), in the order a request moves through them. */
+export const statusLabels: Readonly<Record<RequestStatus, string>> = {
+  REGISTERED_AT_AGENCY: 'ثبت درخواست در پنل آژانس',
+  PENDING_BRANCH_REVIEW: 'در انتظار بررسی شعبه',
+  UNDER_ACTION: 'در حال اقدام',
+  ISSUED: 'ضمانت‌نامه صادر شده',
+  REVOCATION_PENDING: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه',
+  REJECTED: 'رد شده',
+  CANCELLED: 'لغو شده',
+  REVOKED: 'ابطال شده',
+  COMPLETED: 'تکمیل شده',
+};
+
+export const allStatuses = Object.keys(statusLabels) as readonly RequestStatus[];
+
+/** The status filter's options (D70): the statuses a page lists. */
+export function statusOptions(statuses: readonly RequestStatus[]): readonly MultiselectOption[] {
+  return statuses.map((value) => ({ label: statusLabels[value], value }));
+}
+
+/** The statuses to ask for: the ones picked, never one outside the page; none picked means all of the page's. */
+export function statusesWithin(allowed: readonly RequestStatus[], picked: AgencyRequestFilters['status']): readonly RequestStatus[] {
+  const chosen = (typeof picked === 'string' ? [picked] : (picked ?? [])).filter((s): s is RequestStatus => allowed.includes(s as RequestStatus));
+  return chosen.length ? chosen : allowed;
 }
 
 export const emptyFilters: AgencyRequestFilters = {

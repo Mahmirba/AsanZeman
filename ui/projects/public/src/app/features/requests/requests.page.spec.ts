@@ -47,7 +47,19 @@ describe('RequestsPage', () => {
     page.draft.set({ ...emptyFilters, registeredFrom: '2026-12-01', registeredTo: '2026-11-01' });
     page.apply();
     expect(page.filterProblem()).toContain('تاریخ');
-    expect(page.applied()).toEqual(emptyFilters);
+    expect(page.applied()).toEqual({ ...emptyFilters, status: [] });
+  });
+
+  it('filters by any of the nine statuses (D70)', () => {
+    const page = setup({});
+    expect(page.statusOptions.map((o) => o.value)).toEqual([
+      'REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW', 'UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REJECTED', 'CANCELLED', 'REVOKED', 'COMPLETED',
+    ]);
+    page.setStatuses(['ISSUED', 'COMPLETED']);
+    page.apply();
+    expect(page.applied().status).toEqual(['ISSUED', 'COMPLETED']);
+    page.setStatuses(null);
+    expect(page.draft().status).toEqual([]);
   });
 
   it('stores a changed filter field, and an empty value as blank', () => {
@@ -105,8 +117,8 @@ describe('RequestsPage', () => {
     page.draft.set({ ...emptyFilters, registeredFrom: '2026-12-01', registeredTo: '2026-11-01' });
     page.apply();
     page.reset();
-    expect(page.draft()).toEqual(emptyFilters);
-    expect(page.applied()).toEqual(emptyFilters);
+    expect(page.draft()).toEqual({ ...emptyFilters, status: [] });
+    expect(page.applied()).toEqual({ ...emptyFilters, status: [] });
     expect(page.filterProblem()).toBe('');
   });
 
