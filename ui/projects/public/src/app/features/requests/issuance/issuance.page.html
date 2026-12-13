@@ -1,7 +1,7 @@
 <main class="page">
   <sbui-page-header
     title="ثبت درخواست صدور ضمانت‌نامه بازگشت از سفر"
-    description="درخواست‌های صدور آژانس؛ برای درخواست تازه «ثبت درخواست جدید» را بزنید. تا شعبه روی درخواست اقدام نکرده، انصراف و پس از آن ابطال ثبت می‌شود."
+    description="درخواست‌های صدور آژانس؛ برای درخواست تازه «ثبت درخواست جدید» را بزنید. تا شعبه روی درخواست اقدام نکرده، انصراف ثبت می‌شود؛ ابطال ضمانت‌نامه در صفحهٔ «ثبت درخواست ابطال» است."
     ariaLabel="مسیر صفحه"
     [items]="breadcrumbs"
   />
@@ -60,9 +60,9 @@
   @if (asking()) {
     <sbui-confirm-dialog
       [open]="true"
-      [title]="confirmTitle()"
-      [description]="question()"
-      [confirmLabel]="confirmLabel()"
+      [title]="cancelTexts.title"
+      [description]="cancelTexts.description"
+      [confirmLabel]="cancelTexts.confirm"
       cancelLabel="خیر"
       [busy]="working()"
       (confirmed)="confirm()"

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePickerComponent, FormFieldComponent, InputComponent } from '@sbui/forms';
 import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
@@ -12,7 +12,6 @@ import {
   AgencyRequestDetailsApi,
   AgencyRequestFilters,
   AgencyRequestsApi,
-  CancelResult,
   RequestStatus,
   RequestSummary,
   emptyFilters,
@@ -26,8 +25,8 @@ import { gridLabels, requestColumns } from '../requests.page';
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'ثبت درخواست صدور ضمانت‌نامه' }];
 
 /**
- * The page's rows: every status but «در انتظار بررسی درخواست ابطال ضمانت‌نامه». A request waiting for its revocation
- * is followed through that revocation, on «ثبت درخواست ابطال» (D66).
+ * The page's rows: every status but «در انتظار بررسی درخواست ابطال ضمانت‌نامه» (D66) and «لغو شده» (D69). A guarantee
+ * waiting for its revocation is followed on «ثبت درخواست ابطال»; a withdrawn request is in «پیگیری درخواست‌ها».
  */
 export const issuanceStatuses: readonly RequestStatus[] = [
   'REGISTERED_AT_AGENCY',
@@ -35,33 +34,13 @@ export const issuanceStatuses: readonly RequestStatus[] = [
   'UNDER_ACTION',
   'ISSUED',
   'REJECTED',
-  'CANCELLED',
   'REVOKED',
 ];
 
-/** The SRS question before «تایید و ارسال» of a revocation (UC-AZS-11, step 4). */
-export function revocationQuestion(row: RequestSummary): string {
-  return `آیا از ثبت درخواست ابطال ضمانت‌نامه به شماره ${row.trackingCode ?? ''} اطمینان دارید؟ پس از تایید، درخواست برای شعبهٔ مربوطه ارسال خواهد شد.`;
-}
-
-/** What happened, as the agency should read it. */
-export function outcomeText(result: CancelResult, row: RequestSummary): string {
-  return result.outcome === 'CANCELLED'
-    ? `درخواست ${row.trackingCode ?? ''} لغو شد و پیامک آن برای مشتری ارسال شد.`
-    : `درخواست ابطال ${row.trackingCode ?? ''} ثبت شد و در انتظار بررسی شعبه است.`;
-}
-
-/** The confirmation before the agency's action on a row: the SRS question for a revocation. */
-export interface AskedAction {
-  readonly row: RequestSummary;
-  readonly action: 'cancel' | 'revoke';
-}
-
 /**
- * «ثبت درخواست صدور ضمانت‌نامه» (SRS UC-AZS-8, UC-AZS-11): the agency's issuance requests. «ثبت درخواست جدید» opens the
- * registration form. Each row has the agency's one action (D66): «ثبت درخواست انصراف» until a branch user takes the
- * request, «ثبت درخواست ابطال» once one is working on it or it is issued; and «مشاهده جزئیات». The server decides
- * again under its row lock.
+ * «ثبت درخواست صدور ضمانت‌نامه» (SRS UC-AZS-8): the agency's issuance requests. «ثبت درخواست جدید» opens the
+ * registration form. Each row has «ثبت درخواست انصراف» until a branch user takes the request (D66), and «مشاهده جزئیات».
+ * A revocation is asked for on «ثبت درخواست ابطال» (D69). The server decides again under its row lock.
  */
 @Component({
   selector: 'app-issuance-page',
@@ -85,18 +64,9 @@ export class IssuancePage {
   readonly filterProblem = signal('');
   readonly registerOpen = signal(false);
   readonly detailsId = signal<string | null>(null);
-  /** The row and action waiting for confirmation. */
-  readonly asking = signal<AskedAction | null>(null);
-  readonly confirmTitle = computed(() => {
-    const asked = this.asking();
-    return asked ? actionTexts[asked.action].title : '';
-  });
-  readonly question = computed(() => {
-    const asked = this.asking();
-    if (!asked) return '';
-    return asked.action === 'revoke' ? revocationQuestion(asked.row) : actionTexts.cancel.description;
-  });
-  readonly confirmLabel = computed(() => (this.asking()?.action === 'revoke' ? 'تایید و ارسال' : actionTexts.cancel.confirm));
+  /** The request waiting for the withdrawal's confirmation. */
+  readonly asking = signal<RequestSummary | null>(null);
+  readonly cancelTexts = actionTexts.cancel;
   readonly working = signal(false);
   readonly done = signal('');
   readonly problem = signal('');
@@ -113,16 +83,7 @@ export class IssuancePage {
       variant: 'ghost',
       visible: (row) => requestAction(row) === 'cancel',
       ariaLabel: (row) => `${actionTexts.cancel.button} برای ${row.trackingCode ?? ''}`,
-      handler: (row) => this.ask(row, 'cancel'),
-    },
-    {
-      id: 'revoke',
-      label: actionTexts.revoke.button,
-      icon: 'refresh',
-      variant: 'ghost',
-      visible: (row) => requestAction(row) === 'revoke',
-      ariaLabel: (row) => `${actionTexts.revoke.button} برای ${row.trackingCode ?? ''}`,
-      handler: (row) => this.ask(row, 'revoke'),
+      handler: (row) => this.ask(row),
     },
     {
       id: 'view',
@@ -159,10 +120,10 @@ export class IssuancePage {
     this.applied.set({ ...emptyFilters });
   }
 
-  ask(row: RequestSummary, action: 'cancel' | 'revoke'): void {
+  ask(row: RequestSummary): void {
     this.done.set('');
     this.problem.set('');
-    this.asking.set({ row, action });
+    this.asking.set(row);
   }
 
   /** «خیر»: nothing happens. */
@@ -170,17 +131,16 @@ export class IssuancePage {
     if (!this.working()) this.asking.set(null);
   }
 
-  /** «تایید و ارسال» / «ثبت درخواست انصراف». */
+  /** «ثبت درخواست انصراف». */
   confirm(): void {
-    const asked = this.asking();
-    if (!asked?.row.id || this.working()) return;
-    const { row } = asked;
+    const row = this.asking();
+    if (!row?.id || this.working()) return;
     this.working.set(true);
-    this.details.cancel(asked.row.id).subscribe({
-      next: (result) => {
+    this.details.cancel(row.id).subscribe({
+      next: () => {
         this.working.set(false);
         this.asking.set(null);
-        this.done.set(outcomeText(result, row));
+        this.done.set(`درخواست ${row.trackingCode ?? ''} لغو شد و پیامک آن برای مشتری ارسال شد.`);
         this.grid()?.reload();
       },
       error: (error: unknown) => {
@@ -204,7 +164,7 @@ export class IssuancePage {
     this.detailsId.set(id);
   }
 
-  /** A request was registered, cancelled or revoked in a dialog: show the current state in the list. */
+  /** A request was registered or withdrawn in a dialog: show the current state in the list. */
   changed(): void {
     this.grid()?.reload();
   }
