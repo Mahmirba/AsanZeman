@@ -27,16 +27,12 @@ import { gridLabels, requestColumns } from '../requests.page';
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'ثبت درخواست صدور ضمانت‌نامه' }];
 
 /**
- * The page's rows: every status but «در انتظار بررسی درخواست ابطال ضمانت‌نامه» (D66) and «لغو شده» (D69). A guarantee
- * waiting for its revocation is followed on «ثبت درخواست ابطال»; a withdrawn request is in «پیگیری درخواست‌ها».
+ * The page's rows (D71): the requests no branch user has taken yet, the ones the agency may still withdraw. Once taken
+ * they are followed on «ثبت درخواست ابطال»; rejected and withdrawn ones are in «پیگیری درخواست‌ها».
  */
 export const issuanceStatuses: readonly RequestStatus[] = [
   'REGISTERED_AT_AGENCY',
   'PENDING_BRANCH_REVIEW',
-  'UNDER_ACTION',
-  'ISSUED',
-  'REJECTED',
-  'REVOKED',
 ];
 
 /**

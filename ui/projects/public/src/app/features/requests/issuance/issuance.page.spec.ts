@@ -26,23 +26,23 @@ function setup(cancel: (id: string) => unknown = () => of({ requestId: 'r2', out
 
 const action = (page: IssuancePage, id: string) => page.rowActions.find((a) => a.id === id)!;
 
-describe('IssuancePage (UC-AZS-8, D66, D69)', () => {
-  it('lists issuance requests, leaving out withdrawn ones and those waiting for their revocation', async () => {
+describe('IssuancePage (UC-AZS-8, D66, D69, D71)', () => {
+  it('lists the issuance requests no branch user has taken yet', async () => {
     const { page, sent } = setup();
     const result = await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: { ...emptyFilters, type: 'REVOCATION' } }));
     expect(result.rows).toEqual([issued]);
     expect(sent[0].type).toBe('ISSUANCE');
-    expect(sent[0].status).toEqual(['REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW', 'UNDER_ACTION', 'ISSUED', 'REJECTED', 'REVOKED']);
+    expect(sent[0].status).toEqual(['REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW']);
     expect(page.columns.some((c) => c.id === 'type')).toBe(false);
   });
 
   it('filters by the page statuses only (D70)', async () => {
     const { page, sent } = setup();
-    expect(page.statusOptions.map((o) => o.value)).toEqual(['REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW', 'UNDER_ACTION', 'ISSUED', 'REJECTED', 'REVOKED']);
-    page.setStatuses(['REJECTED', 'CANCELLED']);
+    expect(page.statusOptions.map((o) => o.value)).toEqual(['REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW']);
+    page.setStatuses(['PENDING_BRANCH_REVIEW', 'ISSUED']);
     page.apply();
     await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: page.applied() }));
-    expect(sent[0].status).toEqual(['REJECTED']);
+    expect(sent[0].status).toEqual(['PENDING_BRANCH_REVIEW']);
     page.setStatuses('ISSUED');
     expect(page.draft().status).toEqual([]);
   });
