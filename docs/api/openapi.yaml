@@ -1030,6 +1030,7 @@ components:
         message: { type: string, description: The Persian text to show for a REJECT or a BLOCKED run }
         startedAtJalali: { type: string, description: "When the run started: Jalali yyyy/MM/dd HH:mm:ss, Tehran time" }
         finishedAtJalali: { type: string, description: "When it finished, same format; absent while it runs" }
+        retryInSeconds: { type: integer, format: int64, minimum: 0, description: "After a BLOCKED run: seconds left before another run may start, 0 when it may start now; absent otherwise" }
         inquiries:
           type: array
           items:

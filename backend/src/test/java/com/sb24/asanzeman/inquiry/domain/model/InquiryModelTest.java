@@ -86,6 +86,7 @@ class InquiryModelTest {
         outcomes.clear();
 
         assertThat(view.outcomes()).hasSize(1);
+        assertThat(view.retryInSeconds()).isNull();
     }
 
     @Test
