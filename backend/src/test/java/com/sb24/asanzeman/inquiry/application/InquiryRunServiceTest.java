@@ -161,6 +161,22 @@ class InquiryRunServiceTest {
     }
 
     @Test
+    void aRunSaysHowLongTheCustomerStillWaitsOnlyWhenItBlocked() {
+        var blockedLately = finished(Decision.BLOCKED, NOW.minusSeconds(20));
+        var blockedLongAgo = finished(Decision.BLOCKED, NOW.minusSeconds(60));
+        var passed = finished(Decision.PROCEED, NOW);
+        var running = InquiryRun.started(UUID.randomUUID(), REQUEST, NOW);
+        for (InquiryRun run : List.of(blockedLately, blockedLongAgo, passed, running)) {
+            when(runs.find(REQUEST, run.id())).thenReturn(Optional.of(run));
+        }
+
+        assertThat(service.get(REQUEST, blockedLately.id()).retryInSeconds()).isEqualTo(41L);
+        assertThat(service.get(REQUEST, blockedLongAgo.id()).retryInSeconds()).isZero();
+        assertThat(service.get(REQUEST, passed.id()).retryInSeconds()).isNull();
+        assertThat(service.get(REQUEST, running.id()).retryInSeconds()).isNull();
+    }
+
+    @Test
     void afterTheCooldownARetryStarts() {
         startAllowed();
         when(runs.findLatest(REQUEST)).thenReturn(Optional.of(finished(Decision.BLOCKED, NOW.minusSeconds(60))));

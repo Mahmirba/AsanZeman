@@ -91,6 +91,7 @@ class CustomerInquiryControllerTest {
 
         mvc.perform(get("/api/customer/requests/" + REQUEST + "/inquiries/" + done.id()))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.retryInSeconds").doesNotExist())
                 .andExpect(jsonPath("$.status").value("FINISHED"))
                 .andExpect(jsonPath("$.decision").value("PROCEED"))
                 .andExpect(jsonPath("$.message").doesNotExist())
@@ -119,6 +120,15 @@ class CustomerInquiryControllerTest {
 
         mvc.perform(get("/api/customer/requests/" + REQUEST + "/inquiries/" + done.id()))
                 .andExpect(jsonPath("$.message").doesNotExist());
+    }
+
+    @Test
+    void aBlockedRunSaysHowLongTheCustomerStillWaits() throws Exception {
+        var done = run(RunStatus.FINISHED, Decision.BLOCKED);
+        when(inquiries.get(CUSTOMER, REQUEST, done.id())).thenReturn(new InquiryRunView(done, List.of(), 42L));
+
+        mvc.perform(get("/api/customer/requests/" + REQUEST + "/inquiries/" + done.id()))
+                .andExpect(jsonPath("$.retryInSeconds").value(42));
     }
 
     @Test

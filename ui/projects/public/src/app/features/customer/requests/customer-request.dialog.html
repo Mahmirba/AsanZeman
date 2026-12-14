@@ -142,8 +142,8 @@
       @if (state() === 'error') {
         <sbui-button type="button" (click)="load()">تلاش دوباره</sbui-button>
       } @else if (state() === 'ready' && inquirable() && decision() !== 'PROCEED') {
-        <sbui-button type="button" [loading]="running()" [disabled]="running()" (click)="start()">
-          {{ finished() ? 'انجام دوبارهٔ استعلام' : 'شروع استعلام' }}
+        <sbui-button type="button" [loading]="running()" [disabled]="running() || waitSeconds() > 0" (click)="start()">
+          {{ startLabel() }}
         </sbui-button>
       } @else {
         <span></span>

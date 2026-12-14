@@ -3,7 +3,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { FormsModule } from '@angular/forms';
 import { CheckboxComponent } from '@sbui/forms';
 import { AlertComponent, BadgeComponent, ButtonComponent, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
-import { Subscription, switchMap, takeWhile, timer } from 'rxjs';
+import { Subscription, map, switchMap, take, takeWhile, timer } from 'rxjs';
 import { RequestDetails } from '../../../api/agency-requests.api';
 import { CustomerRequestsApi, InquiryRun, SubmitResult } from '../../../api/customer-requests.api';
 import { formatRials } from '@asanzeman/shared/amount';
@@ -89,18 +89,30 @@ export class CustomerRequestDialog {
   readonly finished = computed(() => runIsOver(this.run()));
   readonly message = computed(() => runMessage(this.run()));
   readonly decision = computed(() => this.run()?.decision ?? null);
+  /** Seconds left before a blocked customer may run the inquiries again; the server's count, ticking down here. */
+  readonly waitSeconds = signal(0);
+  readonly startLabel = computed(() => {
+    if (!this.finished()) return 'شروع استعلام';
+    const wait = this.waitSeconds();
+    return wait > 0 ? `انجام دوبارهٔ استعلام (${wait} ثانیه)` : 'انجام دوبارهٔ استعلام';
+  });
   readonly resultTexts = resultTexts;
   readonly resultVariants = resultVariants;
 
   private polling: Subscription | undefined;
+  private countdown: Subscription | undefined;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stopPolling());
+    inject(DestroyRef).onDestroy(() => {
+      this.stopPolling();
+      this.stopCountdown();
+    });
     // Show whichever request the list asks for; a different id starts from scratch.
     effect(() => {
       const id = this.requestId();
       untracked(() => {
         this.stopPolling();
+        this.stopCountdown();
         this.run.set(null);
         this.problem.set('');
         this.starting.set(false);
@@ -138,7 +150,7 @@ export class CustomerRequestDialog {
     this.api.latestInquiryRun(id).subscribe({
       next: (run) => {
         if (run === null || this.requestId() !== id || this.run() !== null || this.starting()) return;
-        this.run.set(run);
+        this.show(run);
         if (!runIsOver(run)) this.poll(id, run.runId);
       },
       error: () => undefined,
@@ -149,17 +161,19 @@ export class CustomerRequestDialog {
     this.api.terms().subscribe({ next: (terms) => this.fee.set(terms.issuanceFee), error: () => undefined });
   }
 
-  /** Start the inquiries (a second start while one runs returns that run, so a double click is harmless). */
+  /**
+   * Start the inquiries (a second start while one runs returns that run, so a double click is harmless). The last
+   * run stays on screen until the new one is there, and stays when the server refuses to start one.
+   */
   start(): void {
     const id = this.requestId();
-    if (id === null || this.running()) return;
+    if (id === null || this.running() || this.waitSeconds() > 0) return;
     this.problem.set('');
-    this.run.set(null);
     this.starting.set(true);
     this.api.startInquiries(id).subscribe({
       next: (run) => {
         this.starting.set(false);
-        this.run.set(run);
+        this.show(run);
         if (runIsOver(run)) this.runEnded(run);
         else this.poll(id, run.runId);
       },
@@ -194,7 +208,7 @@ export class CustomerRequestDialog {
       )
       .subscribe({
         next: (run) => {
-          this.run.set(run);
+          this.show(run);
           if (runIsOver(run)) this.runEnded(run);
         },
         error: (error: unknown) => {
@@ -211,6 +225,28 @@ export class CustomerRequestDialog {
     }
   }
 
+  /** Show a run and, after a blocked one, count down the seconds the server says the customer still waits. */
+  private show(run: InquiryRun): void {
+    this.run.set(run);
+    this.stopCountdown();
+    const wait = Math.max(0, Math.ceil(run.retryInSeconds ?? 0));
+    this.waitSeconds.set(wait);
+    if (wait > 0) {
+      this.countdown = timer(1000, 1000)
+        .pipe(
+          take(wait),
+          map((tick) => wait - tick - 1),
+        )
+        .subscribe((left) => this.waitSeconds.set(left));
+    }
+  }
+
+  private stopCountdown(): void {
+    this.countdown?.unsubscribe();
+    this.countdown = undefined;
+    this.waitSeconds.set(0);
+  }
+
   private stopPolling(): void {
     this.polling?.unsubscribe();
     this.polling = undefined;
@@ -218,6 +254,7 @@ export class CustomerRequestDialog {
 
   close(): void {
     this.stopPolling();
+    this.stopCountdown();
     this.closed.emit();
   }
 }

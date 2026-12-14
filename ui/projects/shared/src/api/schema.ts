@@ -2130,6 +2130,11 @@ export interface components {
             startedAtJalali?: string;
             /** @description When it finished, same format; absent while it runs */
             finishedAtJalali?: string;
+            /**
+             * Format: int64
+             * @description After a BLOCKED run: seconds left before another run may start, 0 when it may start now; absent otherwise
+             */
+            retryInSeconds?: number;
             inquiries: {
                 /** @enum {string} */
                 type: "SABT_AHVAL" | "SHAHKAR" | "SEPAD" | "BLACKLIST" | "SAMA_CHEQUE" | "SAMAT" | "BOARD_RELATION" | "IMPORT_COMMITMENT" | "EXPORT_COMMITMENT";

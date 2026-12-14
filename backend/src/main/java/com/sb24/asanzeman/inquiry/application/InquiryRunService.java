@@ -98,15 +98,23 @@ public class InquiryRunService implements InquiryRunUseCase {
         return runs.findLatest(requestId).map(this::view);
     }
 
-    /** Only a blocked run makes the customer wait; after a pass or a rejection there is nothing to wait for. */
     private void requireCooledDown(InquiryRun latest, Instant now) {
-        if (latest.status() != RunStatus.FINISHED || latest.decision() != InquiryVerdict.Decision.BLOCKED) {
-            return;
+        Long wait = secondsToWait(latest, now);
+        if (wait != null && wait > 0) {
+            throw new InquiryCooldownException(wait);
         }
-        Instant mayRetryAt = latest.finishedAt().plus(settings.retryCooldown());
-        if (mayRetryAt.isAfter(now)) {
-            throw new InquiryCooldownException(Duration.between(now, mayRetryAt).toSeconds() + 1);
+    }
+
+    /**
+     * Only a blocked run makes the customer wait; after a pass or a rejection there is nothing to wait for (null).
+     * Otherwise the whole seconds left of the cooldown, 0 once it is over.
+     */
+    private Long secondsToWait(InquiryRun run, Instant now) {
+        if (run.status() != RunStatus.FINISHED || run.decision() != InquiryVerdict.Decision.BLOCKED) {
+            return null;
         }
+        Instant mayRetryAt = run.finishedAt().plus(settings.retryCooldown());
+        return mayRetryAt.isAfter(now) ? Duration.between(now, mayRetryAt).toSeconds() + 1 : 0L;
     }
 
     private void execute(InquiryRun run, InquiryContext context) {
@@ -133,6 +141,7 @@ public class InquiryRunService implements InquiryRunUseCase {
     }
 
     private InquiryRunView view(InquiryRun run) {
-        return new InquiryRunView(run, run.status() == RunStatus.FINISHED ? runs.results(run.id()) : List.of());
+        return new InquiryRunView(run, run.status() == RunStatus.FINISHED ? runs.results(run.id()) : List.of(),
+                secondsToWait(run, clock.instant()));
     }
 }

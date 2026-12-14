@@ -88,6 +88,48 @@ describe('CustomerRequestDialog', () => {
     expect(dialog.running()).toBe(false);
   });
 
+  it('after a blocked run, counts down the server wait and keeps «انجام دوبارهٔ استعلام» off until it is over', () => {
+    const startInquiries = vi.fn(() => of({ ...finished('BLOCKED'), retryInSeconds: 3 }));
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries });
+    expect(dialog.startLabel()).toBe('شروع استعلام');
+    dialog.start();
+    expect(dialog.waitSeconds()).toBe(3);
+    expect(dialog.startLabel()).toBe('انجام دوبارهٔ استعلام (3 ثانیه)');
+    dialog.start(); // refused here while the wait lasts
+    expect(startInquiries).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1000);
+    expect(dialog.waitSeconds()).toBe(2);
+    vi.advanceTimersByTime(2000);
+    expect(dialog.waitSeconds()).toBe(0);
+    expect(dialog.startLabel()).toBe('انجام دوبارهٔ استعلام');
+    dialog.start();
+    expect(startInquiries).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the last results when a retry is refused', () => {
+    const blocked = { ...finished('BLOCKED'), retryInSeconds: 0 };
+    const refused = new HttpErrorResponse({ status: 429, error: { detail: 'لطفاً 20 ثانیه دیگر مجدداً تلاش کنید.' } });
+    const dialog = setup({
+      details: () => of(details('REGISTERED_AT_AGENCY')),
+      latestInquiryRun: () => of(blocked),
+      startInquiries: () => throwError(() => refused),
+    });
+    expect(dialog.waitSeconds()).toBe(0);
+    dialog.start();
+    expect(dialog.problem()).toBe('لطفاً 20 ثانیه دیگر مجدداً تلاش کنید.');
+    expect(dialog.run()).toEqual(blocked);
+    expect(dialog.rows().find((r) => r.type === 'SHAHKAR')?.result).toBe('PASSED');
+  });
+
+  it('stops the countdown when the dialog closes', () => {
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries: () => of({ ...finished('BLOCKED'), retryInSeconds: 30 }) });
+    dialog.start();
+    dialog.close();
+    expect(dialog.waitSeconds()).toBe(0);
+    vi.advanceTimersByTime(5000);
+    expect(dialog.waitSeconds()).toBe(0);
+  });
+
   it('moves on to the collateral once the inquiries passed, and shows the new status after sending', () => {
     let status = 'REGISTERED_AT_AGENCY';
     const detailsCall = vi.fn(() => of(details(status)));
