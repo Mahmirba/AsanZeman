@@ -236,6 +236,16 @@ main {
   gap: var(--sbui-space-2);
 }
 
+/* The body holds whole sections, cards and form rows: the same 16px rhythm as the field grid, not the header's 8px. */
+.modal-dialog .modal-dialog__body.stack {
+  gap: var(--sbui-space-4);
+}
+
+/* An empty list (no companions yet) takes no row, so it adds no second gap. */
+.modal-dialog__body .stack:empty {
+  display: none;
+}
+
 .modal-dialog__header {
   display: grid;
   gap: var(--sbui-space-4);
