@@ -88,8 +88,8 @@ function T(headers, rows, widths) {
   }), new Paragraph({ spacing: { after: 100 }, children: [] })];
 }
 function IMG(file, caption, maxW = 6.3, maxH = 8.6) {
-  const sizeOf = require('child_process').execSync(`python3 -c "from PIL import Image; im=Image.open('${file}'); print(im.width, im.height)"`).toString().trim().split(' ').map(Number);
-  const [w, h] = sizeOf; const wIn = maxW; let hIn = (h / w) * wIn;
+  const png = fs.readFileSync(file); // width and height are in the IHDR chunk, bytes 16-23
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20); const wIn = maxW; let hIn = (h / w) * wIn;
   let fw = wIn; if (hIn > maxH) { fw = wIn * (maxH / hIn); hIn = maxH; }
   return [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 120, after: 60 }, children: [new ImageRun({ type: 'png', data: fs.readFileSync(file), transformation: { width: Math.round(fw * 96), height: Math.round(hIn * 96) }, altText: { title: caption, description: caption, name: path.basename(file) } })] }),
     new Paragraph({ bidirectional: true, alignment: AlignmentType.CENTER, spacing: { after: 200 }, children: [new TextRun({ text: caption, italics: true, rightToLeft: true, font: FONT, size: 18, color: C.grey })] })];
