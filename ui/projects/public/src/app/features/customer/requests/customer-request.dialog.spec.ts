@@ -154,16 +154,17 @@ describe('CustomerRequestDialog', () => {
       return dialog.openSteps();
     };
     expect(opened()).toEqual(['inquiries']);
-    expect(dialog.inquiriesLabel()).toBe('۲. استعلام‌ها (انجام نشده)');
+    expect(dialog.inquiriesLabel()).toBe('۳. استعلام‌ها (انجام نشده)');
+    expect(dialog.companionsLabel()).toBe('۲. همراهان');
     dialog.start();
     expect(opened()).toEqual(['terms']);
-    expect(dialog.inquiriesLabel()).toBe('۲. استعلام‌ها (انجام شد)');
+    expect(dialog.inquiriesLabel()).toBe('۳. استعلام‌ها (انجام شد)');
     expect(dialog.answered()).toBe(1);
-    expect(dialog.termsLabel()).toBe('۳. شرایط و ضوابط');
+    expect(dialog.termsLabel()).toBe('۴. شرایط و ضوابط');
     dialog.termsTicked.set(true);
     dialog.acceptTerms();
     expect(opened()).toEqual(['collateral']);
-    expect(dialog.termsLabel()).toBe('۳. شرایط و ضوابط (پذیرفته شد)');
+    expect(dialog.termsLabel()).toBe('۴. شرایط و ضوابط (پذیرفته شد)');
     dialog.submitted({ status: 'PENDING_BRANCH_REVIEW', statusLabel: 'در انتظار بررسی شعبه' });
     expect(dialog.continuing()).toBe(false);
     expect(opened()).toEqual(['facts']);
@@ -179,10 +180,15 @@ describe('CustomerRequestDialog', () => {
     for (const [run, state] of states) {
       TestBed.resetTestingModule();
       const dialog = setup({ details: () => of(details('ISSUED')), latestInquiryRun: () => of(run), inquiryRun: () => of(run) });
-      expect(dialog.inquiriesLabel()).toBe(`۲. استعلام‌ها (${state})`);
+      expect(dialog.inquiriesLabel()).toBe(`۳. استعلام‌ها (${state})`);
       expect(dialog.openSteps()).toEqual(['facts']);
       dialog.close();
     }
+  });
+
+  it('counts the companions in their step', () => {
+    const withCompanions = { ...details('ISSUED'), companions: [{ fullName: 'الف', nationalCode: '1' }, { fullName: 'ب', nationalCode: '2' }] } as RequestDetails;
+    expect(setup({ details: () => of(withCompanions) }).companionsLabel()).toBe('۲. همراهان (2 نفر)');
   });
 
   it('shows the latest run in every status, with its date', () => {

@@ -15,8 +15,8 @@ import { canInquire, inquiryRows, resultTexts, resultVariants, runIsOver, runMes
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
-/** The dialog's steps, each a panel of the accordion: facts, inquiries, «شرایط و ضوابط», collateral. */
-export type CustomerStep = 'facts' | 'inquiries' | 'terms' | 'collateral';
+/** The dialog's steps, each a panel of the accordion: facts, companions, inquiries, «شرایط و ضوابط», collateral. */
+export type CustomerStep = 'facts' | 'companions' | 'inquiries' | 'terms' | 'collateral';
 
 /**
  * «شرایط و ضوابط» (SRS UC-AZS-9, step 5), shown after the inquiries and before the deposits. The fee is the server's
@@ -116,6 +116,10 @@ export class CustomerRequestDialog {
     return this.termsAccepted() ? 'collateral' : 'terms';
   });
   readonly openSteps = signal<readonly string[]>(['facts']);
+  readonly companionsLabel = computed(() => {
+    const count = this.companions().length;
+    return count ? `۲. همراهان (${count} نفر)` : '۲. همراهان';
+  });
   readonly inquiriesLabel = computed(() => {
     const state = this.running()
       ? 'در حال انجام'
@@ -126,9 +130,9 @@ export class CustomerRequestDialog {
           : this.decision() === 'BLOCKED' || this.run()?.status === 'STALE'
             ? 'نیاز به تلاش دوباره'
             : 'انجام نشده';
-    return `۲. استعلام‌ها (${state})`;
+    return `۳. استعلام‌ها (${state})`;
   });
-  readonly termsLabel = computed(() => (this.termsAccepted() ? '۳. شرایط و ضوابط (پذیرفته شد)' : '۳. شرایط و ضوابط'));
+  readonly termsLabel = computed(() => (this.termsAccepted() ? '۴. شرایط و ضوابط (پذیرفته شد)' : '۴. شرایط و ضوابط'));
   readonly resultTexts = resultTexts;
   readonly resultVariants = resultVariants;
 

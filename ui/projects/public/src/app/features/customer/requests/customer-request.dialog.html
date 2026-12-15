@@ -51,11 +51,12 @@
                   <div><dt>تاریخ ثبت</dt><dd><bdi>{{ r.registeredAtJalali }}</bdi></dd></div>
                   <div><dt>آژانس</dt><dd>{{ r.agencyName }}</dd></div>
                 </dl>
+              </ng-template>
 
-                <h4 id="customer-companions" class="section-title">همراهان</h4>
+              <ng-template sbuiPanel="companions" [label]="companionsLabel()">
                 @if (companions().length) {
                   <div class="details__table-wrap">
-                    <table class="details__table" aria-labelledby="customer-companions">
+                    <table class="details__table" aria-label="همراهان">
                       <thead>
                         <tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr>
                       </thead>
@@ -134,7 +135,7 @@
                   }
                 </ng-template>
 
-                <ng-template sbuiPanel="collateral" label="۴. انتخاب وثیقه" [disabled]="!passed() || !termsAccepted()">
+                <ng-template sbuiPanel="collateral" label="۵. انتخاب وثیقه" [disabled]="!passed() || !termsAccepted()">
                   @if (passed() && termsAccepted()) {
                     <app-collateral-panel [requestId]="r.id ?? ''" [amount]="r.amount ?? 0" (submitted)="submitted($event)" />
                   }
