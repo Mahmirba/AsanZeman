@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, signal } from '@angular/core';
-import { FormsModule, NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { CheckboxComponent, FormFieldComponent, InputComponent } from '@sbui/forms';
+import { FormFieldComponent, InputComponent } from '@sbui/forms';
 import { ButtonComponent, IconComponent } from '@sbui/ui';
 import { CUSTOMER_HOME_PATH, CurrentUserStore, OtpChallenge, safeReturnUrl } from '../authentication/current-user.store';
 import { loginErrorMessage } from '@asanzeman/shared/auth/login-error';
 import { normalizeDigits } from '@asanzeman/shared/jalali';
+import { nationalCodeValidator } from '../requests/register/registration.model';
 
 export const OTP_LENGTH = 4;
 
@@ -22,13 +23,14 @@ export function countdownText(seconds: number): string {
 }
 
 /**
- * The customer's sign-in (SRS 6.3, D53): step 1 is the user name and password, which sends a code to the mobile the
- * bank holds; step 2 is the code. The session is one 30-minute token with no refresh token (D7).
+ * The customer's sign-in (SRS 6.3, D72): step 1 is the national code, which sends a code to the mobile saved with the
+ * customer's newest request (there is no Yaghut login); step 2 is the code. The session is one 30-minute token with no
+ * refresh token (D7).
  */
 @Component({
   selector: 'app-customer-login-page',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, InputComponent, FormFieldComponent, CheckboxComponent, ButtonComponent, IconComponent],
+  imports: [ReactiveFormsModule, InputComponent, FormFieldComponent, ButtonComponent, IconComponent],
   templateUrl: './customer-login.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -40,7 +42,6 @@ export class CustomerLoginPage {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly systemName = 'آسان ضمان';
-  readonly passwordVisible = signal(false);
   readonly submitting = signal(false);
   readonly errorMessage = signal('');
   /** Set once the code was sent: the page then asks for it. */
@@ -50,8 +51,7 @@ export class CustomerLoginPage {
   readonly remaining = computed(() => countdownText(this.secondsLeft()));
 
   readonly form = this.formBuilder.group({
-    username: ['', [Validators.required, Validators.pattern(/\S/u)]],
-    password: ['', [Validators.required]],
+    nationalCode: ['', [Validators.required, nationalCodeValidator]],
   });
   readonly codeForm = this.formBuilder.group({
     code: ['', [Validators.required, Validators.pattern(new RegExp(`^[0-9۰-۹٠-٩]{${OTP_LENGTH}}$`, 'u'))]],
@@ -63,14 +63,10 @@ export class CustomerLoginPage {
     this.destroyRef.onDestroy(() => this.stopTimer());
   }
 
-  usernameError(): string {
-    const control = this.form.controls.username;
-    return control.touched && control.invalid ? 'نام کاربری را وارد کنید.' : '';
-  }
-
-  passwordError(): string {
-    const control = this.form.controls.password;
-    return control.touched && control.invalid ? 'گذرواژه را وارد کنید.' : '';
+  nationalCodeError(): string {
+    const control = this.form.controls.nationalCode;
+    if (!control.touched || control.valid) return '';
+    return control.hasError('required') ? 'کد ملی را وارد کنید.' : 'کد ملی معتبر نیست.';
   }
 
   codeError(): string {
@@ -78,7 +74,7 @@ export class CustomerLoginPage {
     return control.touched && control.invalid ? `کد ${new Intl.NumberFormat('fa-IR').format(OTP_LENGTH)} رقمی را وارد کنید.` : '';
   }
 
-  /** Step 1: check the password; the backend sends the code. */
+  /** Step 1: the national code; the backend sends the code if an agency has registered a request for it. */
   async submit(): Promise<void> {
     if (this.submitting()) return;
     this.errorMessage.set('');
@@ -88,7 +84,7 @@ export class CustomerLoginPage {
     }
     this.submitting.set(true);
     try {
-      const challenge = await this.auth.startCustomerLogin(this.form.getRawValue());
+      const challenge = await this.auth.startCustomerLogin(normalizeDigits(this.form.controls.nationalCode.value.trim()));
       this.codeForm.reset();
       this.challenge.set(challenge);
       this.startTimer(challenge.expiresInSeconds);
@@ -120,14 +116,12 @@ export class CustomerLoginPage {
     }
   }
 
-  /** Back to step 1 (a new code needs a new sign-in: the password is not kept). */
+  /** Back to step 1 (a new code needs a new sign-in; the national code is kept). */
   restart(): void {
     this.stopTimer();
     this.challenge.set(null);
     this.secondsLeft.set(0);
     this.errorMessage.set('');
-    this.form.controls.password.reset();
-    this.passwordVisible.set(false);
   }
 
   private startTimer(seconds: number): void {

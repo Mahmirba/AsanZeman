@@ -52,7 +52,7 @@ async function pendingRequest() {
     if (made.status === 409) continue; // this customer already has an open request
     if (made.status !== 201) return { code, error: `register ${made.status}` };
     const { id, trackingCode } = made.body;
-    const challenge = (await api('/auth/customer/login', { body: { username: code, password: 'x', arcaptchaToken: 'e2e' } })).body.challengeId;
+    const challenge = (await api('/auth/customer/login', { body: { nationalCode: code, arcaptchaToken: 'e2e' } })).body.challengeId;
     const customer = (await api('/auth/customer/otp/verify', { body: { challengeId: challenge, code: '1234' } })).body.accessToken;
     const run = (await api(`/customer/requests/${id}/inquiries`, { token: customer, method: 'POST' })).body.runId;
     for (let i = 0; i < 15; i++) {

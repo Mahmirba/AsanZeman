@@ -13,16 +13,12 @@
         <div class="sbui-login__heading">
           <span class="sbui-login__welcome">خوش آمدید</span>
           <h2 id="login-title">ورود مشتری</h2>
-          <p id="login-description">با نام کاربری و گذرواژهٔ بانک وارد شوید؛ سپس کدی به موبایل شما پیامک می‌شود.</p>
+          <p id="login-description">کد ملی خود را وارد کنید؛ کد تأیید به شماره موبایلی که آژانس برای درخواست شما ثبت کرده است پیامک می‌شود.</p>
         </div>
         <form class="sbui-login__form" aria-describedby="login-description" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="submitting()" novalidate>
-          <sbui-form-field #usernameField controlId="login-username" label="نام کاربری" [required]="true" [error]="usernameError()">
-            <sbui-input id="login-username" name="username" autocomplete="username" formControlName="username" size="md" [required]="true" [invalid]="!!usernameError()" [ariaDescribedBy]="usernameField.describedById()" />
+          <sbui-form-field #nationalCodeField controlId="login-national-code" label="کد ملی" [required]="true" [error]="nationalCodeError()">
+            <sbui-input id="login-national-code" name="nationalCode" inputmode="numeric" autocomplete="off" [maxlength]="10" formControlName="nationalCode" size="md" [required]="true" [invalid]="!!nationalCodeError()" [ariaDescribedBy]="nationalCodeField.describedById()" />
           </sbui-form-field>
-          <sbui-form-field #passwordField controlId="login-password" label="گذرواژه" [required]="true" [error]="passwordError()">
-            <sbui-input id="login-password" name="password" autocomplete="current-password" [type]="passwordVisible() ? 'text' : 'password'" formControlName="password" size="md" [required]="true" [invalid]="!!passwordError()" [ariaDescribedBy]="passwordField.describedById()" />
-          </sbui-form-field>
-          <sbui-checkbox [ngModel]="passwordVisible()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="passwordVisible.set($event)" ariaLabel="نمایش گذرواژه">نمایش گذرواژه</sbui-checkbox>
           @if (errorMessage()) {
             <p class="sbui-login__error" role="alert">{{ errorMessage() }}</p>
           }

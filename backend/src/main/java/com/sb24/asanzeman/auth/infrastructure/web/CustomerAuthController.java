@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Customer sign-in in two steps, the password and then the SMS code (6.3, D53), in the public part (D59). Kept apart
+ * Customer sign-in in two steps, the national code and then the SMS code (6.3, D72), in the public part (D59). Kept apart
  * from the agency's sign-in, so either can change on its own.
  */
 @PublicApi
@@ -30,7 +30,7 @@ public class CustomerAuthController {
 
     @PostMapping("/login")
     public CustomerChallenge login(@Valid @RequestBody CustomerLoginRequest body) {
-        return customerLogin.login(body.username(), body.password(), body.arcaptchaToken());
+        return customerLogin.login(body.nationalCode(), body.arcaptchaToken());
     }
 
     @PostMapping("/otp/verify")

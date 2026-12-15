@@ -72,7 +72,7 @@ class CustomerCollateralControllerTest {
 
     @Test
     void theDepositsShowTheirPriceClassBalanceAndWhatTheyMayBeUsedFor() throws Exception {
-        when(collateral.deposits(CUSTOMER, SESSION, REQUEST)).thenReturn(List.of(
+        when(collateral.deposits(CUSTOMER, REQUEST)).thenReturn(List.of(
                 new CollateralDeposit("D-1", PriceClass.CHEAP, Rials.of(5_000_000_000L)),
                 new CollateralDeposit("D-3", PriceClass.EXPENSIVE, Rials.of(3_000_000_000L))));
 
@@ -95,7 +95,7 @@ class CustomerCollateralControllerTest {
                 new CollateralAllocation("D-3", CollateralKind.PLEDGE, PriceClass.EXPENSIVE, 80,
                         new BigDecimal("1.05"), Rials.of(800_000_000L), Rials.of(840_000_000L))),
                 Rials.of(200_000_000L), Rials.of(800_000_000L), Rials.of(1_040_000_000L));
-        when(collateral.choose(CUSTOMER, SESSION, REQUEST,
+        when(collateral.choose(CUSTOMER, REQUEST,
                 new ChooseCollateralCommand(20, List.of("D-1"), List.of("D-3")))).thenReturn(plan);
 
         mvc.perform(post(BASE + "/collateral").contentType(MediaType.APPLICATION_JSON)
@@ -119,7 +119,7 @@ class CustomerCollateralControllerTest {
 
     @Test
     void anInvalidChoiceAndAnInsufficientBalanceAre400WithThePersianTexts() throws Exception {
-        when(collateral.choose(any(), any(), any(), any())).thenThrow(new InvalidCollateralException("x"),
+        when(collateral.choose(any(), any(), any())).thenThrow(new InvalidCollateralException("x"),
                 new InsufficientBalanceException());
 
         mvc.perform(post(BASE + "/collateral").contentType(MediaType.APPLICATION_JSON)

@@ -59,16 +59,15 @@ public class CustomerCollateralService implements CustomerCollateralUseCase {
     }
 
     @Override
-    public List<CollateralDeposit> deposits(String nationalCode, UUID sessionId, UUID requestId) {
-        return offered(sessionId, ready(nationalCode, requestId));
+    public List<CollateralDeposit> deposits(String nationalCode, UUID requestId) {
+        return offered(ready(nationalCode, requestId));
     }
 
     @Override
-    public CollateralPlan choose(String nationalCode, UUID sessionId, UUID requestId,
-            ChooseCollateralCommand command) {
+    public CollateralPlan choose(String nationalCode, UUID requestId, ChooseCollateralCommand command) {
         Request request = ready(nationalCode, requestId);
         Map<String, CollateralDeposit> offered = new HashMap<>();
-        offered(sessionId, request).forEach(d -> offered.put(d.number(), d));
+        offered(request).forEach(d -> offered.put(d.number(), d));
         CollateralPlan plan = calculator.plan(request.amount(), command.cashPercent(),
                 pick(command.cashDeposits(), offered), pick(command.pledgeDeposits(), offered));
         collateral.replace(request.id(), plan, clock.instant());
@@ -104,8 +103,8 @@ public class CustomerCollateralService implements CustomerCollateralUseCase {
         return request;
     }
 
-    private List<CollateralDeposit> offered(UUID sessionId, Request request) {
-        return eligibility.eligible(source.deposits(sessionId, request.customer().cif()));
+    private List<CollateralDeposit> offered(Request request) {
+        return eligibility.eligible(source.deposits(request.customer().cif()));
     }
 
     private static List<CollateralDeposit> pick(List<String> numbers, Map<String, CollateralDeposit> offered) {

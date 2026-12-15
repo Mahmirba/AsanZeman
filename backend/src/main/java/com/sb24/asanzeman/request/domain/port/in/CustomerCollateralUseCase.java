@@ -18,7 +18,7 @@ public interface CustomerCollateralUseCase {
      * @throws com.sb24.asanzeman.request.domain.model.RequestNotFoundException      not this customer's request
      * @throws com.sb24.asanzeman.request.domain.model.RequestNotSubmittableException the inquiries have not passed
      */
-    List<CollateralDeposit> deposits(String nationalCode, UUID sessionId, UUID requestId);
+    List<CollateralDeposit> deposits(String nationalCode, UUID requestId);
 
     /**
      * Calculates the collateral from the balances as they are now, and saves it as the request's choice (a new choice
@@ -27,7 +27,7 @@ public interface CustomerCollateralUseCase {
      * @throws com.sb24.asanzeman.request.domain.model.InvalidCollateralException   a rule of the SRS is broken
      * @throws com.sb24.asanzeman.request.domain.model.InsufficientBalanceException the deposits do not hold enough
      */
-    CollateralPlan choose(String nationalCode, UUID sessionId, UUID requestId, ChooseCollateralCommand command);
+    CollateralPlan choose(String nationalCode, UUID requestId, ChooseCollateralCommand command);
 
     /**
      * Sends the request to the branch (status «در انتظار بررسی»).

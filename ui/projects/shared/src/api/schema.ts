@@ -115,10 +115,11 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Customer login, step 1: ARcaptcha -> Yaghut loginStatic -> SendOtp (6.3, D53)
-         * @description The SMS code goes to the mobile Yaghut holds for the customer. 400 `auth.captcha-invalid`; 401
-         *     `auth.yaghut.invalid-credentials`; 403 `auth.yaghut.suspected-customer` (not a bank customer),
-         *     `auth.customer.mobile-missing`, `auth.otp.locked`; 503 when Yaghut or the SMS centre is down.
+         * Customer login, step 1: ARcaptcha -> registered customer -> SendOtp (6.3, D72)
+         * @description No Yaghut login (D72). The customer may sign in once an agency has registered a request for their national
+         *     code, in any status, and the SMS code goes to the mobile saved with their newest request. 400
+         *     `auth.captcha-invalid`, or a national code that fails the checksum; 403 `auth.customer.not-registered` (no
+         *     request has the code), `auth.customer.mobile-missing`, `auth.otp.locked`; 503 when the SMS centre is down.
          */
         post: {
             parameters: {
@@ -130,8 +131,8 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        username: string;
-                        password: string;
+                        /** @description 10 digits, Persian or Arabic digits accepted (D30) */
+                        nationalCode: string;
                         arcaptchaToken: string;
                     };
                 };
@@ -155,7 +156,6 @@ export interface paths {
                     };
                 };
                 400: components["responses"]["Problem"];
-                401: components["responses"]["Problem"];
                 403: components["responses"]["Problem"];
                 503: components["responses"]["Problem"];
             };
@@ -939,7 +939,7 @@ export interface paths {
         };
         /**
          * The deposits the customer may offer as collateral, with their balances now (4.3)
-         * @description Read from Yaghut with the customer's own session and filtered again here: held alone, owner who signs, a
+         * @description Read from Yaghut with the technical account (D72) and filtered again here: held alone, owner who signs, a
          *     natural person's, open, in rials, and of a type the bank prices. Balances are never stored (D16). Needs every
          *     inquiry to have passed: 409 `request.not-submittable` otherwise.
          */

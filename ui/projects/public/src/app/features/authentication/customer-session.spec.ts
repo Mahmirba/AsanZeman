@@ -32,10 +32,10 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve));
 describe('customer sign-in', () => {
   it('sends the code in step 1 and opens a one-token session in step 2', async () => {
     const { store, backend } = setup();
-    const started = store.startCustomerLogin({ username: '1000000011', password: 'pw' });
+    const started = store.startCustomerLogin('1000000011');
     await flush();
     const first = backend.expectOne('/api/auth/customer/login');
-    expect(first.request.body).toEqual({ username: '1000000011', password: 'pw', arcaptchaToken: 'captcha-1' });
+    expect(first.request.body).toEqual({ nationalCode: '1000000011', arcaptchaToken: 'captcha-1' });
     first.flush({ challengeId: 'c-1', expiresInSeconds: 120 });
     expect(await started).toEqual({ challengeId: 'c-1', expiresInSeconds: 120 });
     expect(store.authenticated()).toBe(false);

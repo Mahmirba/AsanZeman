@@ -73,7 +73,7 @@ branch sync, with the technical account) and the Notifier (the SMS outbox):
 | AAA | bank login (D33) | no |
 | API gateway | personnelInfo at bank login | the nine inquiries |
 | ARcaptcha | bank login | agency and customer logins |
-| Yaghut | the branch sync job (technical account) | agency and customer logins, customer data and deposits |
+| Yaghut | the branch sync job (technical account) | agency login and customer data (the agency's session), the customer's deposits (technical account, D72) |
 | Notifier | the SMS outbox job | the customer's OTP |
 
 ### 2.1 The UI
@@ -108,8 +108,8 @@ no bank endpoint, but it does not belong in the DMZ.
 
    | Secrets | Bank VMs | Public VMs |
    |---|---|---|
-   | datasource password, JWT key pair, API gateway, Yaghut base URL, Notifier | yes | yes |
-   | `azs.integration.aaa.*`, `personnel-info.*`, `arcaptcha.bank.*`, `yaghut.technical-user.*` | yes | **no** |
+   | datasource password, JWT key pair, API gateway, Yaghut base URL and technical account (`yaghut.technical-user.*`, D72), Notifier | yes | yes |
+   | `azs.integration.aaa.*`, `personnel-info.*`, `arcaptcha.bank.*` | yes | **no** |
    | `azs.integration.arcaptcha.agency.*`, `arcaptcha.customer.*`, `inquiry.*` | no | yes |
 4. Install the jar and the unit on every VM of both parts, and start the service. Check on each VM:
    * `curl -s localhost:8081/actuator/health` answers `{"status":"UP"}`;

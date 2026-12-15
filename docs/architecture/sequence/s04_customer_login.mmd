@@ -4,22 +4,19 @@ sequenceDiagram
     participant P as Customer panel
     participant A as Core: Auth module
     participant C as ARcaptcha
-    participant Y as Yaghut
     participant N as SMS Notifier
     participant DB as Oracle
-    U->>P: internet-bank username, password, captcha
-    P->>A: POST /api/auth/customer/login
+    U->>P: national code, captcha (no Yaghut login, D72)
+    P->>A: POST /api/auth/customer/login {nationalCode, arcaptchaToken}
     A->>C: verify token (customer keys)
     C-->>A: success true
-    A->>Y: POST /user/loginStatic
-    Y-->>A: JSESSIONID, code (national code), checks as for agencies
-    A->>DB: request exists for this national code? customer locked_until passed?
-    alt code differs, or customer locked out
+    A->>DB: newest request for this national code (any status): its mobile
+    alt no request, no mobile, or customer locked out
         A-->>P: refused
     end
     A->>N: POST /api/v1/Sms/SendOtp {number 09..., ClientName AZS, args} (synchronous)
     N-->>A: retval sId, smsId
-    A->>DB: insert otp_challenge SENT {otp_id = sId}, keep Yaghut session server side
+    A->>DB: insert otp_challenge SENT {otp_id = sId}
     A-->>P: challengeId, valid 120 s
     U->>P: 4-digit code
     P->>A: POST /api/auth/customer/otp/verify {challengeId, code}

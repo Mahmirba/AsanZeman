@@ -6,22 +6,21 @@ import com.sb24.asanzeman.auth.domain.model.IssuedTokens;
 import java.util.UUID;
 
 /**
- * Customer login in two steps (6.3): ARcaptcha, Yaghut {@code loginStatic} and an SMS code, then the code's check and a
- * 30-minute session without a refresh token (D7).
+ * Customer login in two steps (6.3, D72): ARcaptcha, the national code of a registered customer and an SMS code, then
+ * the code's check and a 30-minute session without a refresh token (D7).
  */
 public interface CustomerLoginUseCase {
 
     /**
-     * Step 1: sends the SMS code to the mobile the bank holds for the customer.
+     * Step 1: sends the SMS code to the mobile saved with the customer's newest request.
      *
      * @throws com.sb24.asanzeman.auth.domain.model.CaptchaFailedException                400
-     * @throws com.sb24.asanzeman.auth.domain.model.InvalidYaghutCredentialsException     401
-     * @throws com.sb24.asanzeman.auth.domain.model.SuspectedCustomerException            403, not a bank customer
+     * @throws com.sb24.asanzeman.auth.domain.model.CustomerNotRegisteredException        403, no request has the code
      * @throws com.sb24.asanzeman.auth.domain.model.CustomerMobileMissingException        403
      * @throws com.sb24.asanzeman.auth.domain.model.OtpLockedException                    403
      * @throws com.sb24.asanzeman.shared.model.TemporarilyUnavailableException            503
      */
-    CustomerChallenge login(String username, String password, String captchaToken);
+    CustomerChallenge login(String nationalCode, String captchaToken);
 
     /**
      * Step 2: checks the code and starts the session. A code works once.
