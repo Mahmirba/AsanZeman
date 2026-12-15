@@ -109,8 +109,9 @@ export class CustomerRequestDialog {
   /** «شرایط و ضوابط» and the collateral are steps only of «ادامه عملیات», until the request goes to the branch. */
   readonly continuing = computed(() => this.inquirable() && this.sent() === null);
   readonly passed = computed(() => this.decision() === 'PROCEED');
-  /** The step the customer is on; the accordion opens it whenever it changes. */
+  /** The step the customer is on; the accordion opens it whenever it changes. A rejection keeps the inquiries open. */
   readonly currentStep = computed<CustomerStep>(() => {
+    if (this.decision() === 'REJECT') return 'inquiries';
     if (!this.continuing()) return 'facts';
     if (!this.passed()) return 'inquiries';
     return this.termsAccepted() ? 'collateral' : 'terms';
@@ -169,10 +170,11 @@ export class CustomerRequestDialog {
     });
   }
 
-  load(): void {
+  /** Read the request; `quiet` refreshes it in place, without the loading state that would rebuild the steps. */
+  load(quiet = false): void {
     const id = this.requestId();
     if (id === null) return;
-    this.state.set('loading');
+    if (!quiet) this.state.set('loading');
     this.api.details(id).subscribe({
       next: (details) => {
         this.details.set(details);
@@ -236,7 +238,7 @@ export class CustomerRequestDialog {
   submitted(result: SubmitResult): void {
     this.sent.set(result);
     this.stopPolling();
-    this.load();
+    this.load(true);
     this.changed.emit();
   }
 
@@ -261,7 +263,7 @@ export class CustomerRequestDialog {
   /** A finished run may have rejected the request: reload it and tell the list. */
   private runEnded(run: InquiryRun): void {
     if (run.decision === 'REJECT') {
-      this.load();
+      this.load(true);
       this.changed.emit();
     }
   }

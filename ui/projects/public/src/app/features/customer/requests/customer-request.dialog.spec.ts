@@ -69,6 +69,10 @@ describe('CustomerRequestDialog', () => {
     expect(detailsCall).toHaveBeenCalledTimes(2);
     expect(dialog.request()?.status).toBe('REJECTED');
     expect(dialog.inquirable()).toBe(false);
+    // the inquiries stay open to show why, and the steps are not rebuilt by a loading state
+    TestBed.tick();
+    expect(dialog.openSteps()).toEqual(['inquiries']);
+    expect(dialog.state()).toBe('ready');
   });
 
   it('does not tell the list anything when the run is only blocked', () => {
@@ -181,7 +185,7 @@ describe('CustomerRequestDialog', () => {
       TestBed.resetTestingModule();
       const dialog = setup({ details: () => of(details('ISSUED')), latestInquiryRun: () => of(run), inquiryRun: () => of(run) });
       expect(dialog.inquiriesLabel()).toBe(`۳. استعلام‌ها (${state})`);
-      expect(dialog.openSteps()).toEqual(['facts']);
+      expect(dialog.openSteps()).toEqual([run.status === 'FINISHED' && run.decision === 'REJECT' ? 'inquiries' : 'facts']);
       dialog.close();
     }
   });
