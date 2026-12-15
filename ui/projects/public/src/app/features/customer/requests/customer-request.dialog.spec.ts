@@ -69,6 +69,10 @@ describe('CustomerRequestDialog', () => {
     expect(detailsCall).toHaveBeenCalledTimes(2);
     expect(dialog.request()?.status).toBe('REJECTED');
     expect(dialog.inquirable()).toBe(false);
+    // the inquiries stay open to show why, and the steps are not rebuilt by a loading state
+    TestBed.tick();
+    expect(dialog.openSteps()).toEqual(['inquiries']);
+    expect(dialog.state()).toBe('ready');
   });
 
   it('does not tell the list anything when the run is only blocked', () => {
@@ -145,6 +149,50 @@ describe('CustomerRequestDialog', () => {
     expect(dialog.request()?.status).toBe('PENDING_BRANCH_REVIEW');
     expect(dialog.inquirable()).toBe(false);
     expect(changed).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the step the customer is on: inquiries, then the terms, then the collateral, and the facts once sent', () => {
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries: () => of(finished('PROCEED')) });
+    const opened = () => {
+      TestBed.tick();
+      return dialog.openSteps();
+    };
+    expect(opened()).toEqual(['inquiries']);
+    expect(dialog.inquiriesLabel()).toBe('۳. استعلام‌ها (انجام نشده)');
+    expect(dialog.companionsLabel()).toBe('۲. همراهان');
+    dialog.start();
+    expect(opened()).toEqual(['terms']);
+    expect(dialog.inquiriesLabel()).toBe('۳. استعلام‌ها (انجام شد)');
+    expect(dialog.answered()).toBe(1);
+    expect(dialog.termsLabel()).toBe('۴. شرایط و ضوابط');
+    dialog.termsTicked.set(true);
+    dialog.acceptTerms();
+    expect(opened()).toEqual(['collateral']);
+    expect(dialog.termsLabel()).toBe('۴. شرایط و ضوابط (پذیرفته شد)');
+    dialog.submitted({ status: 'PENDING_BRANCH_REVIEW', statusLabel: 'در انتظار بررسی شعبه' });
+    expect(dialog.continuing()).toBe(false);
+    expect(opened()).toEqual(['facts']);
+  });
+
+  it('names the state of the inquiries in their step', () => {
+    const states: [InquiryRun, string][] = [
+      [running, 'در حال انجام'],
+      [finished('REJECT'), 'رد شد'],
+      [finished('BLOCKED'), 'نیاز به تلاش دوباره'],
+      [{ runId: 'run1', status: 'STALE', inquiries: [] }, 'نیاز به تلاش دوباره'],
+    ];
+    for (const [run, state] of states) {
+      TestBed.resetTestingModule();
+      const dialog = setup({ details: () => of(details('ISSUED')), latestInquiryRun: () => of(run), inquiryRun: () => of(run) });
+      expect(dialog.inquiriesLabel()).toBe(`۳. استعلام‌ها (${state})`);
+      expect(dialog.openSteps()).toEqual([run.status === 'FINISHED' && run.decision === 'REJECT' ? 'inquiries' : 'facts']);
+      dialog.close();
+    }
+  });
+
+  it('counts the companions in their step', () => {
+    const withCompanions = { ...details('ISSUED'), companions: [{ fullName: 'الف', nationalCode: '1' }, { fullName: 'ب', nationalCode: '2' }] } as RequestDetails;
+    expect(setup({ details: () => of(withCompanions) }).companionsLabel()).toBe('۲. همراهان (2 نفر)');
   });
 
   it('shows the latest run in every status, with its date', () => {

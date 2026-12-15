@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CheckboxComponent } from '@sbui/forms';
+import { AccordionComponent, PanelDirective } from '@sbui/patterns';
 import { AlertComponent, BadgeComponent, ButtonComponent, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { Subscription, map, switchMap, take, takeWhile, timer } from 'rxjs';
 import { RequestDetails } from '../../../api/agency-requests.api';
@@ -13,6 +14,9 @@ import { CollateralPanel } from './collateral.panel';
 import { canInquire, inquiryRows, resultTexts, resultVariants, runIsOver, runMessage } from './inquiry.model';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
+
+/** The dialog's steps, each a panel of the accordion: facts, companions, inquiries, «شرایط و ضوابط», collateral. */
+export type CustomerStep = 'facts' | 'companions' | 'inquiries' | 'terms' | 'collateral';
 
 /**
  * «شرایط و ضوابط» (SRS UC-AZS-9, step 5), shown after the inquiries and before the deposits. The fee is the server's
@@ -43,13 +47,17 @@ export const POLL_MILLISECONDS = 1500;
 @Component({
   selector: 'app-customer-request-dialog',
   standalone: true,
-  imports: [AlertComponent, BadgeComponent, ButtonComponent, CheckboxComponent, CollateralPanel, FormsModule, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent],
+  imports: [AccordionComponent, AlertComponent, BadgeComponent, ButtonComponent, CheckboxComponent, CollateralPanel, FormsModule, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent, PanelDirective],
   templateUrl: './customer-request.dialog.html',
   styles: [
-    '.inquiry__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sbui-space-2); }',
+    '.inquiry__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sbui-space-2); grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }',
     '.inquiry__item { display: flex; align-items: center; justify-content: space-between; gap: var(--sbui-space-3); padding: var(--sbui-space-2) var(--sbui-space-3); border: 1px solid var(--sbui-color-gray-200); border-radius: var(--sbui-radius-lg); }',
     '.inquiry__name { display: grid; gap: var(--sbui-space-1); }',
     '.inquiry__note { color: var(--sbui-color-gray-600); font-size: var(--sbui-font-size-sm); }',
+    '.inquiry__summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--sbui-space-2); margin: 0; color: var(--sbui-color-gray-600); font-size: var(--sbui-font-size-sm); }',
+    '.terms__list { margin: 0; padding-inline-start: var(--sbui-space-6); display: grid; gap: var(--sbui-space-3); line-height: 1.9; }',
+    '.terms__box { padding: var(--sbui-space-4); border-radius: var(--sbui-radius-lg); background: var(--sbui-color-gray-50); }',
+    '.step__actions { display: flex; justify-content: flex-end; }',
     '.inquiry__progress { display: inline-flex; align-items: center; gap: var(--sbui-space-2); color: var(--sbui-color-gray-600); }',
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -96,6 +104,36 @@ export class CustomerRequestDialog {
     const wait = this.waitSeconds();
     return wait > 0 ? `انجام دوبارهٔ استعلام (${wait} ثانیه)` : 'انجام دوبارهٔ استعلام';
   });
+  /** How many of the nine inquiries have a result in the run on screen. */
+  readonly answered = computed(() => this.rows().filter((row) => row.result !== null).length);
+  /** «شرایط و ضوابط» and the collateral are steps only of «ادامه عملیات», until the request goes to the branch. */
+  readonly continuing = computed(() => this.inquirable() && this.sent() === null);
+  readonly passed = computed(() => this.decision() === 'PROCEED');
+  /** The step the customer is on; the accordion opens it whenever it changes. A rejection keeps the inquiries open. */
+  readonly currentStep = computed<CustomerStep>(() => {
+    if (this.decision() === 'REJECT') return 'inquiries';
+    if (!this.continuing()) return 'facts';
+    if (!this.passed()) return 'inquiries';
+    return this.termsAccepted() ? 'collateral' : 'terms';
+  });
+  readonly openSteps = signal<readonly string[]>(['facts']);
+  readonly companionsLabel = computed(() => {
+    const count = this.companions().length;
+    return count ? `۲. همراهان (${count} نفر)` : '۲. همراهان';
+  });
+  readonly inquiriesLabel = computed(() => {
+    const state = this.running()
+      ? 'در حال انجام'
+      : this.decision() === 'PROCEED'
+        ? 'انجام شد'
+        : this.decision() === 'REJECT'
+          ? 'رد شد'
+          : this.decision() === 'BLOCKED' || this.run()?.status === 'STALE'
+            ? 'نیاز به تلاش دوباره'
+            : 'انجام نشده';
+    return `۳. استعلام‌ها (${state})`;
+  });
+  readonly termsLabel = computed(() => (this.termsAccepted() ? '۴. شرایط و ضوابط (پذیرفته شد)' : '۴. شرایط و ضوابط'));
   readonly resultTexts = resultTexts;
   readonly resultVariants = resultVariants;
 
@@ -103,6 +141,10 @@ export class CustomerRequestDialog {
   private countdown: Subscription | undefined;
 
   constructor() {
+    effect(() => {
+      const step = this.currentStep();
+      untracked(() => this.openSteps.set([step]));
+    });
     inject(DestroyRef).onDestroy(() => {
       this.stopPolling();
       this.stopCountdown();
@@ -128,10 +170,11 @@ export class CustomerRequestDialog {
     });
   }
 
-  load(): void {
+  /** Read the request; `quiet` refreshes it in place, without the loading state that would rebuild the steps. */
+  load(quiet = false): void {
     const id = this.requestId();
     if (id === null) return;
-    this.state.set('loading');
+    if (!quiet) this.state.set('loading');
     this.api.details(id).subscribe({
       next: (details) => {
         this.details.set(details);
@@ -195,7 +238,7 @@ export class CustomerRequestDialog {
   submitted(result: SubmitResult): void {
     this.sent.set(result);
     this.stopPolling();
-    this.load();
+    this.load(true);
     this.changed.emit();
   }
 
@@ -220,7 +263,7 @@ export class CustomerRequestDialog {
   /** A finished run may have rejected the request: reload it and tell the list. */
   private runEnded(run: InquiryRun): void {
     if (run.decision === 'REJECT') {
-      this.load();
+      this.load(true);
       this.changed.emit();
     }
   }
