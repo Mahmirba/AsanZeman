@@ -55,12 +55,13 @@ class SecretsGuardTest {
     }
 
     @Test
-    @DisplayName("D60: a public server is not asked for the bank's secrets")
+    @DisplayName("D60: a public server is not asked for the bank's secrets, but for Yaghut's technical account (D72)")
     void publicSkipsBankSecrets() {
         assertThat(SecretsGuard.unsetSecrets(oneOfEach(), ApiPart.PUBLIC)).containsExactly(
                 "azs.integration.arcaptcha.customer.secret-key",
                 "azs.integration.inquiry.shahkar.fields.user-name",
-                "azs.integration.notifier.pass");
+                "azs.integration.notifier.pass",
+                "azs.integration.yaghut.technical-user.password");
     }
 
     @Test

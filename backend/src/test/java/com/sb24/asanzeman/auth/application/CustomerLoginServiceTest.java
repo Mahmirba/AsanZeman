@@ -13,26 +13,21 @@ import com.sb24.asanzeman.auth.domain.model.CaptchaFailedException;
 import com.sb24.asanzeman.auth.domain.model.ClientInfo;
 import com.sb24.asanzeman.auth.domain.model.CustomerChallenge;
 import com.sb24.asanzeman.auth.domain.model.CustomerMobileMissingException;
+import com.sb24.asanzeman.auth.domain.model.CustomerNotRegisteredException;
 import com.sb24.asanzeman.auth.domain.model.IssuedTokens;
 import com.sb24.asanzeman.auth.domain.model.OtpChallenge;
 import com.sb24.asanzeman.auth.domain.model.OtpExpiredException;
 import com.sb24.asanzeman.auth.domain.model.OtpLockedException;
 import com.sb24.asanzeman.auth.domain.model.OtpWrongException;
 import com.sb24.asanzeman.auth.domain.model.Panel;
-import com.sb24.asanzeman.auth.domain.model.PasswordExpiredException;
+import com.sb24.asanzeman.auth.domain.model.RegisteredCustomer;
 import com.sb24.asanzeman.auth.domain.model.Role;
 import com.sb24.asanzeman.auth.domain.model.Session;
-import com.sb24.asanzeman.auth.domain.model.SuspectedCustomerException;
-import com.sb24.asanzeman.auth.domain.model.TemporarySessionException;
-import com.sb24.asanzeman.auth.domain.model.YaghutAccount;
-import com.sb24.asanzeman.auth.domain.model.YaghutUserSession;
 import com.sb24.asanzeman.auth.domain.port.in.StartSessionUseCase;
 import com.sb24.asanzeman.auth.domain.port.in.VerifyCaptchaUseCase;
-import com.sb24.asanzeman.auth.domain.port.out.CustomerMobilePort;
 import com.sb24.asanzeman.auth.domain.port.out.OtpChallengeStorePort;
 import com.sb24.asanzeman.auth.domain.port.out.OtpGatewayPort;
-import com.sb24.asanzeman.auth.domain.port.out.YaghutAuthenticatorPort;
-import com.sb24.asanzeman.auth.domain.port.out.YaghutSessionStorePort;
+import com.sb24.asanzeman.auth.domain.port.out.RegisteredCustomerPort;
 import com.sb24.asanzeman.shared.model.DomainException;
 import com.sb24.asanzeman.shared.model.TemporarilyUnavailableException;
 import com.sb24.asanzeman.support.MutableClock;
@@ -61,124 +56,113 @@ class CustomerLoginServiceTest {
     @Mock
     private VerifyCaptchaUseCase captcha;
     @Mock
-    private YaghutAuthenticatorPort yaghut;
-    @Mock
-    private CustomerMobilePort mobiles;
+    private RegisteredCustomerPort customers;
     @Mock
     private OtpGatewayPort gateway;
     @Mock
     private OtpChallengeStorePort challenges;
     @Mock
-    private YaghutSessionStorePort yaghutSessions;
-    @Mock
     private StartSessionUseCase sessions;
 
     private CustomerLoginService service;
 
-    private final SimpleMeterRegistry metrics =
-            new SimpleMeterRegistry();
+    private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
 
     @BeforeEach
     void setUp() {
-        service = new CustomerLoginService(captcha, yaghut, mobiles, gateway, challenges, yaghutSessions, sessions,
-                new MutableClock(NOW), SETTINGS, metrics);
-    }
-
-    private static YaghutAccount account(String code, boolean temporary, boolean expired) {
-        return new YaghutAccount("Ali", null, code, "JS-1", NOW.plusSeconds(3600), temporary, expired);
+        service = new CustomerLoginService(captcha, customers, gateway, challenges, sessions, new MutableClock(NOW),
+                SETTINGS, metrics);
     }
 
     // ---- step 1 ---------------------------------------------------------------------------------------------
 
     @Test
-    void theCodeGoesToTheMobileOfTheRequestAndTheYaghutSessionIsKeptForTheNewSession() {
-        when(yaghut.login("ali", "pw")).thenReturn(account(" " + CODE + " ", false, false));
-        when(mobiles.mobileOf(any(), eq(CODE))).thenReturn(Optional.of("09121234567"));
+    void theCodeGoesToTheMobileOfTheNewestRequest() {
+        when(customers.find(CODE)).thenReturn(Optional.of(new RegisteredCustomer(CODE, " 09121234567 ")));
         when(gateway.send("09121234567")).thenReturn("otp-1");
 
-        CustomerChallenge challenge = service.login("ali", "pw", "captcha");
+        CustomerChallenge challenge = service.login(CODE, "captcha");
 
         verify(captcha).verify(Panel.CUSTOMER, "captcha");
         var saved = ArgumentCaptor.forClass(OtpChallenge.class);
         verify(challenges).save(saved.capture());
         assertThat(saved.getValue().id()).isEqualTo(challenge.challengeId());
         assertThat(saved.getValue().nationalCode()).isEqualTo(CODE);
+        assertThat(saved.getValue().mobile()).isEqualTo("09121234567");
         assertThat(saved.getValue().otpId()).isEqualTo("otp-1");
+        assertThat(saved.getValue().familyId()).isNotNull();
         assertThat(saved.getValue().sentAt()).isEqualTo(NOW);
         assertThat(saved.getValue().verified()).isFalse();
-        verify(yaghutSessions).save(saved.getValue().familyId(), "JS-1", NOW.plusSeconds(3600));
         assertThat(challenge.expiresInSeconds()).isEqualTo(120);
         assertThat(metrics.get("azs.otp.sent").counter().count()).isEqualTo(1.0);
     }
 
     @Test
-    void aFailedCaptchaStopsBeforeYaghut() {
+    void aNationalCodeInPersianDigitsIsReadAsTheSameCustomer() {
+        when(customers.find(CODE)).thenReturn(Optional.of(new RegisteredCustomer(CODE, "09121234567")));
+        when(gateway.send("09121234567")).thenReturn("otp-1");
+
+        service.login("۱۰۰۰۰۰۰۰۱۱", "captcha");
+
+        verify(customers).find(CODE);
+    }
+
+    @Test
+    void aFailedCaptchaStopsBeforeAnythingElse() {
         Mockito.doThrow(new CaptchaFailedException()).when(captcha).verify(Panel.CUSTOMER, "bad");
 
-        assertThatThrownBy(() -> service.login("ali", "pw", "bad")).isInstanceOf(CaptchaFailedException.class);
-        verifyNoInteractions(yaghut, gateway);
+        assertThatThrownBy(() -> service.login(CODE, "bad")).isInstanceOf(CaptchaFailedException.class);
+        verifyNoInteractions(customers, gateway);
         assertThat(metrics.find("azs.otp.sent").counter()).isNull();
     }
 
     @Test
-    void aTemporaryYaghutSessionIsRefused() {
-        when(yaghut.login("ali", "pw")).thenReturn(account(CODE, true, false));
+    void aCodeThatIsNotANationalCodeHasNoRequest() {
+        assertThatThrownBy(() -> service.login("1234", "c")).isInstanceOf(CustomerNotRegisteredException.class);
+        verifyNoInteractions(customers, gateway);
+    }
 
-        assertThatThrownBy(() -> service.login("ali", "pw", "c")).isInstanceOf(TemporarySessionException.class);
+    @Test
+    void aCustomerNoAgencyRegisteredCannotSignIn() {
+        when(customers.find(CODE)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.login(CODE, "c")).isInstanceOf(CustomerNotRegisteredException.class);
+        verifyNoInteractions(gateway);
+        verify(challenges, never()).save(any());
+    }
+
+    @Test
+    void aRequestWithoutAMobileGetsNoCode() {
+        when(customers.find(CODE)).thenReturn(Optional.of(new RegisteredCustomer(CODE, null)));
+
+        assertThatThrownBy(() -> service.login(CODE, "c")).isInstanceOf(CustomerMobileMissingException.class);
         verifyNoInteractions(gateway);
     }
 
     @Test
-    void anExpiredPasswordIsRefused() {
-        when(yaghut.login("ali", "pw")).thenReturn(account(CODE, false, true));
+    void aBlankMobileIsNoMobile() {
+        when(customers.find(CODE)).thenReturn(Optional.of(new RegisteredCustomer(CODE, "  ")));
 
-        assertThatThrownBy(() -> service.login("ali", "pw", "c")).isInstanceOf(PasswordExpiredException.class);
-    }
-
-    @Test
-    void aYaghutUserWithoutANationalCodeIsNotACustomer() {
-        when(yaghut.login("ali", "pw")).thenReturn(account(null, false, false));
-
-        assertThatThrownBy(() -> service.login("ali", "pw", "c")).isInstanceOf(SuspectedCustomerException.class);
-        verifyNoInteractions(mobiles, gateway);
-    }
-
-    @Test
-    void aBlankNationalCodeIsNotACustomerEither() {
-        when(yaghut.login("ali", "pw")).thenReturn(account("  ", false, false));
-
-        assertThatThrownBy(() -> service.login("ali", "pw", "c")).isInstanceOf(SuspectedCustomerException.class);
-        verifyNoInteractions(mobiles);
-    }
-
-    @Test
-    void aCustomerWithoutAMobileCannotGetACode() {
-        when(yaghut.login("ali", "pw")).thenReturn(account(CODE, false, false));
-        when(mobiles.mobileOf(any(), eq(CODE))).thenReturn(Optional.empty());
-
-        assertThatThrownBy(() -> service.login("ali", "pw", "c")).isInstanceOf(CustomerMobileMissingException.class);
+        assertThatThrownBy(() -> service.login(CODE, "c")).isInstanceOf(CustomerMobileMissingException.class);
         verifyNoInteractions(gateway);
     }
 
     @Test
     void aLockedCustomerGetsNoNewCode() {
-        when(yaghut.login("ali", "pw")).thenReturn(account(CODE, false, false));
-        when(mobiles.mobileOf(any(), eq(CODE))).thenReturn(Optional.of("09121234567"));
+        when(customers.find(CODE)).thenReturn(Optional.of(new RegisteredCustomer(CODE, "09121234567")));
         when(challenges.isLocked(CODE, NOW)).thenReturn(true);
 
-        assertThatThrownBy(() -> service.login("ali", "pw", "c")).isInstanceOf(OtpLockedException.class);
+        assertThatThrownBy(() -> service.login(CODE, "c")).isInstanceOf(OtpLockedException.class);
         verifyNoInteractions(gateway);
         verify(challenges, never()).save(any());
     }
 
     @Test
     void aFailureToSendTheCodeKeepsNothing() {
-        when(yaghut.login("ali", "pw")).thenReturn(account(CODE, false, false));
-        when(mobiles.mobileOf(any(), eq(CODE))).thenReturn(Optional.of("09121234567"));
+        when(customers.find(CODE)).thenReturn(Optional.of(new RegisteredCustomer(CODE, "09121234567")));
         when(gateway.send("09121234567")).thenThrow(new TemporarilyUnavailableException("Notifier", null));
 
-        assertThatThrownBy(() -> service.login("ali", "pw", "c")).isInstanceOf(TemporarilyUnavailableException.class);
-        verifyNoInteractions(yaghutSessions);
+        assertThatThrownBy(() -> service.login(CODE, "c")).isInstanceOf(TemporarilyUnavailableException.class);
         verify(challenges, never()).save(any());
     }
 
@@ -206,42 +190,6 @@ class CustomerLoginServiceTest {
         assertThat(session.getValue().subjectName()).isEqualTo(CODE);
         assertThat(session.getValue().branchCode()).isNull();
         verify(challenges).clearWrong(CODE);
-    }
-
-    @Test
-    void theSessionNeverOutlastsTheYaghutSessionItsCallsDependOn() {
-        OtpChallenge c = challenge(NOW, false);
-        when(challenges.find(c.id())).thenReturn(Optional.of(c));
-        when(gateway.validate("09121234567", "otp-1", "1234")).thenReturn(true);
-        when(challenges.markVerified(c.id())).thenReturn(true);
-        when(yaghutSessions.find(c.familyId()))
-                .thenReturn(Optional.of(new YaghutUserSession("JS-1", NOW.plusSeconds(600))));
-
-        service.verifyOtp(c.id(), "1234", CLIENT);
-
-        verify(sessions).start(any(), eq(c.familyId()), eq(NOW.plusSeconds(600)), eq(CLIENT));
-    }
-
-    @Test
-    void aLongerYaghutSessionDoesNotStretchTheCustomerSession() {
-        OtpChallenge c = challenge(NOW, false);
-        when(challenges.find(c.id())).thenReturn(Optional.of(c));
-        when(gateway.validate("09121234567", "otp-1", "1234")).thenReturn(true);
-        when(challenges.markVerified(c.id())).thenReturn(true);
-        when(yaghutSessions.find(c.familyId()))
-                .thenReturn(Optional.of(new YaghutUserSession("JS-1", NOW.plusSeconds(7200))));
-
-        service.verifyOtp(c.id(), "1234", CLIENT);
-
-        verify(sessions).start(any(), eq(c.familyId()), eq(NOW.plusSeconds(1800)), eq(CLIENT));
-    }
-
-    @Test
-    void aYaghutUserWhoseCodeIsNotANationalCodeIsNotACustomer() {
-        when(yaghut.login("agency", "pw")).thenReturn(account("9001", false, false));
-
-        assertThatThrownBy(() -> service.login("agency", "pw", "c")).isInstanceOf(SuspectedCustomerException.class);
-        verifyNoInteractions(mobiles, gateway);
     }
 
     @Test
@@ -345,6 +293,7 @@ class CustomerLoginServiceTest {
     @Test
     void theRefusalsHaveTheRightStatusKinds() {
         assertThat(new CustomerMobileMissingException().kind()).isEqualTo(DomainException.Kind.FORBIDDEN);
+        assertThat(new CustomerNotRegisteredException().kind()).isEqualTo(DomainException.Kind.FORBIDDEN);
         assertThat(new OtpExpiredException().kind()).isEqualTo(DomainException.Kind.BAD_REQUEST);
         assertThat(new OtpWrongException().kind()).isEqualTo(DomainException.Kind.BAD_REQUEST);
         assertThat(new OtpLockedException().kind()).isEqualTo(DomainException.Kind.FORBIDDEN);

@@ -55,7 +55,6 @@ import org.springframework.transaction.annotation.Transactional;
 class CustomerCollateralServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-11-23T10:00:00Z");
-    private static final UUID SESSION = UUID.randomUUID();
     private static final DepositRules RULES = new DepositRules("IRR", Set.of("INDIVIDUAL"),
             Map.of("SHORT_ACCOUNT", PriceClass.CHEAP, "LONG_ACCOUNT", PriceClass.EXPENSIVE), Map.of());
 
@@ -98,7 +97,7 @@ class CustomerCollateralServiceTest {
     }
 
     private void offers(Request request, CustomerDeposit... deposits) {
-        when(source.deposits(SESSION, request.customer().cif())).thenReturn(List.of(deposits));
+        when(source.deposits(request.customer().cif())).thenReturn(List.of(deposits));
     }
 
     // ---- the deposits ---------------------------------------------------------------------------------------
@@ -108,7 +107,7 @@ class CustomerCollateralServiceTest {
         Request request = readyRequest();
         offers(request, raw("D1", "SHORT_ACCOUNT", "5000000000"), raw("D2", "OTHERS", "5000000000"));
 
-        assertThat(service.deposits(request.customer().code(), SESSION, request.id()))
+        assertThat(service.deposits(request.customer().code(), request.id()))
                 .extracting(CollateralDeposit::number).containsExactly("D1");
     }
 
@@ -119,9 +118,9 @@ class CustomerCollateralServiceTest {
         UUID unknown = UUID.randomUUID();
         when(requests.findById(unknown)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.deposits("1000000028", SESSION, request.id()))
+        assertThatThrownBy(() -> service.deposits("1000000028", request.id()))
                 .isInstanceOf(RequestNotFoundException.class);
-        assertThatThrownBy(() -> service.deposits(request.customer().code(), SESSION, unknown))
+        assertThatThrownBy(() -> service.deposits(request.customer().code(), unknown))
                 .isInstanceOf(RequestNotFoundException.class);
         verifyNoInteractions(source, inquiries);
     }
@@ -134,9 +133,9 @@ class CustomerCollateralServiceTest {
         when(requests.findById(waiting.id())).thenReturn(Optional.of(waiting));
         when(inquiries.cleared(waiting.id())).thenReturn(false);
 
-        assertThatThrownBy(() -> service.deposits(rejected.customer().code(), SESSION, rejected.id()))
+        assertThatThrownBy(() -> service.deposits(rejected.customer().code(), rejected.id()))
                 .isInstanceOf(RequestNotSubmittableException.class).hasMessageContaining("REJECTED");
-        assertThatThrownBy(() -> service.deposits(waiting.customer().code(), SESSION, waiting.id()))
+        assertThatThrownBy(() -> service.deposits(waiting.customer().code(), waiting.id()))
                 .isInstanceOf(RequestNotSubmittableException.class).hasMessageContaining("inquiries");
         verifyNoInteractions(source);
     }
@@ -148,7 +147,7 @@ class CustomerCollateralServiceTest {
         Request request = readyRequest();
         offers(request, raw("D1", "SHORT_ACCOUNT", "5000000000"), raw("D3", "LONG_ACCOUNT", "3000000000"));
 
-        CollateralPlan plan = service.choose(request.customer().code(), SESSION, request.id(),
+        CollateralPlan plan = service.choose(request.customer().code(), request.id(),
                 new ChooseCollateralCommand(20, List.of("D1"), List.of("D3")));
 
         assertThat(plan.cash()).isEqualTo(Rials.of(200_000_000L));
@@ -161,10 +160,10 @@ class CustomerCollateralServiceTest {
         Request request = readyRequest();
         offers(request, raw("D1", "SHORT_ACCOUNT", "5000000000"), raw("D9", "OTHERS", "5000000000"));
 
-        assertThatThrownBy(() -> service.choose(request.customer().code(), SESSION, request.id(),
+        assertThatThrownBy(() -> service.choose(request.customer().code(), request.id(),
                 new ChooseCollateralCommand(100, List.of("D9"), null))).isInstanceOf(InvalidCollateralException.class)
                 .hasMessageContaining("D9");
-        assertThatThrownBy(() -> service.choose(request.customer().code(), SESSION, request.id(),
+        assertThatThrownBy(() -> service.choose(request.customer().code(), request.id(),
                 new ChooseCollateralCommand(100, List.of("NOPE"), List.of()))).isInstanceOf(
                         InvalidCollateralException.class);
         verify(collateral, never()).replace(any(), any(), any());
@@ -175,7 +174,7 @@ class CustomerCollateralServiceTest {
         Request request = readyRequest();
         offers(request, raw("D1", "SHORT_ACCOUNT", "10"));
 
-        assertThatThrownBy(() -> service.choose(request.customer().code(), SESSION, request.id(),
+        assertThatThrownBy(() -> service.choose(request.customer().code(), request.id(),
                 new ChooseCollateralCommand(100, List.of("D1"), List.of())))
                 .isInstanceOf(InsufficientBalanceException.class);
         verify(collateral, never()).replace(any(), any(), any());

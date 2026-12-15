@@ -20,8 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The customer's collateral steps (4.3): the deposits they can offer, the choice, and the submit. Only a CUSTOMER
- * session may call it, for the customer's own request; the customer is the token's {@code sub} and their Yaghut session
- * is found through the token's {@code sid}.
+ * session may call it, for the customer's own request; the customer is the token's {@code sub}. The deposits are read
+ * with Yaghut's technical account (D72).
  */
 @PublicApi
 @RestController
@@ -39,14 +39,14 @@ public class CustomerCollateralController {
 
     @GetMapping("/deposits")
     public List<CollateralResponses.Deposit> deposits(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId) {
-        return collateral.deposits(jwt.getSubject(), session(jwt), requestId).stream()
+        return collateral.deposits(jwt.getSubject(), requestId).stream()
                 .map(CollateralResponses.Deposit::from).toList();
     }
 
     @PostMapping("/collateral")
     public CollateralResponses.Plan choose(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID requestId,
             @Valid @RequestBody ChooseCollateralBody body) {
-        return CollateralResponses.Plan.from(collateral.choose(jwt.getSubject(), session(jwt), requestId,
+        return CollateralResponses.Plan.from(collateral.choose(jwt.getSubject(), requestId,
                 new ChooseCollateralCommand(body.cashPercent(), body.cashDeposits(), body.pledgeDeposits())));
     }
 
@@ -55,9 +55,5 @@ public class CustomerCollateralController {
         RequestStatus status = collateral.submit(jwt.getSubject(), requestId);
         return new CollateralResponses.Submitted(status.name(),
                 RequestSummaryResponse.label(messages, "status", status));
-    }
-
-    private static UUID session(Jwt jwt) {
-        return UUID.fromString(jwt.getClaimAsString("sid"));
     }
 }

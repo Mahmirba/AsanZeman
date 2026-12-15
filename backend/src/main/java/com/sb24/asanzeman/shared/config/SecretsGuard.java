@@ -11,20 +11,19 @@ import java.util.TreeMap;
  * is {@link SecretsGuardConfiguration}.
  *
  * <p>D60: a server is checked only for the secrets of the part it serves. The settings of the other part may stay
- * {@code CHANGE_ME}, so a public (DMZ) server need not hold the bank's AAA account, the bank ARcaptcha keys or
- * Yaghut's technical account, and a bank server need not hold the inquiry settings. {@link ApiPart#ALL} checks
- * everything.
+ * {@code CHANGE_ME}, so a public (DMZ) server need not hold the bank's AAA account or the bank ARcaptcha keys, and a
+ * bank server need not hold the inquiry settings. Yaghut's technical account is needed by both parts (D72: the public
+ * part reads the customer's deposits with it). {@link ApiPart#ALL} checks everything.
  */
 public final class SecretsGuard {
 
     public static final String PLACEHOLDER = "CHANGE_ME";
 
-    /** Used only by the bank part: bank login (AAA, personnelInfo, ARcaptcha) and the branch sync job. */
+    /** Used only by the bank part: bank login (AAA, personnelInfo, ARcaptcha). */
     static final List<String> BANK_ONLY = List.of(
             "azs.integration.aaa.",
             "azs.integration.personnel-info.",
-            "azs.integration.arcaptcha.bank.",
-            "azs.integration.yaghut.technical-user.");
+            "azs.integration.arcaptcha.bank.");
 
     /** Used only by the public part: agency and customer logins, and the inquiries the customer runs. */
     static final List<String> PUBLIC_ONLY = List.of(

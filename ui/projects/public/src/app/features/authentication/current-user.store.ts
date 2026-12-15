@@ -167,11 +167,11 @@ export class CurrentUserStore {
     }
   }
 
-  /** Customer sign-in, step 1: the password is checked and the backend sends a code to the customer's mobile. */
-  async startCustomerLogin(credentials: AgencyCredentials): Promise<OtpChallenge> {
+  /** Customer sign-in, step 1: the national code; the backend sends a code to the mobile of the customer's newest request (D72). */
+  async startCustomerLogin(nationalCode: string): Promise<OtpChallenge> {
     this.clear();
     const arcaptchaToken = await this.captcha.token();
-    return firstValueFrom(this.http.post<OtpChallenge>(this.api + '/auth/customer/login', { ...credentials, arcaptchaToken }));
+    return firstValueFrom(this.http.post<OtpChallenge>(this.api + '/auth/customer/login', { nationalCode, arcaptchaToken }));
   }
 
   /** Customer sign-in, step 2: the code. The session is one token with no refresh token (D7, D53). */

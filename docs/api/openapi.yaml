@@ -9,7 +9,7 @@ info:
 servers:
   - url: /api
 tags:
-  - { name: auth, description: Bank (AAA), agency (Yaghut) and customer (Yaghut + OTP) login }
+  - { name: auth, description: Bank (AAA), agency (Yaghut) and customer (national code + OTP) login }
   - { name: agency, description: Agency panel - registration, cancel/revoke, tracking, CSV }
   - { name: customer, description: Customer panel - inquiries, collateral, submit }
   - { name: branch, description: Bank panel - inbox, lock, reject, issue, revocation }
@@ -70,21 +70,21 @@ paths:
   /auth/customer/login:
     post:
       tags: [auth]
-      summary: "Customer login, step 1: ARcaptcha -> Yaghut loginStatic -> SendOtp (6.3, D53)"
+      summary: "Customer login, step 1: ARcaptcha -> registered customer -> SendOtp (6.3, D72)"
       description: |
-        The SMS code goes to the mobile Yaghut holds for the customer. 400 `auth.captcha-invalid`; 401
-        `auth.yaghut.invalid-credentials`; 403 `auth.yaghut.suspected-customer` (not a bank customer),
-        `auth.customer.mobile-missing`, `auth.otp.locked`; 503 when Yaghut or the SMS centre is down.
+        No Yaghut login (D72). The customer may sign in once an agency has registered a request for their national
+        code, in any status, and the SMS code goes to the mobile saved with their newest request. 400
+        `auth.captcha-invalid`, or a national code that fails the checksum; 403 `auth.customer.not-registered` (no
+        request has the code), `auth.customer.mobile-missing`, `auth.otp.locked`; 503 when the SMS centre is down.
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required: [username, password, arcaptchaToken]
+              required: [nationalCode, arcaptchaToken]
               properties:
-                username: { type: string }
-                password: { type: string }
+                nationalCode: { type: string, description: "10 digits, Persian or Arabic digits accepted (D30)" }
                 arcaptchaToken: { type: string }
       responses:
         "200":
@@ -98,7 +98,6 @@ paths:
                   challengeId: { type: string, format: uuid }
                   expiresInSeconds: { type: integer, format: int64, description: How long the code is good }
         "400": { $ref: "#/components/responses/Problem" }
-        "401": { $ref: "#/components/responses/Problem" }
         "403": { $ref: "#/components/responses/Problem" }
         "503": { $ref: "#/components/responses/Problem" }
   /auth/customer/otp/verify:
@@ -428,7 +427,7 @@ paths:
       tags: [customer]
       summary: "The deposits the customer may offer as collateral, with their balances now (4.3)"
       description: |
-        Read from Yaghut with the customer's own session and filtered again here: held alone, owner who signs, a
+        Read from Yaghut with the technical account (D72) and filtered again here: held alone, owner who signs, a
         natural person's, open, in rials, and of a type the bank prices. Balances are never stored (D16). Needs every
         inquiry to have passed: 409 `request.not-submittable` otherwise.
       parameters:

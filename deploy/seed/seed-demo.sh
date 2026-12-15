@@ -23,7 +23,7 @@ login() { # kind user -> access token
 customer_token() { # national code -> access token
   local challenge
   challenge=$(curl -s -X POST "$BASE/auth/customer/login" -H "$JSON" \
-    -d "{\"username\":\"$1\",\"password\":\"x\",\"arcaptchaToken\":\"seed\"}" | field challengeId)
+    -d "{\"nationalCode\":\"$1\",\"arcaptchaToken\":\"seed\"}" | field challengeId)
   curl -s -X POST "$BASE/auth/customer/otp/verify" -H "$JSON" -d "{\"challengeId\":\"$challenge\",\"code\":\"1234\"}" | field accessToken
 }
 

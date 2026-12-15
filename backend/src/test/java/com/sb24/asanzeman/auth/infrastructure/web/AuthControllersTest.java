@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sb24.asanzeman.auth.domain.model.ClientInfo;
+import com.sb24.asanzeman.auth.domain.model.CustomerNotRegisteredException;
 import com.sb24.asanzeman.auth.domain.model.InvalidBankCredentialsException;
 import com.sb24.asanzeman.auth.domain.model.AgencyNotRegisteredException;
 import com.sb24.asanzeman.auth.domain.model.InvalidSessionException;
@@ -210,10 +211,10 @@ class AuthControllersTest {
     @Test
     void customerLoginSendsTheCodeAndReturnsTheChallenge() throws Exception {
         UUID id = UUID.randomUUID();
-        when(customerLogin.login("1000000011", "pw", "captcha")).thenReturn(new CustomerChallenge(id, 120));
+        when(customerLogin.login("1000000011", "captcha")).thenReturn(new CustomerChallenge(id, 120));
 
         mvc.perform(post("/api/auth/customer/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"1000000011\",\"password\":\"pw\",\"arcaptchaToken\":\"captcha\"}"))
+                        .content("{\"nationalCode\":\"1000000011\",\"arcaptchaToken\":\"captcha\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.challengeId").value(id.toString()))
                 .andExpect(jsonPath("$.expiresInSeconds").value(120));
@@ -222,9 +223,28 @@ class AuthControllersTest {
     @Test
     void aCustomerLoginWithMissingFieldsIs400() throws Exception {
         mvc.perform(post("/api/auth/customer/login").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"username\":\"1000000011\"}"))
+                        .content("{\"nationalCode\":\"1000000011\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.violations.password").exists());
+                .andExpect(jsonPath("$.violations.arcaptchaToken").exists());
+    }
+
+    @Test
+    void aCustomerLoginWithAWrongNationalCodeIs400() throws Exception {
+        mvc.perform(post("/api/auth/customer/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nationalCode\":\"1234567890\",\"arcaptchaToken\":\"c\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.violations.nationalCode").exists());
+    }
+
+    @Test
+    void aCustomerNoAgencyRegisteredIs403WithAPersianProblem() throws Exception {
+        when(customerLogin.login(any(), any())).thenThrow(new CustomerNotRegisteredException());
+
+        mvc.perform(post("/api/auth/customer/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nationalCode\":\"1000000011\",\"arcaptchaToken\":\"c\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("auth.customer.not-registered"))
+                .andExpect(jsonPath("$.detail").value("برای این کد ملی درخواستی ثبت نشده است."));
     }
 
     @Test

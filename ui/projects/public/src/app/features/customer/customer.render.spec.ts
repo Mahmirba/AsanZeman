@@ -1,10 +1,11 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { ArcaptchaProvider } from '@asanzeman/shared/auth/arcaptcha';
 import { RequestSummary } from '../../api/agency-requests.api';
 import { CustomerRequestsApi } from '../../api/customer-requests.api';
+import { CurrentUserStore } from '../authentication/current-user.store';
 import { CustomerLoginPage } from './customer-login.page';
 import { CustomerRequestDialog } from './requests/customer-request.dialog';
 import { CustomerRequestsPage } from './requests/customer-requests.page';
@@ -55,13 +56,14 @@ describe('customer login page (rendered)', () => {
     return TestBed.createComponent(CustomerLoginPage);
   }
 
-  it('asks for the user name and password first, in Persian', async () => {
+  it('asks for the national code first, in Persian, with no password', async () => {
     const fixture = render();
     await settle(fixture);
     const html = fixture.nativeElement as HTMLElement;
     expect(html.textContent).toContain('پنل مشتریان');
     expect(html.textContent).toContain('دریافت کد تأیید');
-    expect(html.querySelector('#login-username')).not.toBeNull();
+    expect(html.querySelector('#login-national-code')).not.toBeNull();
+    expect(html.querySelector('input[type=password]')).toBeNull();
     expect(html.querySelector('#login-code')).toBeNull();
     expect(visibleLatinWords(html)).toEqual([]);
   });
@@ -79,6 +81,45 @@ describe('customer login page (rendered)', () => {
     await settle(fixture);
     expect(html.textContent).toContain('زمان کد تمام شد');
     expect(visibleLatinWords(html)).toEqual([]);
+  });
+});
+
+describe('customer login page, national code', () => {
+  function render(startCustomerLogin: (code: string) => Promise<unknown>) {
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: CurrentUserStore, useValue: { startCustomerLogin } }] });
+    return TestBed.createComponent(CustomerLoginPage);
+  }
+
+  it('sends the national code in Latin digits, and asks for the code once it was sent', async () => {
+    const start = vi.fn(() => Promise.resolve({ challengeId: 'c1', expiresInSeconds: 120 }));
+    const fixture = render(start);
+    const page = fixture.componentInstance;
+    page.form.controls.nationalCode.setValue(' ۱۰۰۰۰۰۰۰۱۱ ');
+    await page.submit();
+    expect(start).toHaveBeenCalledWith('1000000011');
+    expect(page.challenge()?.challengeId).toBe('c1');
+    page.restart();
+    expect(page.form.controls.nationalCode.value).toBe(' ۱۰۰۰۰۰۰۰۱۱ ');
+  });
+
+  it('stops an empty or wrong national code before asking the server', async () => {
+    const start = vi.fn(() => Promise.resolve({ challengeId: 'c1', expiresInSeconds: 120 }));
+    const page = render(start).componentInstance;
+    await page.submit();
+    expect(page.nationalCodeError()).toBe('کد ملی را وارد کنید.');
+    page.form.controls.nationalCode.setValue('1234567890');
+    await page.submit();
+    expect(page.nationalCodeError()).toBe('کد ملی معتبر نیست.');
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's Persian answer when no agency registered the customer", async () => {
+    const problem = new HttpErrorResponse({ status: 403, error: { detail: 'برای این کد ملی درخواستی ثبت نشده است.' } });
+    const page = render(() => Promise.reject(problem)).componentInstance;
+    page.form.controls.nationalCode.setValue('1000000011');
+    await page.submit();
+    expect(page.errorMessage()).toBe('برای این کد ملی درخواستی ثبت نشده است.');
+    expect(page.challenge()).toBeNull();
   });
 });
 

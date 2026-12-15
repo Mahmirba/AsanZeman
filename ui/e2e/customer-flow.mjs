@@ -55,8 +55,7 @@ const typeInto = async (selector, value) => {
 
 async function signIn(username, code = '1234') {
   await page.goto(BASE + '/customer/login', { waitUntil: 'networkidle0' });
-  await typeInto('#login-username', username);
-  await typeInto('#login-password', 'x');
+  await typeInto('#login-national-code', username);
   await page.click('button[type=submit]');
   await page.waitForSelector('#login-code', { timeout: 15000 });
   await typeInto('#login-code', code);
@@ -66,8 +65,7 @@ async function signIn(username, code = '1234') {
 // --- sign in: step 1 shows the code step with a countdown
 await page.goto(BASE + '/customer/login', { waitUntil: 'networkidle0' });
 check('customer login page is the customer panel', (await text()).includes('پنل مشتریان'));
-await typeInto('#login-username', '1000000011');
-await typeInto('#login-password', 'x');
+await typeInto('#login-national-code', '1000000011');
 await page.click('button[type=submit]');
 await page.waitForSelector('#login-code', { timeout: 15000 });
 check('the code step shows a countdown', /زمان باقی‌مانده/.test(await text()));
