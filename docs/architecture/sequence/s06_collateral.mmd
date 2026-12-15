@@ -7,7 +7,7 @@ sequenceDiagram
     participant Y as Yaghut
     participant DB as Oracle
     P->>R: GET /api/customer/requests/{id}/deposits
-    R->>Y: POST /deposit {cif, OPEN, ACTUAL, owner and signatory, rial} with the customer JSESSIONID
+    R->>Y: POST /deposit {cif, OPEN, ACTUAL, owner and signatory, rial} on the technical account JSESSIONID (D72)
     Y-->>R: deposits with group, depositType, availableBalance
     Note over R: filter again: individual, open, not blocked, rial. Classify cheap or expensive. Balances never stored.
     R-->>P: eligible deposits
