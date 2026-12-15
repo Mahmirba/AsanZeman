@@ -1,4 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { CaptchaMissingError } from './arcaptcha';
 import { loginErrorMessage } from './login-error';
 
 describe('loginErrorMessage', () => {
@@ -15,6 +16,10 @@ describe('loginErrorMessage', () => {
   it('uses the generic message when there is no usable detail', () => {
     expect(loginErrorMessage(new HttpErrorResponse({ status: 400, error: {} }))).toContain('ورود ناموفق بود');
     expect(loginErrorMessage(new HttpErrorResponse({ status: 400, error: { detail: '  ' } }))).toContain('ورود ناموفق بود');
+  });
+
+  it('asks for the CAPTCHA when it was not solved', () => {
+    expect(loginErrorMessage(new CaptchaMissingError())).toBe('گزینهٔ «من ربات نیستم» را تأیید کنید.');
   });
 
   it('uses the generic message for anything that is not an HTTP error', () => {

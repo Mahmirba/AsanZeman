@@ -19,6 +19,7 @@
           <sbui-form-field #nationalCodeField controlId="login-national-code" label="کد ملی" [required]="true" [error]="nationalCodeError()">
             <sbui-input id="login-national-code" name="nationalCode" inputmode="numeric" autocomplete="off" [maxlength]="10" formControlName="nationalCode" size="md" [required]="true" [invalid]="!!nationalCodeError()" [ariaDescribedBy]="nationalCodeField.describedById()" />
           </sbui-form-field>
+          <app-arcaptcha panel="customer" />
           @if (errorMessage()) {
             <p class="sbui-login__error" role="alert">{{ errorMessage() }}</p>
           }

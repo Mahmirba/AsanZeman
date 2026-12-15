@@ -19,7 +19,7 @@ async function api(path, options = {}) {
   const body = await response.json().catch(() => ({}));
   return { status: response.status, body };
 }
-const agency = await api('/auth/agency/login', { method: 'POST', body: JSON.stringify({ username: 'agency1', password: 'x', arcaptchaToken: 't' }) });
+const agency = await api('/auth/agency/login', { method: 'POST', body: JSON.stringify({ username: 'agency1', password: 'x', arcaptchaToken: '000000000000000000000000000000' }) });
 const bearer = { Authorization: 'Bearer ' + agency.body.accessToken };
 const register = (nationalCode) =>
   api('/agency/requests', { method: 'POST', headers: bearer, body: JSON.stringify({ nationalCode, branchCode: '0123', amount: 50000000, dueDate: '1406/01/20' }) });

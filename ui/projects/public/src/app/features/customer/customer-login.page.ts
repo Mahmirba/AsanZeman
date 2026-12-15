@@ -5,6 +5,7 @@ import { FormFieldComponent, InputComponent } from '@sbui/forms';
 import { ButtonComponent, IconComponent } from '@sbui/ui';
 import { CUSTOMER_HOME_PATH, CurrentUserStore, OtpChallenge, safeReturnUrl } from '../authentication/current-user.store';
 import { loginErrorMessage } from '@asanzeman/shared/auth/login-error';
+import { ArcaptchaWidget } from '@asanzeman/shared/auth/arcaptcha-widget';
 import { normalizeDigits } from '@asanzeman/shared/jalali';
 import { nationalCodeValidator } from '../requests/register/registration.model';
 
@@ -30,7 +31,7 @@ export function countdownText(seconds: number): string {
 @Component({
   selector: 'app-customer-login-page',
   standalone: true,
-  imports: [ReactiveFormsModule, InputComponent, FormFieldComponent, ButtonComponent, IconComponent],
+  imports: [ReactiveFormsModule, InputComponent, FormFieldComponent, ButtonComponent, IconComponent, ArcaptchaWidget],
   templateUrl: './customer-login.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
