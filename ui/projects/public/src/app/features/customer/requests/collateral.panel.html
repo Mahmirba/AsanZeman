@@ -1,5 +1,4 @@
-<section class="surface details__card" aria-labelledby="collateral-title">
-  <h3 id="collateral-title" class="section-title">انتخاب وثیقه</h3>
+<div class="collateral">
 
   @switch (state()) {
     @case ('loading') {
@@ -17,7 +16,7 @@
       @if (!deposits().length) {
         <sbui-alert variant="warning" role="status" [title]="'سپردهٔ واجد شرایطی برای وثیقه پیدا نشد.'">سپرده باید انفرادی، ریالی و باز باشد.</sbui-alert>
       } @else {
-        <p>سهم وجه نقد را انتخاب کنید (دست‌کم ۲۰ درصد) و سپرده‌های مورد نظر را برای وجه نقد و توثیق علامت بزنید. موجودی سپرده‌ها همین لحظه از بانک خوانده می‌شود.</p>
+        <p class="collateral__intro">سهم وجه نقد را انتخاب کنید (دست‌کم ۲۰ درصد) و سپرده‌های مورد نظر را برای وجه نقد و توثیق علامت بزنید. موجودی سپرده‌ها همین لحظه از بانک خوانده می‌شود.</p>
 
         <div class="field-grid">
           <sbui-form-field controlId="collateral-percent" label="سهم وجه نقد">
@@ -25,7 +24,7 @@
           </sbui-form-field>
         </div>
 
-        <dl class="collateral__facts">
+        <dl class="collateral__facts collateral__facts--tiles">
           <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ formatRials(amount()) }}</dd></div>
           <div><dt>وجه نقد (ریال)</dt><dd>{{ formatRials(cashRequired()) }}</dd></div>
           <div><dt>مبنای توثیق (ریال)</dt><dd>{{ formatRials(pledgeRequired()) }}</dd></div>
@@ -87,12 +86,12 @@
         </div>
 
         @if (result(); as r) {
-          <div class="collateral__group" aria-live="polite">
+          <div class="collateral__group collateral__result" aria-live="polite">
             <h4>نتیجهٔ محاسبه</h4>
-            <dl class="collateral__facts">
+            <dl class="collateral__facts collateral__facts--tiles">
               <div><dt>وجه نقد (ریال)</dt><dd>{{ formatRials(r.cash) }}</dd></div>
               <div><dt>مبنای توثیق (ریال)</dt><dd>{{ formatRials(r.pledgeBase) }}</dd></div>
-              <div><dt>جمع وثیقه (ریال)</dt><dd><strong>{{ formatRials(r.totalCollateral) }}</strong></dd></div>
+              <div class="collateral__total"><dt>جمع وثیقه (ریال)</dt><dd><strong>{{ formatRials(r.totalCollateral) }}</strong></dd></div>
             </dl>
             <div class="details__table-wrap">
               <table class="details__table">
@@ -122,7 +121,7 @@
       }
     }
   }
-</section>
+</div>
 
 <sbui-confirm-dialog
   [open]="confirmOpen()"

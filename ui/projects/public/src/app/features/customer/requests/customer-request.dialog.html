@@ -37,102 +37,110 @@
             @if (problem()) {
               <sbui-alert variant="danger" role="alert" [title]="problem()" />
             }
-
-            <section class="surface details__card" aria-labelledby="customer-facts">
-              <h3 id="customer-facts" class="section-title">مشخصات درخواست</h3>
-              <dl class="details__facts">
-                <div><dt>کد رهگیری</dt><dd><bdi>{{ r.trackingCode }}</bdi></dd></div>
-                <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ amount() }}</dd></div>
-                <div><dt>شعبه</dt><dd>{{ r.branchName || r.branchCode }}</dd></div>
-                <div><dt>تاریخ سررسید</dt><dd><bdi>{{ r.dueDate }}</bdi></dd></div>
-                <div><dt>تاریخ ثبت</dt><dd><bdi>{{ r.registeredAtJalali }}</bdi></dd></div>
-                <div><dt>آژانس</dt><dd>{{ r.agencyName }}</dd></div>
-              </dl>
-            </section>
-
-            <section class="surface details__card" aria-labelledby="customer-companions">
-              <h3 id="customer-companions" class="section-title">همراهان</h3>
-              @if (companions().length) {
-                <div class="details__table-wrap">
-                  <table class="details__table">
-                    <thead>
-                      <tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr>
-                    </thead>
-                    <tbody>
-                      @for (c of companions(); track c.nationalCode) {
-                        <tr>
-                          <td>{{ c.fullName }}</td>
-                          <td><bdi>{{ c.nationalCode }}</bdi></td>
-                          <td><bdi>{{ c.birthDate }}</bdi></td>
-                          <td><bdi class="latin">{{ c.passportNumber }}</bdi></td>
-                        </tr>
-                      }
-                    </tbody>
-                  </table>
-                </div>
-              } @else {
-                <p>همراهی ثبت نشده است.</p>
-              }
-            </section>
-
-            @if (sent(); as done) {
+            @if (sent()) {
               <sbui-alert variant="success" role="status" [title]="'درخواست شما به شعبه ارسال شد و در انتظار بررسی شعبه است.'" />
             }
 
-            @if (inquirable() || run()) {
-              <section class="surface details__card" aria-labelledby="customer-inquiries">
-                <h3 id="customer-inquiries" class="section-title">استعلام‌ها</h3>
-                @if (run(); as current) {
-                  @if (current.finishedAtJalali || current.startedAtJalali) {
-                    <p class="inquiry__note">تاریخ آخرین استعلام: <bdi>{{ current.finishedAtJalali || current.startedAtJalali }}</bdi></p>
-                  }
-                }
-                @if (!run() && !running()) {
-                  <p>برای ادامهٔ درخواست، استعلام‌های لازم باید انجام شود. این کار چند لحظه طول می‌کشد.</p>
-                }
-                @if (finished() && message()) {
-                  <sbui-alert [variant]="decision() === 'PROCEED' ? 'success' : decision() === 'REJECT' ? 'danger' : 'warning'" role="status" [title]="message()" />
-                }
-                <ul class="inquiry__list" aria-live="polite">
-                  @for (row of rows(); track row.type) {
-                    <li class="inquiry__item">
-                      <span class="inquiry__name">
-                        {{ row.title }}
-                        @if (row.note) {
-                          <span class="inquiry__note">{{ row.note }}</span>
+            <sbui-accordion id="customer-steps" class="customer-steps" [(expanded)]="openSteps">
+              <ng-template sbuiPanel="facts" label="۱. مشخصات درخواست">
+                <dl class="details__facts details__facts--tiles">
+                  <div><dt>کد رهگیری</dt><dd><bdi>{{ r.trackingCode }}</bdi></dd></div>
+                  <div><dt>مبلغ ضمانت‌نامه (ریال)</dt><dd>{{ amount() }}</dd></div>
+                  <div><dt>شعبه</dt><dd>{{ r.branchName || r.branchCode }}</dd></div>
+                  <div><dt>تاریخ سررسید</dt><dd><bdi>{{ r.dueDate }}</bdi></dd></div>
+                  <div><dt>تاریخ ثبت</dt><dd><bdi>{{ r.registeredAtJalali }}</bdi></dd></div>
+                  <div><dt>آژانس</dt><dd>{{ r.agencyName }}</dd></div>
+                </dl>
+
+                <h4 id="customer-companions" class="section-title">همراهان</h4>
+                @if (companions().length) {
+                  <div class="details__table-wrap">
+                    <table class="details__table" aria-labelledby="customer-companions">
+                      <thead>
+                        <tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr>
+                      </thead>
+                      <tbody>
+                        @for (c of companions(); track c.nationalCode) {
+                          <tr>
+                            <td>{{ c.fullName }}</td>
+                            <td><bdi>{{ c.nationalCode }}</bdi></td>
+                            <td><bdi>{{ c.birthDate }}</bdi></td>
+                            <td><bdi class="latin">{{ c.passportNumber }}</bdi></td>
+                          </tr>
                         }
-                      </span>
-                      @if (row.result) {
-                        <sbui-badge [variant]="resultVariants[row.result]" size="sm">{{ resultTexts[row.result] }}</sbui-badge>
-                      } @else if (running()) {
-                        <span class="inquiry__progress"><sbui-icon name="refresh" size="sm" /> در حال انجام</span>
-                      } @else {
-                        <sbui-badge variant="neutral" appearance="soft" size="sm">هنوز انجام نشده</sbui-badge>
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <p class="inquiry__note">همراهی ثبت نشده است.</p>
+                }
+              </ng-template>
+
+              @if (inquirable() || run()) {
+                <ng-template sbuiPanel="inquiries" [label]="inquiriesLabel()">
+                  @if (!run() && !running()) {
+                    <p>برای ادامهٔ درخواست، استعلام‌های لازم باید انجام شود. این کار چند لحظه طول می‌کشد؛ برای شروع، دکمهٔ «شروع استعلام» را بزنید.</p>
+                  } @else {
+                    <p class="inquiry__summary">
+                      <span>{{ answered() }} از {{ rows().length }} استعلام پاسخ گرفت</span>
+                      @if (run(); as current) {
+                        @if (current.finishedAtJalali || current.startedAtJalali) {
+                          <span>تاریخ آخرین استعلام: <bdi>{{ current.finishedAtJalali || current.startedAtJalali }}</bdi></span>
+                        }
                       }
-                    </li>
+                    </p>
                   }
-                </ul>
-              </section>
-            }
-
-            @if (!sent() && inquirable() && decision() === 'PROCEED' && !termsAccepted()) {
-              <section class="surface details__card" aria-labelledby="customer-terms">
-                <h3 id="customer-terms" class="section-title">شرایط و ضوابط</h3>
-                <ul class="stack">
-                  @for (paragraph of terms(); track $index) {
-                    <li>{{ paragraph }}</li>
+                  @if (finished() && message()) {
+                    <sbui-alert [variant]="decision() === 'PROCEED' ? 'success' : decision() === 'REJECT' ? 'danger' : 'warning'" role="status" [title]="message()" />
                   }
-                </ul>
-                <sbui-checkbox [ngModel]="termsTicked()" (ngModelChange)="termsTicked.set(!!$event)">شرایط و ضوابط را خواندم و قبول دارم (قبول شرایط)</sbui-checkbox>
-                <div>
-                  <sbui-button type="button" [disabled]="!termsTicked()" (click)="acceptTerms()">ادامه</sbui-button>
-                </div>
-              </section>
-            }
+                  <ul class="inquiry__list" aria-live="polite">
+                    @for (row of rows(); track row.type) {
+                      <li class="inquiry__item">
+                        <span class="inquiry__name">
+                          {{ row.title }}
+                          @if (row.note) {
+                            <span class="inquiry__note">{{ row.note }}</span>
+                          }
+                        </span>
+                        @if (row.result) {
+                          <sbui-badge [variant]="resultVariants[row.result]" size="sm">{{ resultTexts[row.result] }}</sbui-badge>
+                        } @else if (running()) {
+                          <span class="inquiry__progress"><sbui-icon name="refresh" size="sm" /> در حال انجام</span>
+                        } @else {
+                          <sbui-badge variant="neutral" appearance="soft" size="sm">هنوز انجام نشده</sbui-badge>
+                        }
+                      </li>
+                    }
+                  </ul>
+                </ng-template>
+              }
 
-            @if (!sent() && inquirable() && decision() === 'PROCEED' && termsAccepted()) {
-              <app-collateral-panel [requestId]="r.id ?? ''" [amount]="r.amount ?? 0" (submitted)="submitted($event)" />
-            }
+              @if (continuing()) {
+                <ng-template sbuiPanel="terms" [label]="termsLabel()" [disabled]="!passed()">
+                  <div class="terms__box">
+                    <ol class="terms__list">
+                      @for (paragraph of terms(); track $index) {
+                        <li>{{ paragraph }}</li>
+                      }
+                    </ol>
+                  </div>
+                  @if (termsAccepted()) {
+                    <p class="inquiry__note">شرایط و ضوابط را پذیرفته‌اید. در مرحلهٔ بعد وثیقه را انتخاب کنید.</p>
+                  } @else {
+                    <sbui-checkbox [ngModel]="termsTicked()" (ngModelChange)="termsTicked.set(!!$event)">شرایط و ضوابط را خواندم و قبول دارم (قبول شرایط)</sbui-checkbox>
+                    <div class="step__actions">
+                      <sbui-button type="button" [disabled]="!termsTicked()" (click)="acceptTerms()">ادامه</sbui-button>
+                    </div>
+                  }
+                </ng-template>
+
+                <ng-template sbuiPanel="collateral" label="۴. انتخاب وثیقه" [disabled]="!passed() || !termsAccepted()">
+                  @if (passed() && termsAccepted()) {
+                    <app-collateral-panel [requestId]="r.id ?? ''" [amount]="r.amount ?? 0" (submitted)="submitted($event)" />
+                  }
+                </ng-template>
+              }
+            </sbui-accordion>
           }
         }
       }

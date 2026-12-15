@@ -147,6 +147,44 @@ describe('CustomerRequestDialog', () => {
     expect(changed).toHaveBeenCalledTimes(1);
   });
 
+  it('opens the step the customer is on: inquiries, then the terms, then the collateral, and the facts once sent', () => {
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries: () => of(finished('PROCEED')) });
+    const opened = () => {
+      TestBed.tick();
+      return dialog.openSteps();
+    };
+    expect(opened()).toEqual(['inquiries']);
+    expect(dialog.inquiriesLabel()).toBe('۲. استعلام‌ها (انجام نشده)');
+    dialog.start();
+    expect(opened()).toEqual(['terms']);
+    expect(dialog.inquiriesLabel()).toBe('۲. استعلام‌ها (انجام شد)');
+    expect(dialog.answered()).toBe(1);
+    expect(dialog.termsLabel()).toBe('۳. شرایط و ضوابط');
+    dialog.termsTicked.set(true);
+    dialog.acceptTerms();
+    expect(opened()).toEqual(['collateral']);
+    expect(dialog.termsLabel()).toBe('۳. شرایط و ضوابط (پذیرفته شد)');
+    dialog.submitted({ status: 'PENDING_BRANCH_REVIEW', statusLabel: 'در انتظار بررسی شعبه' });
+    expect(dialog.continuing()).toBe(false);
+    expect(opened()).toEqual(['facts']);
+  });
+
+  it('names the state of the inquiries in their step', () => {
+    const states: [InquiryRun, string][] = [
+      [running, 'در حال انجام'],
+      [finished('REJECT'), 'رد شد'],
+      [finished('BLOCKED'), 'نیاز به تلاش دوباره'],
+      [{ runId: 'run1', status: 'STALE', inquiries: [] }, 'نیاز به تلاش دوباره'],
+    ];
+    for (const [run, state] of states) {
+      TestBed.resetTestingModule();
+      const dialog = setup({ details: () => of(details('ISSUED')), latestInquiryRun: () => of(run), inquiryRun: () => of(run) });
+      expect(dialog.inquiriesLabel()).toBe(`۲. استعلام‌ها (${state})`);
+      expect(dialog.openSteps()).toEqual(['facts']);
+      dialog.close();
+    }
+  });
+
   it('shows the latest run in every status, with its date', () => {
     const latest = { ...finished('PROCEED'), startedAtJalali: '1405/09/02 13:30:00', finishedAtJalali: '1405/09/02 13:30:08' };
     const dialog = setup({ details: () => of(details('ISSUED')), latestInquiryRun: () => of(latest) });

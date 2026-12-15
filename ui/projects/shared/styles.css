@@ -399,6 +399,40 @@ main {
 .details__table-wrap {
   overflow-x: auto;
 }
+/* Facts as soft tiles (the customer's request steps). */
+.details__facts--tiles > div {
+  display: grid;
+  gap: var(--sbui-space-1);
+  padding: var(--sbui-space-3);
+  border-radius: var(--sbui-radius-lg);
+  background: var(--sbui-color-gray-50);
+}
+.details__facts--tiles dd {
+  font-weight: 600;
+}
+
+/*
+ * The customer's request steps (sbui accordion): a bolder heading, a tinted strip on the open step, the panel body a
+ * grid with the usual gap, and the step boxes on white so they stand out from the dialog.
+ */
+.customer-steps .pattern-disclosure {
+  overflow: hidden;
+  background: var(--sbui-color-white);
+  margin-block-end: var(--sbui-space-3);
+}
+.customer-steps .pattern-disclosure > h3 > button {
+  font-weight: 600;
+  padding-inline: var(--sbui-space-4);
+}
+.customer-steps .pattern-disclosure > h3 > button[aria-expanded='true'] {
+  background: var(--sbui-color-gray-50);
+  border-block-end: 1px solid var(--sbui-color-gray-200);
+}
+.customer-steps .pattern-content {
+  display: grid;
+  gap: var(--sbui-space-4);
+  padding: var(--sbui-space-4);
+}
 .details__table {
   width: 100%;
   border-collapse: collapse;
