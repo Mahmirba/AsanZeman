@@ -7,6 +7,43 @@ mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, extra = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? '  ' + extra : ''}`); };
+
+// --- the revocation step needs an issued request, and every run uses one up: issue one through the API when none is left
+// (as deploy/seed/seed-demo.sh does: agency registers, customer runs the inquiries and collateral, branch issues)
+const API = (process.env.UI_URL ?? 'http://localhost:4200') + '/api';
+const TEST_CAPTCHA = '000000000000000000000000000000';
+async function call(path, token, body, method = body === undefined ? 'GET' : 'POST') {
+  const response = await fetch(API + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json().catch(() => ({})) };
+}
+const signIn = async (kind, username) => (await call(`/auth/${kind}/login`, null, { username, password: 'x', arcaptchaToken: TEST_CAPTCHA })).body.accessToken;
+async function ensureIssued() {
+  const agency = await signIn('agency', 'agency1');
+  if ((await call('/agency/requests?status=ISSUED&size=1', agency)).body.total > 0) return 'already there';
+  const made = await call('/agency/requests', agency, { nationalCode: '1000000079', branchCode: '0123', amount: 60000000, dueDate: '1406/01/20' });
+  if (made.status !== 201) return `register ${made.status}`;
+  const challenge = (await call('/auth/customer/login', null, { nationalCode: '1000000079', arcaptchaToken: TEST_CAPTCHA })).body.challengeId;
+  const customer = (await call('/auth/customer/otp/verify', null, { challengeId: challenge, code: '1234' })).body.accessToken;
+  const run = (await call(`/customer/requests/${made.body.id}/inquiries`, customer, {})).body.runId;
+  for (let i = 0; i < 10; i++) {
+    await sleep(2000);
+    if ((await call(`/customer/requests/${made.body.id}/inquiries/${run}`, customer)).body.status === 'FINISHED') break;
+  }
+  await call(`/customer/requests/${made.body.id}/collateral`, customer, { cashPercent: 20, cashDeposits: ['D-100'], pledgeDeposits: ['D-300'] });
+  const submitted = await call(`/customer/requests/${made.body.id}/submit`, customer, {});
+  if (submitted.status !== 200) return `submit ${submitted.status}`;
+  const branch = await signIn('bank', 'seed-branch');
+  await call(`/branch/requests/${made.body.id}/lock`, branch, {});
+  const issued = await call(`/branch/requests/${made.body.id}/issue`, branch, { guaranteeNumber: `G-E2E-${Date.now()}` });
+  return issued.status === 200 ? 'issued one' : `issue ${issued.status}`;
+}
+const issuedSetUp = await ensureIssued();
+check('an issued request exists for the revocation step', issuedSetUp === 'already there' || issuedSetUp === 'issued one', issuedSetUp);
+
 const browser = await puppeteer.launch({ executablePath: process.env.BROWSER_PATH ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe', headless: true, args: ['--no-sandbox'], defaultViewport: { width: 1366, height: 800 } });
 const page = await browser.newPage();
 const errors = []; const api = [];

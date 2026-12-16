@@ -23,11 +23,31 @@ const agency = await api('/auth/agency/login', { method: 'POST', body: JSON.stri
 const bearer = { Authorization: 'Bearer ' + agency.body.accessToken };
 const register = (nationalCode) =>
   api('/agency/requests', { method: 'POST', headers: bearer, body: JSON.stringify({ nationalCode, branchCode: '0123', amount: 50000000, dueDate: '1406/01/20' }) });
+// the request to open for each customer: the one registered here, or (409) the one already open at the agency.
+// Other requests of the same customer (seed data, earlier runs) may share its status with their inquiries already done.
+const waiting = {};
 for (const code of ['1000000011', '1000000214']) {
-  const made = await register(code);
-  // 409 = a request is already open for that customer; the list below tells whether it is the one waiting
+  let made = await register(code);
+  if (made.status === 409) {
+    // a registration for the same customer within the last 10 s (D47) is refused too; wait it out once
+    await new Promise((r) => setTimeout(r, 11000));
+    made = await register(code);
+  }
   check(`agency registered a request for ${code} (or one is open)`, made.status === 201 || made.status === 200 || made.status === 409, `status ${made.status}`);
+  if (made.body.trackingCode) waiting[code] = made.body.trackingCode;
+  else {
+    const open = await api(`/agency/requests?nationalCode=${code}&status=REGISTERED_AT_AGENCY&size=50`, { headers: bearer });
+    waiting[code] = open.body.items?.[0]?.trackingCode ?? '';
+  }
 }
+/** Clicks «ادامه عملیات» on the row of the request with this tracking code (digits in any script). */
+const openWaiting = (trackingCode) => page.evaluate((code) => {
+  const latin = (s) => s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => code && latin(r.textContent).includes(code));
+  const go = row && [...row.querySelectorAll('button')].find((b) => b.textContent.includes('ادامه عملیات') && !b.disabled);
+  go?.click();
+  return !!go;
+}, trackingCode);
 
 const browser = await puppeteer.launch({
   executablePath: process.env.BROWSER_PATH ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -106,12 +126,7 @@ check('a customer cannot open the agency list (sent to their own)', new URL(page
 // --- open the request that waits for its inquiries (a dialog over the list, never another page)
 await page.goto(BASE + '/customer/requests', { waitUntil: 'networkidle0' });
 await sleep(2000);
-const opened = await page.evaluate(() => {
-  const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ثبت درخواست در پنل آژانس'));
-  const go = row && [...row.querySelectorAll('button')].find((b) => b.textContent.includes('ادامه عملیات') && !b.disabled);
-  go?.click();
-  return !!go;
-});
+const opened = await openWaiting(waiting['1000000011']);
 check('there is a request waiting for its inquiries', opened);
 await page.waitForSelector('app-customer-request-dialog .modal-dialog', { timeout: 10000 });
 await sleep(1000);
@@ -185,10 +200,7 @@ await page.evaluate(() => sessionStorage.clear());
 await signIn('1000000214');
 await page.waitForFunction(() => location.pathname === '/customer/requests', { timeout: 15000 });
 await sleep(2500);
-await page.evaluate(() => {
-  const row = [...document.querySelectorAll('sbui-my-grid tbody tr')].find((r) => r.textContent.includes('ثبت درخواست در پنل آژانس'));
-  [...(row?.querySelectorAll('button') ?? [])].find((b) => b.textContent.includes('ادامه عملیات'))?.click();
-});
+await openWaiting(waiting['1000000214']);
 await page.waitForSelector('app-customer-request-dialog .modal-dialog', { timeout: 10000 });
 await sleep(800);
 await clickText('app-customer-request-dialog', 'شروع استعلام');

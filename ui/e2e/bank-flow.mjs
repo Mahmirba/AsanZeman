@@ -340,9 +340,12 @@ await sleep(1200);
 await clickText('sbui-my-grid', 'افزودن آژانس');
 await page.waitForSelector('#agency-national-id', { timeout: 5000 });
 await page.type('#agency-national-id', '12345678901');
+const errorsBeforeUnknown = errors.length;
 await clickText('sbui-modal .modal-dialog__body', 'جستجو', true);
 await sleep(1500);
 check('a national ID the bank does not know is «این مشتری در بانک تعریف نشده است»', (await text()).includes('این مشتری در بانک تعریف نشده است'));
+// the browser logs that lookup's 400 as a console error: it is the answer this step expects
+errors.splice(errorsBeforeUnknown, errors.length - errorsBeforeUnknown, ...errors.slice(errorsBeforeUnknown).filter((e) => !e.includes('status of 400')));
 const agencyId = '1010000' + String(1000 + Math.floor(Math.random() * 9000)).slice(-4);
 await typeInto('#agency-national-id', agencyId);
 await clickText('sbui-modal .modal-dialog__body', 'جستجو', true);

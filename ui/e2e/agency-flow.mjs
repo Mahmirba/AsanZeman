@@ -65,7 +65,8 @@ check('login page has no English words', !/[A-Za-z]{3,}/.test(loginText.replace(
 await page.type('#login-username', 'agency1');
 await page.type('#login-password', 'wrong');
 await page.click('button[type=submit]');
-await sleep(1500);
+// the login checks ARcaptcha first (D37), which can take a few seconds
+await page.waitForFunction(() => document.body.innerText.includes('اشتباه'), { timeout: 15000 }).catch(() => undefined);
 check('wrong password shows a Persian error and stays on login', location_ok(await page.url(), '/login') && (await text()).includes('اشتباه'));
 function location_ok(url, path) { return new URL(url).pathname === path; }
 await page.click('#login-password', { clickCount: 3 });
@@ -152,11 +153,26 @@ await page.evaluate(() => {
 await sleep(2000);
 check('cancelling shows the outcome and the new status', (await text()).includes('درخواست لغو شد.'));
 await shot('e2e-5-cancelled');
+const latin = (s) => s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+const tracking = (latin(await page.$eval('app-request-details-dialog', (e) => e.textContent)).match(/\d{18}/) ?? [''])[0];
 await clickText('app-request-details-dialog', 'بستن');
 await sleep(1200);
-check('list shows the request as cancelled', (await page.evaluate(() => document.querySelector('sbui-my-grid tbody tr').textContent)).includes('لغو شده'));
+// «ثبت درخواست صدور» lists only requests still open at the agency or the branch (D66): a cancelled one leaves it
+check('the cancelled request leaves the issuance list', tracking !== '' && !latin(await page.$eval('sbui-my-grid', (e) => e.textContent)).includes(tracking), `tracking=${tracking}`);
+
+// --- «پیگیری درخواست‌ها» lists every status; find it there by tracking code
+await page.goto(BASE + '/requests', { waitUntil: 'networkidle0' });
+await sleep(1200);
+await page.type('#flt-tracking', tracking);
+await clickText('sbui-my-grid', 'اعمال فیلتر');
+await sleep(1500);
+check('the tracking list shows the request as cancelled', await page.evaluate((code) => {
+  const latin = (s) => s.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)));
+  return [...document.querySelectorAll('sbui-my-grid tbody tr')].some((r) => latin(r.textContent).includes(code) && r.textContent.includes('لغو شده'));
+}, tracking));
 
 // --- filters
+await page.click('#flt-tracking', { clickCount: 3 });
 await page.type('#flt-tracking', '999999');
 await clickText('sbui-my-grid', 'اعمال فیلتر');
 await sleep(1500);
