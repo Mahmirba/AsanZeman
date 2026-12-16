@@ -4,7 +4,7 @@ import type { CollateralAllocation, Deposit } from '../../../api/customer-reques
 export const CASH_PERCENTS: readonly number[] = [20, 30, 40, 50, 60, 70, 80, 90, 100];
 export const MIN_CASH_PERCENT = 20;
 
-export const priceClassTexts = { CHEAP: 'کم‌هزینه', EXPENSIVE: 'پرهزینه' } as const;
+export const priceClassTexts = { CHEAP: 'ارزان‌قیمت', EXPENSIVE: 'گران‌قیمت' } as const;
 export const kindTexts = { CASH: 'وجه نقد', PLEDGE: 'توثیق سپرده' } as const;
 
 /** The cash part of a guarantee in rials, rounded up to the whole rial so the bank is never under-covered (D18). */
