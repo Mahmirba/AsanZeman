@@ -4,6 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CheckboxComponent, FormFieldComponent, InputComponent } from '@sbui/forms';
 import { ButtonComponent, IconComponent } from '@sbui/ui';
 import { loginErrorMessage } from '@asanzeman/shared/auth/login-error';
+import { ArcaptchaWidget } from '@asanzeman/shared/auth/arcaptcha-widget';
 import { safeReturnUrl } from '@asanzeman/shared/auth/return-url';
 import { BankSessionStore, HOME_PATH } from './bank-session.store';
 
@@ -11,7 +12,7 @@ import { BankSessionStore, HOME_PATH } from './bank-session.store';
 @Component({
   selector: 'app-bank-login-page',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, InputComponent, FormFieldComponent, CheckboxComponent, ButtonComponent, IconComponent],
+  imports: [ReactiveFormsModule, FormsModule, InputComponent, FormFieldComponent, CheckboxComponent, ButtonComponent, IconComponent, ArcaptchaWidget],
   templateUrl: './login.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

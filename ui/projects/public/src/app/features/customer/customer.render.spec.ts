@@ -2,7 +2,6 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { ArcaptchaProvider } from '@asanzeman/shared/auth/arcaptcha';
 import { RequestSummary } from '../../api/agency-requests.api';
 import { CustomerRequestsApi } from '../../api/customer-requests.api';
 import { CurrentUserStore } from '../authentication/current-user.store';
@@ -51,7 +50,7 @@ const summary: RequestSummary = {
 describe('customer login page (rendered)', () => {
   function render() {
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: HttpClient, useValue: {} }, { provide: ArcaptchaProvider, useValue: { token: () => Promise.resolve('t') } }],
+      providers: [provideRouter([]), { provide: HttpClient, useValue: {} }],
     });
     return TestBed.createComponent(CustomerLoginPage);
   }

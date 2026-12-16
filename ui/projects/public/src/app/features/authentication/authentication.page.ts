@@ -10,11 +10,12 @@ import { InputComponent, FormFieldComponent, CheckboxComponent } from '@sbui/for
 import { ButtonComponent, IconComponent } from '@sbui/ui';
 import { CurrentUserStore, safeReturnUrl } from './current-user.store';
 import { loginErrorMessage } from '@asanzeman/shared/auth/login-error';
+import { ArcaptchaWidget } from '@asanzeman/shared/auth/arcaptcha-widget';
 
 @Component({
   selector: 'app-authentication-page',
   standalone: true,
-  imports: [ReactiveFormsModule, FormsModule, InputComponent, FormFieldComponent, CheckboxComponent, ButtonComponent, IconComponent],
+  imports: [ReactiveFormsModule, FormsModule, InputComponent, FormFieldComponent, CheckboxComponent, ButtonComponent, IconComponent, ArcaptchaWidget],
   templateUrl: './authentication.page.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

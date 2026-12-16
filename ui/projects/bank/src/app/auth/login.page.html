@@ -22,6 +22,7 @@
           <sbui-input id="login-password" name="password" autocomplete="current-password" [type]="passwordVisible() ? 'text' : 'password'" formControlName="password" size="md" [required]="true" [invalid]="!!passwordError()" [ariaDescribedBy]="passwordField.describedById()" />
         </sbui-form-field>
         <sbui-checkbox [ngModel]="passwordVisible()" [ngModelOptions]="{ standalone: true }" (ngModelChange)="passwordVisible.set($event)" ariaLabel="نمایش گذرواژه">نمایش گذرواژه</sbui-checkbox>
+        <app-arcaptcha panel="bank" />
         @if (errorMessage()) {
           <p class="sbui-login__error" role="alert">{{ errorMessage() }}</p>
         }

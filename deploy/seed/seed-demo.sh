@@ -17,13 +17,13 @@ body() { sed '$d'; }
 code() { tail -n1; }
 
 login() { # kind user -> access token
-  curl -s -X POST "$BASE/auth/$1/login" -H "$JSON" -d "{\"username\":\"$2\",\"password\":\"x\",\"arcaptchaToken\":\"seed\"}" | field accessToken
+  curl -s -X POST "$BASE/auth/$1/login" -H "$JSON" -d "{\"username\":\"$2\",\"password\":\"x\",\"arcaptchaToken\":\"000000000000000000000000000000\"}" | field accessToken
 }
 
 customer_token() { # national code -> access token
   local challenge
   challenge=$(curl -s -X POST "$BASE/auth/customer/login" -H "$JSON" \
-    -d "{\"nationalCode\":\"$1\",\"arcaptchaToken\":\"seed\"}" | field challengeId)
+    -d "{\"nationalCode\":\"$1\",\"arcaptchaToken\":\"000000000000000000000000000000\"}" | field challengeId)
   curl -s -X POST "$BASE/auth/customer/otp/verify" -H "$JSON" -d "{\"challengeId\":\"$challenge\",\"code\":\"1234\"}" | field accessToken
 }
 
