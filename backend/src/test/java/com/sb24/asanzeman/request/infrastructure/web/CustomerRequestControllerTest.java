@@ -7,14 +7,20 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.sb24.asanzeman.request.domain.model.CollateralAllocation;
+import com.sb24.asanzeman.request.domain.model.CollateralKind;
 import com.sb24.asanzeman.request.domain.model.Companion;
+import com.sb24.asanzeman.request.domain.model.CustomerRequestDetails;
+import com.sb24.asanzeman.request.domain.model.PriceClass;
 import com.sb24.asanzeman.request.domain.model.RequestDetails;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.in.CustomerRequestsUseCase;
+import com.sb24.asanzeman.shared.model.Rials;
 import com.sb24.asanzeman.shared.web.ProblemDetailExceptionHandler;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -82,14 +88,31 @@ class CustomerRequestControllerTest {
     }
 
     @Test
-    void detailsCarryTheCompanions() throws Exception {
+    void detailsCarryTheCompanionsAndTheChosenCollateral() throws Exception {
         var companion = new Companion("Sara Rezaei", "0012345679", LocalDate.of(2016, 4, 1), "P1234567");
-        when(requests.get(CUSTOMER, SUMMARY.id())).thenReturn(new RequestDetails(SUMMARY, List.of(companion)));
+        var pledge = new CollateralAllocation("D-300", CollateralKind.PLEDGE, PriceClass.EXPENSIVE, 80,
+                new BigDecimal("1.05"), Rials.of(64_000_000), Rials.of(67_200_000));
+        when(requests.get(CUSTOMER, SUMMARY.id())).thenReturn(
+                new CustomerRequestDetails(new RequestDetails(SUMMARY, List.of(companion)), List.of(pledge)));
 
         mvc.perform(get("/api/customer/requests/" + SUMMARY.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.request.trackingCode").value("012300420509020001"))
-                .andExpect(jsonPath("$.companions[0].fullName").value("Sara Rezaei"));
+                .andExpect(jsonPath("$.companions[0].fullName").value("Sara Rezaei"))
+                .andExpect(jsonPath("$.collateral[0].depositNumber").value("D-300"))
+                .andExpect(jsonPath("$.collateral[0].kind").value("PLEDGE"))
+                .andExpect(jsonPath("$.collateral[0].allocated").value(64_000_000))
+                .andExpect(jsonPath("$.collateral[0].collateral").value(67_200_000));
+    }
+
+    @Test
+    void beforeTheCollateralIsChosenItIsAnEmptyList() throws Exception {
+        when(requests.get(CUSTOMER, SUMMARY.id()))
+                .thenReturn(new CustomerRequestDetails(new RequestDetails(SUMMARY, List.of()), List.of()));
+
+        mvc.perform(get("/api/customer/requests/" + SUMMARY.id()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.collateral").isEmpty());
     }
 
     @Test

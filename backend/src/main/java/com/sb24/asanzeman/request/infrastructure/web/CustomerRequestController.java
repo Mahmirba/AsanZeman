@@ -38,7 +38,7 @@ public class CustomerRequestController {
     }
 
     @GetMapping("/{id}")
-    public RequestDetailsResponse details(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return RequestDetailsResponse.from(requests.get(jwt.getSubject(), id), messages);
+    public CustomerRequestDetailsResponse details(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return CustomerRequestDetailsResponse.from(requests.get(jwt.getSubject(), id), messages);
     }
 }

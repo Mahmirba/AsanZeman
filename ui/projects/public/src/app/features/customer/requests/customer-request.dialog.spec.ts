@@ -1,13 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { Observable, of, throwError } from 'rxjs';
-import type { RequestDetails } from '../../../api/agency-requests.api';
-import { CustomerRequestsApi, InquiryRun } from '../../../api/customer-requests.api';
+import { CustomerRequestDetails, CustomerRequestsApi, InquiryRun } from '../../../api/customer-requests.api';
 import { CustomerRequestDialog, POLL_MILLISECONDS, termsParagraphs } from './customer-request.dialog';
 
-const details = (status: string): RequestDetails => ({
+const details = (status: string): CustomerRequestDetails => ({
   request: { id: 'r1', trackingCode: '0123', type: 'ISSUANCE', status: status as never, statusLabel: 'x', typeLabel: 'صدور', amount: 1000 },
   companions: [],
+  collateral: [],
 });
 const running: InquiryRun = { runId: 'run1', status: 'RUNNING', inquiries: [] };
 const finished = (decision: 'PROCEED' | 'BLOCKED' | 'REJECT'): InquiryRun => ({
@@ -190,8 +190,27 @@ describe('CustomerRequestDialog', () => {
     }
   });
 
+  it('shows the collateral the customer chose, read-only, once the request has gone on', () => {
+    const chosen: CustomerRequestDetails = {
+      ...details('UNDER_ACTION'),
+      collateral: [
+        { depositNumber: 'D-100', kind: 'CASH', priceClass: 'CHEAP', sharePercent: 20, factor: 1, allocated: 16000000, collateral: 16000000 },
+        { depositNumber: 'D-300', kind: 'PLEDGE', priceClass: 'EXPENSIVE', sharePercent: 80, factor: 1.05, allocated: 64000000, collateral: 67200000 },
+      ],
+    };
+    const dialog = setup({ details: () => of(chosen) });
+    expect(dialog.continuing()).toBe(false);
+    expect(dialog.collateral().map((c) => [c.deposit, c.kind])).toEqual([['D-100', 'وجه نقد'], ['D-300', 'توثیق سپرده']]);
+    expect(dialog.collateral()[1].collateral).toBe(new Intl.NumberFormat('fa-IR').format(67200000));
+    expect(dialog.collateralTotal()).toBe(new Intl.NumberFormat('fa-IR').format(83200000));
+  });
+
+  it('has no collateral to show before the customer chooses it', () => {
+    expect(setup({ details: () => of(details('REGISTERED_AT_AGENCY')) }).collateral()).toEqual([]);
+  });
+
   it('counts the companions in their step', () => {
-    const withCompanions = { ...details('ISSUED'), companions: [{ fullName: 'الف', nationalCode: '1' }, { fullName: 'ب', nationalCode: '2' }] } as RequestDetails;
+    const withCompanions = { ...details('ISSUED'), companions: [{ fullName: 'الف', nationalCode: '1' }, { fullName: 'ب', nationalCode: '2' }] } as CustomerRequestDetails;
     expect(setup({ details: () => of(withCompanions) }).companionsLabel()).toBe('۲. همراهان (2 نفر)');
   });
 

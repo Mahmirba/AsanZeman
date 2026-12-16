@@ -4,12 +4,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
+import com.sb24.asanzeman.request.domain.model.CollateralAllocation;
+import com.sb24.asanzeman.request.domain.model.CollateralKind;
+import com.sb24.asanzeman.request.domain.model.PriceClass;
 import com.sb24.asanzeman.request.domain.model.RequestDetails;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
 import com.sb24.asanzeman.request.domain.model.RequestType;
+import com.sb24.asanzeman.request.domain.port.out.CollateralRepositoryPort;
 import com.sb24.asanzeman.request.domain.port.out.RequestQueryPort;
+import com.sb24.asanzeman.shared.model.Rials;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -28,6 +34,8 @@ class CustomerRequestServiceTest {
 
     @Mock
     private RequestQueryPort queries;
+    @Mock
+    private CollateralRepositoryPort collateral;
     @InjectMocks
     private CustomerRequestService service;
 
@@ -45,11 +53,17 @@ class CustomerRequestServiceTest {
     }
 
     @Test
-    void detailsOfTheCustomersOwnRequest() {
+    void detailsOfTheCustomersOwnRequestCarryTheChosenCollateral() {
         var details = new RequestDetails(summary("09121234567"), List.of());
+        var cash = new CollateralAllocation("D-100", CollateralKind.CASH, PriceClass.CHEAP, 20, BigDecimal.ONE,
+                Rials.of(16_000_000), Rials.of(16_000_000));
         when(queries.detailsForCustomer(CUSTOMER, details.summary().id())).thenReturn(Optional.of(details));
+        when(collateral.find(details.summary().id())).thenReturn(List.of(cash));
 
-        assertThat(service.get(CUSTOMER, details.summary().id())).isSameAs(details);
+        var found = service.get(CUSTOMER, details.summary().id());
+
+        assertThat(found.details()).isSameAs(details);
+        assertThat(found.collateral()).containsExactly(cash);
     }
 
     @Test

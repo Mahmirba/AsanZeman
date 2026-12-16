@@ -5,7 +5,7 @@ import { FormFieldComponent, InputComponent, SelectComponent, TextareaComponent,
 import { AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { Observable } from 'rxjs';
 import { formatRials } from '@asanzeman/shared/amount';
-import { inquiryTitles, resultTexts, resultVariants } from '@asanzeman/shared/inquiry';
+import { inquiryTitles, resultTexts, resultVariants, skippedNotes } from '@asanzeman/shared/inquiry';
 import { normalizeDigits } from '@asanzeman/shared/jalali';
 import { problemDetail } from '@asanzeman/shared/problem';
 import { BankSessionStore } from '../../auth/bank-session.store';
@@ -35,6 +35,7 @@ const kindLabels: Readonly<Record<string, string>> = { CASH: 'وجه نقد', PL
   standalone: true,
   imports: [AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, FormFieldComponent, FormsModule, InputComponent, LoadingStateComponent, ModalComponent, SelectComponent, TextareaComponent],
   templateUrl: './review.dialog.html',
+  styles: ['.inquiry-note { margin-top: var(--sbui-space-1); color: var(--sbui-color-gray-600); font-size: var(--sbui-font-size-sm); }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ReviewDialog {
@@ -77,6 +78,7 @@ export class ReviewDialog {
       title: item.inquiry ? inquiryTitles[item.inquiry] : '',
       result: item.result ? resultTexts[item.result] : '',
       variant: item.result ? resultVariants[item.result] : ('neutral' as const),
+      note: item.result === 'SKIPPED' && item.inquiry ? (skippedNotes[item.inquiry] ?? '') : '',
       takenAt: item.takenAtJalali ?? '',
     })),
   );

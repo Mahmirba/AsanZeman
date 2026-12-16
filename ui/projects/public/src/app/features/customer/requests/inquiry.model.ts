@@ -1,4 +1,4 @@
-import { inquiryTitles } from '@asanzeman/shared/inquiry';
+import { inquiryTitles, skippedNotes } from '@asanzeman/shared/inquiry';
 import type { RequestSummary } from '../../../api/agency-requests.api';
 import type { InquiryResult, InquiryRun, InquiryType } from '../../../api/customer-requests.api';
 
@@ -31,7 +31,11 @@ export function inquiryRows(run: InquiryRun | null): InquiryRow[] {
       type,
       title: inquiryTitles[type],
       result: inquiry?.result ?? null,
-      note: inquiry?.failure ? failureTexts[inquiry.failure] : '',
+      note: inquiry?.failure
+        ? failureTexts[inquiry.failure]
+        : inquiry?.result === 'SKIPPED'
+          ? (skippedNotes[type] ?? '')
+          : '',
     };
   });
 }

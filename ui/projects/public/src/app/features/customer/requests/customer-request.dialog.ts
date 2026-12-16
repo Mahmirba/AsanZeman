@@ -5,8 +5,7 @@ import { CheckboxComponent } from '@sbui/forms';
 import { AccordionComponent, PanelDirective } from '@sbui/patterns';
 import { AlertComponent, BadgeComponent, ButtonComponent, ErrorStateComponent, IconComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { Subscription, map, switchMap, take, takeWhile, timer } from 'rxjs';
-import { RequestDetails } from '../../../api/agency-requests.api';
-import { CustomerRequestsApi, InquiryRun, SubmitResult } from '../../../api/customer-requests.api';
+import { CustomerRequestDetails, CustomerRequestsApi, InquiryRun, SubmitResult } from '../../../api/customer-requests.api';
 import { formatRials } from '@asanzeman/shared/amount';
 import { problemDetail } from '@asanzeman/shared/problem';
 import { statusVariant } from '../../requests/details/request-details.model';
@@ -73,7 +72,7 @@ export class CustomerRequestDialog {
 
   readonly open = computed(() => this.requestId() !== null);
   readonly state = signal<LoadState>('loading');
-  readonly details = signal<RequestDetails | null>(null);
+  readonly details = signal<CustomerRequestDetails | null>(null);
   readonly run = signal<InquiryRun | null>(null);
   readonly starting = signal(false);
   readonly problem = signal('');
@@ -88,6 +87,18 @@ export class CustomerRequestDialog {
 
   readonly request = computed(() => this.details()?.request ?? null);
   readonly companions = computed(() => this.details()?.companions ?? []);
+  /** The collateral the customer chose, read-only, once it is chosen (4.3); the totals are what the bank holds. */
+  readonly collateral = computed(() =>
+    (this.details()?.collateral ?? []).map((item) => ({
+      deposit: item.depositNumber,
+      kind: item.kind === 'CASH' ? 'وجه نقد' : 'توثیق سپرده',
+      allocated: formatRials(item.allocated),
+      collateral: formatRials(item.collateral),
+    })),
+  );
+  readonly collateralTotal = computed(() =>
+    formatRials((this.details()?.collateral ?? []).reduce((sum, item) => sum + item.collateral, 0)),
+  );
   readonly title = computed(() => (this.request()?.trackingCode ? `درخواست ${this.request()?.trackingCode}` : 'جزئیات درخواست'));
   readonly variant = computed(() => statusVariant(this.request()?.status));
   readonly amount = computed(() => formatRials(this.request()?.amount));

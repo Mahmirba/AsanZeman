@@ -3,9 +3,11 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { API_URL } from '../features/authentication/current-user.store';
 import type { components } from '@asanzeman/shared/api/schema';
-import type { RequestDetails, RequestSummary } from './agency-requests.api';
+import type { RequestSummary } from './agency-requests.api';
 
 export type InquiryRun = components['schemas']['InquiryRun'];
+/** The customer's own request, with the collateral they chose (empty until they choose it). */
+export type CustomerRequestDetails = components['schemas']['CustomerRequestDetails'];
 export interface CustomerTerms {
   readonly issuanceFee: number;
 }
@@ -62,8 +64,8 @@ export class CustomerRequestsApi {
     return this.http.get<RequestSummary[]>(this.api + '/customer/requests');
   }
 
-  details(id: string): Observable<RequestDetails> {
-    return this.http.get<RequestDetails>(`${this.api}/customer/requests/${encodeURIComponent(id)}`);
+  details(id: string): Observable<CustomerRequestDetails> {
+    return this.http.get<CustomerRequestDetails>(`${this.api}/customer/requests/${encodeURIComponent(id)}`);
   }
 
   /** Start the inquiries in the background (202); a second start while one runs returns that run. */

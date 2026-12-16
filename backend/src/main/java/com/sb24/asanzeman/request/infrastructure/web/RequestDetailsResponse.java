@@ -5,7 +5,10 @@ import com.sb24.asanzeman.shared.model.JalaliDate;
 import java.util.List;
 import org.springframework.context.MessageSource;
 
-/** The request with its companions (SRS UC-AZS-13, alternative flow 2). Collateral details arrive with Phase 3. */
+/**
+ * The request with its companions (SRS UC-AZS-13, alternative flow 2). The customer panel adds the collateral to it
+ * ({@link CustomerRequestDetailsResponse}); the branch panel has its own view.
+ */
 public record RequestDetailsResponse(RequestSummaryResponse request, List<CompanionResponse> companions) {
 
     /** A companion; the birth date is Jalali {@code yyyy/MM/dd}. */

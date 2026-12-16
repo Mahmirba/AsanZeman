@@ -25,11 +25,17 @@ export const inquiryTitles: Readonly<Record<InquiryCode, string>> = {
   EXPORT_COMMITMENT: 'تعهدات صادراتی',
 };
 
+/** SKIPPED is not a failure: the inquiry does not apply to this customer (D3), so it is «لازم نیست». */
 export const resultTexts: Readonly<Record<InquiryResultCode, string>> = {
   PASSED: 'تأیید شد',
   NEGATIVE: 'تأیید نشد',
   FAILED: 'پاسخ نگرفت',
-  SKIPPED: 'انجام نشد',
+  SKIPPED: 'لازم نیست',
+};
+
+/** Why an inquiry is skipped. Only Sepad ever is: it applies to men aged 18 to 50, by Sabte Ahval's answer. */
+export const skippedNotes: Readonly<Partial<Record<InquiryCode, string>>> = {
+  SEPAD: 'سپاد فقط برای آقایان ۱۸ تا ۵۰ ساله لازم است.',
 };
 
 export const resultVariants: Readonly<Record<InquiryResultCode, InquiryBadge>> = {

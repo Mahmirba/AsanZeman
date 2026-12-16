@@ -450,7 +450,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One request with its companions */
+        /** One request with its companions and the collateral the customer chose */
         get: {
             parameters: {
                 query?: never;
@@ -468,7 +468,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["RequestDetails"];
+                        "application/json": components["schemas"]["CustomerRequestDetails"];
                     };
                 };
                 404: components["responses"]["Problem"];
@@ -2045,6 +2045,23 @@ export interface components {
                 /** @description Jalali yyyy/MM/dd */
                 birthDate?: string;
                 passportNumber?: string;
+            }[];
+        };
+        /** @description The customer's own request, with the collateral they chose (4.3) */
+        CustomerRequestDetails: components["schemas"]["RequestDetails"] & {
+            /** @description Empty until the customer chooses the collateral */
+            collateral: {
+                depositNumber: string;
+                /** @enum {string} */
+                kind: "CASH" | "PLEDGE";
+                /** @enum {string} */
+                priceClass: "CHEAP" | "EXPENSIVE";
+                sharePercent: number;
+                factor: number;
+                /** Format: int64 */
+                allocated: number;
+                /** Format: int64 */
+                collateral: number;
             }[];
         };
         AdminAgencyRegistration: {

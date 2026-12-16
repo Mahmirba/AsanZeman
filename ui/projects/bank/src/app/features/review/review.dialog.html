@@ -123,7 +123,12 @@
                       @for (i of inquiries(); track $index) {
                         <tr>
                           <td>{{ i.title }}</td>
-                          <td><sbui-badge [variant]="i.variant" size="sm">{{ i.result }}</sbui-badge></td>
+                          <td>
+                            <sbui-badge [variant]="i.variant" size="sm">{{ i.result }}</sbui-badge>
+                            @if (i.note) {
+                              <div class="inquiry-note">{{ i.note }}</div>
+                            }
+                          </td>
                           <td>{{ i.takenAt }}</td>
                         </tr>
                       }

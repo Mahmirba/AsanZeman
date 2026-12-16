@@ -20,6 +20,14 @@ describe('inquiry model', () => {
     expect(inquiryRows(null).every((r) => r.result === null)).toBe(true);
   });
 
+  it('says why Sepad was skipped, so a skip does not read as a failure', () => {
+    const sepad = inquiryRows(run({ inquiries: [{ type: 'SEPAD', result: 'SKIPPED' }] })).find((r) => r.type === 'SEPAD');
+    expect(sepad?.result).toBe('SKIPPED');
+    expect(sepad?.note).toContain('۱۸ تا ۵۰');
+    const passed = inquiryRows(run({ inquiries: [{ type: 'SHAHKAR', result: 'PASSED' }] })).find((r) => r.type === 'SHAHKAR');
+    expect(passed?.note).toBe('');
+  });
+
   it('allows inquiries only for an issuance still at the agency step', () => {
     expect(canInquire({ type: 'ISSUANCE', status: 'REGISTERED_AT_AGENCY' })).toBe(true);
     expect(canInquire({ type: 'ISSUANCE', status: 'PENDING_BRANCH_REVIEW' })).toBe(false);

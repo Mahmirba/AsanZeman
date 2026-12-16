@@ -212,7 +212,7 @@ paths:
   /customer/requests/{id}:
     get:
       tags: [customer]
-      summary: "One request with its companions"
+      summary: "One request with its companions and the collateral the customer chose"
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
@@ -220,7 +220,7 @@ paths:
           description: The request. Another customer's request is a 404.
           content:
             application/json:
-              schema: { $ref: "#/components/schemas/RequestDetails" }
+              schema: { $ref: "#/components/schemas/CustomerRequestDetails" }
         "404": { $ref: "#/components/responses/Problem" }
   /auth/refresh:
     post:
@@ -961,6 +961,27 @@ components:
               nationalCode: { type: string }
               birthDate: { type: string, description: "Jalali yyyy/MM/dd" }
               passportNumber: { type: string }
+    CustomerRequestDetails:
+      description: The customer's own request, with the collateral they chose (4.3)
+      allOf:
+        - { $ref: "#/components/schemas/RequestDetails" }
+        - type: object
+          required: [collateral]
+          properties:
+            collateral:
+              description: Empty until the customer chooses the collateral
+              type: array
+              items:
+                type: object
+                required: [depositNumber, kind, priceClass, sharePercent, factor, allocated, collateral]
+                properties:
+                  depositNumber: { type: string }
+                  kind: { type: string, enum: [CASH, PLEDGE] }
+                  priceClass: { type: string, enum: [CHEAP, EXPENSIVE] }
+                  sharePercent: { type: integer }
+                  factor: { type: number }
+                  allocated: { type: integer, format: int64 }
+                  collateral: { type: integer, format: int64 }
     AdminAgencyRegistration:
       type: object
       required: [nationalId]

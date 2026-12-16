@@ -52,16 +52,24 @@ describe('ReviewDialog', () => {
     const { dialog, fixture, text } = setup({ details: () => of(details('PENDING_BRANCH_REVIEW')) });
     fixture.detectChanges();
     expect(dialog.inquiries()).toEqual([
-      { title: 'احراز هویت (ثبت احوال)', result: 'تأیید شد', variant: 'success', takenAt: '1405/09/08 10:00:00' },
-      { title: 'سامانهٔ سپاد', result: 'پاسخ نگرفت', variant: 'warning', takenAt: '1405/09/08 10:00:00' },
+      { title: 'احراز هویت (ثبت احوال)', result: 'تأیید شد', variant: 'success', note: '', takenAt: '1405/09/08 10:00:00' },
+      { title: 'سامانهٔ سپاد', result: 'پاسخ نگرفت', variant: 'warning', note: '', takenAt: '1405/09/08 10:00:00' },
     ]);
     expect(text()).toContain('استعلامات اخذ شده');
   });
 
+  it('shows a skipped Sepad as not required, with the reason, not as a failure', () => {
+    const skipped = { ...details('PENDING_BRANCH_REVIEW'), inquiries: [{ inquiry: 'SEPAD', result: 'SKIPPED', takenAtJalali: '1405/09/08 10:00:00' }] };
+    const { dialog, fixture, text } = setup({ details: () => of(skipped) });
+    fixture.detectChanges();
+    expect(dialog.inquiries()[0]).toMatchObject({ result: 'لازم نیست', variant: 'neutral' });
+    expect(dialog.inquiries()[0].note).toContain('۱۸ تا ۵۰');
+    expect(text()).toContain('سپاد فقط برای آقایان');
+  });
   it('shows blanks for an inquiry with nothing in it', () => {
     const { dialog, fixture } = setup({ details: () => of({ ...details('PENDING_BRANCH_REVIEW'), inquiries: [{}] }) });
     fixture.detectChanges();
-    expect(dialog.inquiries()).toEqual([{ title: '', result: '', variant: 'neutral', takenAt: '' }]);
+    expect(dialog.inquiries()).toEqual([{ title: '', result: '', variant: 'neutral', note: '', takenAt: '' }]);
   });
 
   it('says so when no inquiry was taken', () => {

@@ -116,6 +116,29 @@
                 </ng-template>
               }
 
+              @if (!continuing() && collateral().length) {
+                <ng-template sbuiPanel="chosen-collateral" label="۴. وثیقه">
+                  <div class="details__table-wrap">
+                    <table class="details__table" aria-label="وثیقه">
+                      <thead>
+                        <tr><th>سپرده</th><th>نوع</th><th>مبلغ (ریال)</th><th>وثیقه (ریال)</th></tr>
+                      </thead>
+                      <tbody>
+                        @for (c of collateral(); track c.deposit) {
+                          <tr>
+                            <td><bdi>{{ c.deposit }}</bdi></td>
+                            <td>{{ c.kind }}</td>
+                            <td>{{ c.allocated }}</td>
+                            <td>{{ c.collateral }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="inquiry__note">جمع وثیقه: {{ collateralTotal() }} ریال</p>
+                </ng-template>
+              }
+
               @if (continuing()) {
                 <ng-template sbuiPanel="terms" [label]="termsLabel()" [disabled]="!passed()">
                   <div class="terms__box">
