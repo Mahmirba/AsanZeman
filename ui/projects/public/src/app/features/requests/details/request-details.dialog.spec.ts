@@ -7,8 +7,9 @@ import { RequestDetailsDialog } from './request-details.dialog';
 const issued: RequestDetails = {
   request: { id: 'r1', trackingCode: '0123', status: 'ISSUED', statusLabel: 'صادر شده', amount: 5000000 },
   companions: [{ fullName: 'Sara', nationalCode: '1000000028' }],
+  inquiries: [],
 };
-const pending: RequestDetails = { request: { ...issued.request, status: 'PENDING_BRANCH_REVIEW' }, companions: [] };
+const pending: RequestDetails = { request: { ...issued.request, status: 'PENDING_BRANCH_REVIEW' }, companions: [], inquiries: [] };
 
 /** The dialog with a request id set, as the list does; `detectChanges` runs the effect that loads it. */
 function setup(api: Partial<AgencyRequestDetailsApi>, id: string | null = 'r1') {
@@ -38,6 +39,34 @@ describe('RequestDetailsDialog loading', () => {
     expect(dialog.companions()).toHaveLength(1);
     expect(dialog.amount()).toBe(new Intl.NumberFormat('fa-IR').format(5000000));
     expect(dialog.variant()).toBe('success');
+  });
+
+  it('lists the latest inquiries read-only, named, with their result and date', () => {
+    const withInquiries: RequestDetails = {
+      ...issued,
+      inquiries: [
+        { inquiry: 'SABT_AHVAL', result: 'PASSED', takenAtJalali: '1405/09/28 12:42:35' },
+        { inquiry: 'SEPAD', result: 'SKIPPED', takenAtJalali: '1405/09/28 12:42:35' },
+        {},
+      ],
+    };
+    const { fixture, dialog } = setup({ details: vi.fn().mockReturnValue(of(withInquiries)) });
+    fixture.detectChanges();
+    const [sabt, sepad, unknown] = dialog.inquiries();
+    expect(sabt).toEqual({ title: 'احراز هویت (ثبت احوال)', result: 'تأیید شد', variant: 'success', note: '', takenAt: '1405/09/28 12:42:35' });
+    expect(sepad.result).toBe('لازم نیست');
+    expect(sepad.note).toContain('۱۸ تا ۵۰');
+    expect(unknown).toEqual({ title: '', result: '', variant: 'neutral', note: '', takenAt: '' });
+    const text = document.querySelector('app-request-details-dialog, sbui-modal')?.textContent ?? document.body.textContent ?? '';
+    expect(text).toContain('استعلامات اخذ شده');
+    expect(text).toContain('احراز هویت (ثبت احوال)');
+  });
+
+  it('says so when no inquiry was taken yet', () => {
+    const { fixture, dialog } = setup({ details: vi.fn().mockReturnValue(of(issued)) });
+    fixture.detectChanges();
+    expect(dialog.inquiries()).toEqual([]);
+    expect(document.body.textContent).toContain('استعلامی برای این درخواست ثبت نشده است.');
   });
 
   it('shows a companion\'s passport number in Latin digits', () => {

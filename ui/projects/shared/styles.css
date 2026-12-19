@@ -457,14 +457,11 @@ main {
   margin: 0;
   font-size: var(--sbui-font-size-md);
 }
-.details__link {
-  background: none;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  text-decoration: underline;
-  cursor: pointer;
-  font: inherit;
+/* Why an inquiry was not needed, under its result. */
+.details__note {
+  margin-top: var(--sbui-space-1);
+  color: var(--sbui-color-gray-600);
+  font-size: var(--sbui-font-size-sm);
 }
 
 /* The customer sign-in: the countdown under the code field. */

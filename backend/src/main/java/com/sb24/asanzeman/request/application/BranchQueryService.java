@@ -9,7 +9,6 @@ import com.sb24.asanzeman.request.domain.model.InvalidRequestDataException;
 import com.sb24.asanzeman.request.domain.model.PageResult;
 import com.sb24.asanzeman.request.domain.model.RejectionReason;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
-import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.port.in.BranchQueryUseCase;
 import com.sb24.asanzeman.request.domain.port.out.BranchQueryPort;
 import com.sb24.asanzeman.request.domain.port.out.CollateralRepositoryPort;
@@ -68,16 +67,7 @@ public class BranchQueryService implements BranchQueryUseCase {
         BranchRequestRow row = queries.find(requestId).filter(r -> user.admin() || r.canAct(user))
                 .orElseThrow(RequestNotFoundException::new);
         return new BranchRequestDetails(row, queries.companions(requestId), collateral.find(requestId),
-                taken(requestId));
-    }
-
-    /** The latest run's inquiries; none before the first run, nor while a run is still going. */
-    private List<TakenInquiry> taken(UUID requestId) {
-        return inquiries.latest(requestId)
-                .map(view -> view.outcomes().stream()
-                        .map(o -> new TakenInquiry(o.type().name(), o.result().name(), view.run().finishedAt()))
-                        .toList())
-                .orElse(List.of());
+                LatestInquiries.of(inquiries, requestId));
     }
 
     @Override

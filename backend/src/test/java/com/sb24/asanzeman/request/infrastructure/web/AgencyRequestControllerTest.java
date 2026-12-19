@@ -17,7 +17,9 @@ import com.sb24.asanzeman.request.domain.model.CustomerUnderageException;
 import com.sb24.asanzeman.request.domain.model.DuplicateRegistrationException;
 import com.sb24.asanzeman.request.domain.model.PageResult;
 import com.sb24.asanzeman.request.domain.model.RequestBusyException;
+import com.sb24.asanzeman.request.domain.model.AgencyRequestDetails;
 import com.sb24.asanzeman.request.domain.model.RequestDetails;
+import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.model.RequestNotCancellableException;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
@@ -315,18 +317,22 @@ class AgencyRequestControllerTest {
     }
 
     @Test
-    void detailsShowTheCompanionsWithJalaliBirthDates() throws Exception {
+    void detailsShowTheCompanionsWithJalaliBirthDatesAndTheLatestInquiries() throws Exception {
         var details = new RequestDetails(ROW,
                 List.of(new Companion("Sara Rezaei", NATIONAL_CODE,
                         LocalDate.of(2015, 3, 21), "P1234567")));
-        when(get.get(AGENCY, ROW.id())).thenReturn(details);
+        when(get.get(AGENCY, ROW.id())).thenReturn(new AgencyRequestDetails(details,
+                List.of(new TakenInquiry("SABT_AHVAL", "PASSED", Instant.parse("2026-11-21T10:00:00Z")))));
 
         mvc.perform(getRequests("/" + ROW.id()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.request.trackingCode").value("012300420508300001"))
                 .andExpect(jsonPath("$.companions[0].fullName").value("Sara Rezaei"))
                 .andExpect(jsonPath("$.companions[0].birthDate").value("1394/01/01"))
-                .andExpect(jsonPath("$.companions[0].passportNumber").value("P1234567"));
+                .andExpect(jsonPath("$.companions[0].passportNumber").value("P1234567"))
+                .andExpect(jsonPath("$.inquiries[0].inquiry").value("SABT_AHVAL"))
+                .andExpect(jsonPath("$.inquiries[0].result").value("PASSED"))
+                .andExpect(jsonPath("$.inquiries[0].takenAtJalali").value("1405/08/30 13:30:00"));
     }
 
     @Test

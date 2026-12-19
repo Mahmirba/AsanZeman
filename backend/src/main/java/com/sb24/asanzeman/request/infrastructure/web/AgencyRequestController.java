@@ -119,8 +119,8 @@ public class AgencyRequestController {
     }
 
     @GetMapping("/{id}")
-    public RequestDetailsResponse details(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return RequestDetailsResponse.from(get.get(agency(jwt), id), messages);
+    public AgencyRequestDetailsResponse details(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        return AgencyRequestDetailsResponse.from(get.get(agency(jwt), id), messages);
     }
 
     /** The agency's one action (4.2, D73): «انصراف» before «اقدام», «ثبت درخواست ابطال» once the guarantee is issued. */

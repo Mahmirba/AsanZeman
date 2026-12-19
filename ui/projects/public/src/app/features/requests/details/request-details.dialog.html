@@ -16,7 +16,7 @@
       </div>
       <div class="stack">
         <h2 id="details-title">{{ title() }}</h2>
-        <p id="details-description">مشخصات، همراهان و عملیات این درخواست.</p>
+        <p id="details-description">مشخصات، همراهان، استعلامات و عملیات این درخواست.</p>
       </div>
     </div>
 
@@ -83,6 +83,35 @@
                 </div>
               } @else {
                 <p>همراهی ثبت نشده است.</p>
+              }
+            </section>
+
+            <section class="surface details__card" aria-labelledby="details-inquiries">
+              <h3 id="details-inquiries" class="section-title">استعلامات اخذ شده</h3>
+              @if (inquiries().length) {
+                <div class="details__table-wrap">
+                  <table class="details__table">
+                    <thead>
+                      <tr><th>مرحلهٔ استعلام</th><th>وضعیت استعلام</th><th>تاریخ اخذ استعلام</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (i of inquiries(); track $index) {
+                        <tr>
+                          <td>{{ i.title }}</td>
+                          <td>
+                            <sbui-badge [variant]="i.variant" size="sm">{{ i.result }}</sbui-badge>
+                            @if (i.note) {
+                              <div class="details__note">{{ i.note }}</div>
+                            }
+                          </td>
+                          <td><bdi>{{ i.takenAt }}</bdi></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <p>استعلامی برای این درخواست ثبت نشده است.</p>
               }
             </section>
           }

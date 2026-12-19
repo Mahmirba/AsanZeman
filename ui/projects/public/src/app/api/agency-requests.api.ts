@@ -104,7 +104,8 @@ export class AgencyRequestsApi {
   }
 }
 
-export type RequestDetails = components['schemas']['RequestDetails'];
+/** The agency's request: details, companions and, read-only, the latest run's inquiries. */
+export type RequestDetails = components['schemas']['AgencyRequestDetails'];
 export type CancelResult = components['schemas']['CancelResult'];
 
 @Injectable({ providedIn: 'root' })

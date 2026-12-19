@@ -7,6 +7,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.sb24.asanzeman.inquiry.domain.model.InquiryOutcome;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryRun;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryRunView;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryType;
+import com.sb24.asanzeman.inquiry.domain.model.InquiryVerdict;
+import com.sb24.asanzeman.inquiry.domain.model.RunStatus;
+import com.sb24.asanzeman.inquiry.domain.port.in.InquiryRunUseCase;
 import com.sb24.asanzeman.request.domain.model.AgencyInfo;
 import com.sb24.asanzeman.request.domain.model.AgencyNotActiveException;
 import com.sb24.asanzeman.request.domain.model.BranchSummary;
@@ -21,6 +28,7 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
+import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.port.in.AgencyProfile;
 import com.sb24.asanzeman.request.domain.port.in.CustomerLookupResult;
 import com.sb24.asanzeman.request.domain.port.out.AgencyRegistryPort;
@@ -56,12 +64,14 @@ class AgencyPanelServiceTest {
     private CustomerLookupPort customers;
     @Mock
     private RequestQueryPort queries;
+    @Mock
+    private InquiryRunUseCase inquiries;
 
     private AgencyPanelService service;
 
     @BeforeEach
     void setUp() {
-        service = new AgencyPanelService(agencies, branches, customers, queries, new MutableClock(NOW));
+        service = new AgencyPanelService(agencies, branches, customers, queries, inquiries, new MutableClock(NOW));
     }
 
     private static RequestSearchCriteria criteria() {
@@ -219,7 +229,24 @@ class AgencyPanelServiceTest {
         var details = new RequestDetails(summary(1), List.of());
         when(queries.details(AGENCY, id)).thenReturn(Optional.of(details));
 
-        assertThat(service.get(AGENCY, id)).isSameAs(details);
+        var shown = service.get(AGENCY, id);
+
+        assertThat(shown.details()).isSameAs(details);
+        assertThat(shown.inquiries()).isEmpty(); // no run yet
+    }
+
+    @Test
+    void detailsListTheInquiriesOfTheLatestRunReadOnly() {
+        UUID id = UUID.randomUUID();
+        Instant ended = NOW.minusSeconds(60);
+        var run = new InquiryRun(UUID.randomUUID(), id, RunStatus.FINISHED, InquiryVerdict.Decision.PROCEED,
+                ended.minusSeconds(9), ended);
+        when(queries.details(AGENCY, id)).thenReturn(Optional.of(new RequestDetails(summary(1), List.of())));
+        when(inquiries.latest(id)).thenReturn(Optional.of(new InquiryRunView(run, List.of(
+                InquiryOutcome.passed(InquiryType.SABT_AHVAL, null), InquiryOutcome.passed(InquiryType.SHAHKAR, null)))));
+
+        assertThat(service.get(AGENCY, id).inquiries()).containsExactly(
+                new TakenInquiry("SABT_AHVAL", "PASSED", ended), new TakenInquiry("SHAHKAR", "PASSED", ended));
     }
 
     @Test

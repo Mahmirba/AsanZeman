@@ -710,7 +710,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Request details with companions (SRS UC-AZS-13, alternative flow 2) */
+        /** Request details with companions and, read-only, the latest run's inquiries (SRS UC-AZS-13, alternative flow 2) */
         get: {
             parameters: {
                 query?: never;
@@ -728,7 +728,7 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "application/json": components["schemas"]["RequestDetails"];
+                        "application/json": components["schemas"]["AgencyRequestDetails"];
                     };
                 };
                 404: components["responses"]["Problem"];
@@ -2039,6 +2039,18 @@ export interface components {
                 /** @description Jalali yyyy/MM/dd */
                 birthDate?: string;
                 passportNumber?: string;
+            }[];
+        };
+        /** @description The agency's request, with the inquiries of its latest run, read-only */
+        AgencyRequestDetails: components["schemas"]["RequestDetails"] & {
+            /** @description The latest run's inquiries («استعلامات اخذ شده»); empty before the first run and while one is going */
+            inquiries: {
+                /** @enum {string} */
+                inquiry?: "SABT_AHVAL" | "SHAHKAR" | "SEPAD" | "BLACKLIST" | "SAMA_CHEQUE" | "SAMAT" | "BOARD_RELATION" | "IMPORT_COMMITMENT" | "EXPORT_COMMITMENT";
+                /** @enum {string} */
+                result?: "PASSED" | "NEGATIVE" | "FAILED" | "SKIPPED";
+                /** @description When the run ended (Jalali yyyy/MM/dd HH:mm:ss, Tehran time) */
+                takenAtJalali?: string;
             }[];
         };
         /** @description The customer's own request, with the collateral they chose (4.3) */

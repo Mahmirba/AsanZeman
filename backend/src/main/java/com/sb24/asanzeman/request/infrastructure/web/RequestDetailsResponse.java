@@ -6,8 +6,9 @@ import java.util.List;
 import org.springframework.context.MessageSource;
 
 /**
- * The request with its companions (SRS UC-AZS-13, alternative flow 2). The customer panel adds the collateral to it
- * ({@link CustomerRequestDetailsResponse}); the branch panel has its own view.
+ * The request with its companions (SRS UC-AZS-13, alternative flow 2). The agency panel adds the latest inquiries to it
+ * ({@link AgencyRequestDetailsResponse}), the customer panel the collateral ({@link CustomerRequestDetailsResponse}); the
+ * branch panel has its own view.
  */
 public record RequestDetailsResponse(RequestSummaryResponse request, List<CompanionResponse> companions) {
 

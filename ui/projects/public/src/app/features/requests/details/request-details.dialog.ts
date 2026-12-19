@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, input, output, in
 import { AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { AgencyRequestDetailsApi, CancelResult, RequestDetails } from '../../../api/agency-requests.api';
 import { formatRials } from '@asanzeman/shared/amount';
+import { inquiryTitles, resultTexts, resultVariants, skippedNotes } from '@asanzeman/shared/inquiry';
 import { problemDetail } from '@asanzeman/shared/problem';
 import { actionTexts, requestAction, statusVariant } from './request-details.model';
 
@@ -10,7 +11,8 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 
 
 /**
- * One request of the agency in a dialog over the list, with its companions and the cancel / revoke action
+ * One request of the agency in a dialog over the list, with its companions, its latest inquiries (read-only) and the
+ * cancel / revoke action
  * (SRS UC-AZS-13). The dialog is open while `requestId` is set. `changed` fires after a cancel or a revocation
  * request, so the list behind can refresh. A revocation is a stage of the same request (D73), shown here once it is asked for.
  */
@@ -38,6 +40,16 @@ export class RequestDetailsDialog {
 
   readonly request = computed(() => this.details()?.request ?? null);
   readonly companions = computed(() => this.details()?.companions ?? []);
+  /** «استعلامات اخذ شده», read-only: the latest run's inquiries, named, with their result and when it ended. */
+  readonly inquiries = computed(() =>
+    (this.details()?.inquiries ?? []).map((item) => ({
+      title: item.inquiry ? inquiryTitles[item.inquiry] : '',
+      result: item.result ? resultTexts[item.result] : '',
+      variant: item.result ? resultVariants[item.result] : ('neutral' as const),
+      note: item.result === 'SKIPPED' && item.inquiry ? (skippedNotes[item.inquiry] ?? '') : '',
+      takenAt: item.takenAtJalali ?? '',
+    })),
+  );
   readonly title = computed(() => (this.request()?.trackingCode ? `درخواست ${this.request()?.trackingCode}` : 'جزئیات درخواست'));
   readonly action = computed(() => {
     const request = this.request();

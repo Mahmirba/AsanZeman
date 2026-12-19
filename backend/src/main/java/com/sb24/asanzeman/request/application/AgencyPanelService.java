@@ -1,12 +1,13 @@
 package com.sb24.asanzeman.request.application;
 
+import com.sb24.asanzeman.inquiry.domain.port.in.InquiryRunUseCase;
 import com.sb24.asanzeman.request.domain.model.AgencyInfo;
+import com.sb24.asanzeman.request.domain.model.AgencyRequestDetails;
 import com.sb24.asanzeman.request.domain.model.AgencyNotActiveException;
 import com.sb24.asanzeman.request.domain.model.BranchSummary;
 import com.sb24.asanzeman.request.domain.model.CustomerSnapshot;
 import com.sb24.asanzeman.request.domain.model.InvalidRequestDataException;
 import com.sb24.asanzeman.request.domain.model.PageResult;
-import com.sb24.asanzeman.request.domain.model.RequestDetails;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
@@ -46,14 +47,16 @@ public class AgencyPanelService implements AgencyProfileUseCase, ListBranchesUse
     private final BranchRepositoryPort branches;
     private final CustomerLookupPort customers;
     private final RequestQueryPort queries;
+    private final InquiryRunUseCase inquiries;
     private final Clock clock;
 
     public AgencyPanelService(AgencyRegistryPort agencies, BranchRepositoryPort branches,
-            CustomerLookupPort customers, RequestQueryPort queries, Clock clock) {
+            CustomerLookupPort customers, RequestQueryPort queries, InquiryRunUseCase inquiries, Clock clock) {
         this.agencies = agencies;
         this.branches = branches;
         this.customers = customers;
         this.queries = queries;
+        this.inquiries = inquiries;
         this.clock = clock;
     }
 
@@ -104,7 +107,8 @@ public class AgencyPanelService implements AgencyProfileUseCase, ListBranchesUse
     }
 
     @Override
-    public RequestDetails get(UUID agencyId, UUID requestId) {
-        return queries.details(agencyId, requestId).orElseThrow(RequestNotFoundException::new);
+    public AgencyRequestDetails get(UUID agencyId, UUID requestId) {
+        var details = queries.details(agencyId, requestId).orElseThrow(RequestNotFoundException::new);
+        return new AgencyRequestDetails(details, LatestInquiries.of(inquiries, requestId));
     }
 }
