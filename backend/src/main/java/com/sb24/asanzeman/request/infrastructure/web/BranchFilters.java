@@ -21,7 +21,7 @@ final class BranchFilters {
     }
 
     /** What the panel may send; every field is optional. */
-    record Query(List<String> status, List<String> type, String nationalCode, String customerNumber,
+    record Query(List<String> status, String nationalCode, String customerNumber,
             String trackingCode, String name, List<String> agency, String registeredFrom, String registeredTo) {
     }
 
@@ -34,7 +34,7 @@ final class BranchFilters {
         return new BranchSearchCriteria(null, statuses(q.status()), code,
                 RequestFilters.blankToNull(q.customerNumber()), RequestFilters.blankToNull(q.trackingCode()),
                 RequestFilters.startOf(q.registeredFrom(), 0), RequestFilters.startOf(q.registeredTo(), 1),
-                RequestFilters.types(q.type()), RequestFilters.blankToNull(q.name()), agencies(q.agency()));
+                RequestFilters.blankToNull(q.name()), agencies(q.agency()));
     }
 
     private static Set<RequestStatus> statuses(List<String> statuses) {

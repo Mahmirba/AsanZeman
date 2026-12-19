@@ -9,7 +9,6 @@ import type { MultiselectOption } from '@sbui/forms';
 
 export type RequestSummary = components['schemas']['RequestSummary'];
 export type RequestPage = components['schemas']['RequestPage'];
-export type RequestType = NonNullable<RequestSummary['type']>;
 export type RequestStatus = NonNullable<RequestSummary['status']>;
 
 /** The tracking-list filters (GET /agency/requests). Empty strings mean 'no filter'. */
@@ -18,7 +17,6 @@ export interface AgencyRequestFilters extends Record<string, string | readonly s
   customerNumber: string;
   trackingCode: string;
   name: string;
-  type: '' | RequestType;
   registeredFrom: string;
   registeredTo: string;
   /** The statuses to show, or '' for all; the revocation page asks for the issued guarantees (D64, D65). */
@@ -32,10 +30,10 @@ export const statusLabels: Readonly<Record<RequestStatus, string>> = {
   UNDER_ACTION: 'در حال اقدام',
   ISSUED: 'ضمانت‌نامه صادر شده',
   REVOCATION_PENDING: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه',
+  REVOCATION_UNDER_ACTION: 'در حال اقدام ابطال',
   REJECTED: 'رد شده',
   CANCELLED: 'لغو شده',
   REVOKED: 'ابطال شده',
-  COMPLETED: 'تکمیل شده',
 };
 
 export const allStatuses = Object.keys(statusLabels) as readonly RequestStatus[];
@@ -56,7 +54,6 @@ export const emptyFilters: AgencyRequestFilters = {
   customerNumber: '',
   trackingCode: '',
   name: '',
-  type: '',
   registeredFrom: '',
   registeredTo: '',
 };
@@ -84,7 +81,6 @@ export function toParams(filters: AgencyRequestFilters, paging?: { page: number;
     const jalali = isoToJalali(pickedDay(filters[key]));
     if (jalali) params = params.set(key, jalali);
   }
-  if (filters.type) params = params.append('type', filters.type);
   for (const status of typeof filters.status === 'string' ? [filters.status].filter(Boolean) : (filters.status ?? [])) {
     params = params.append('status', status);
   }

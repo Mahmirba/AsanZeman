@@ -27,43 +27,42 @@ class RequestStatusMetricsTest {
                 + "VALUES ('0123', 'Valiasr', '0123', CURRENT_TIMESTAMP)").update();
     }
 
-    private void insert(String type, String status, String code) {
-        jdbc.sql("INSERT INTO azs.request (id, tracking_code, request_type, status, agency_id, branch_code, "
-                + "amount, due_date, customer_code, registered_by, registered_at) VALUES (:id, :code, :type, :status, "
+    private void insert(String status, String code) {
+        jdbc.sql("INSERT INTO azs.request (id, tracking_code, status, agency_id, branch_code, "
+                + "amount, due_date, customer_code, registered_by, registered_at) VALUES (:id, :code, :status, "
                 + ":agency, '0123', 1000, CURRENT_DATE, '1000000011', 'x', CURRENT_TIMESTAMP)")
                 .param("id", RawUuid.toBytes(UUID.randomUUID()), Types.VARBINARY).param("code", code)
-                .param("type", type).param("status", status)
-                .param("agency", RawUuid.toBytes(agency), Types.VARBINARY).update();
+                .param("status", status).param("agency", RawUuid.toBytes(agency), Types.VARBINARY).update();
     }
 
-    private double gauge(String type, RequestStatus status) {
-        return registry.get("azs.requests").tag("type", type).tag("status", status.name()).gauge().value();
+    private double gauge(RequestStatus status) {
+        return registry.get("azs.requests").tag("status", status.name()).gauge().value();
     }
 
     @Test
-    void everyTypeAndStatusHasAGaugeWithItsCount() {
-        insert("ISSUANCE", "ISSUED", "c1");
-        insert("ISSUANCE", "ISSUED", "c2");
-        insert("ISSUANCE", "REJECTED", "c3");
-        insert("REVOCATION", "UNDER_ACTION", "c4");
+    void everyStatusHasAGaugeWithItsCount() {
+        insert("ISSUED", "c1");
+        insert("ISSUED", "c2");
+        insert("REJECTED", "c3");
+        insert("REVOCATION_UNDER_ACTION", "c4");
 
         new RequestStatusMetrics(jdbc).bindTo(registry);
 
-        assertThat(gauge("ISSUANCE", RequestStatus.ISSUED)).isEqualTo(2.0);
-        assertThat(gauge("ISSUANCE", RequestStatus.REJECTED)).isEqualTo(1.0);
-        assertThat(gauge("REVOCATION", RequestStatus.UNDER_ACTION)).isEqualTo(1.0);
-        assertThat(gauge("ISSUANCE", RequestStatus.CANCELLED)).isZero();
-        assertThat(registry.find("azs.requests").gauges()).hasSize(RequestStatus.values().length * 2);
+        assertThat(gauge(RequestStatus.ISSUED)).isEqualTo(2.0);
+        assertThat(gauge(RequestStatus.REJECTED)).isEqualTo(1.0);
+        assertThat(gauge(RequestStatus.REVOCATION_UNDER_ACTION)).isEqualTo(1.0);
+        assertThat(gauge(RequestStatus.CANCELLED)).isZero();
+        assertThat(registry.find("azs.requests").gauges()).hasSize(RequestStatus.values().length);
     }
 
     @Test
     void theCountsAreKeptForAWhileSoOneScrapeIsOneQuery() {
-        insert("ISSUANCE", "ISSUED", "c1");
+        insert("ISSUED", "c1");
         new RequestStatusMetrics(jdbc).bindTo(registry);
-        assertThat(gauge("ISSUANCE", RequestStatus.ISSUED)).isEqualTo(1.0);
+        assertThat(gauge(RequestStatus.ISSUED)).isEqualTo(1.0);
 
-        insert("ISSUANCE", "ISSUED", "c2");
+        insert("ISSUED", "c2");
 
-        assertThat(gauge("ISSUANCE", RequestStatus.ISSUED)).isEqualTo(1.0); // still the cached answer
+        assertThat(gauge(RequestStatus.ISSUED)).isEqualTo(1.0); // still the cached answer
     }
 }

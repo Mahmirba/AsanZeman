@@ -46,7 +46,7 @@ public class BranchCsvWriter implements AutoCloseable {
                     RequestSummaryResponse.jalaliDateTime(s.registeredAt()), RequestCsvWriter.at(m.rejectedAt()),
                     blank(r.rejectionReason()), blank(r.rejectionComment()), RequestCsvWriter.at(m.submittedAt()),
                     RequestCsvWriter.at(m.issuedAt()), blank(r.guaranteeNumber()), RequestCsvWriter.at(m.revokedAt()),
-                    s.agencyName(), RequestSummaryResponse.label(messages, "type", s.type()),
+                    s.agencyName(), RequestSummaryResponse.stageLabel(messages, s.status()),
                     RequestSummaryResponse.label(messages, "status", s.status()), s.trackingCode(),
                     blank(s.customerMobile()), RequestCsvWriter.lastInquiry(s, messages)));
         }

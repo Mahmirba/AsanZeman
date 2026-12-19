@@ -6,7 +6,6 @@ import com.sb24.asanzeman.request.domain.model.LastInquiry;
 import com.sb24.asanzeman.request.domain.model.RequestMilestones;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -27,8 +26,7 @@ class RequestCsvWriterTest {
     }
 
     private static RequestSummary row(String name, String cif, String mobile) {
-        return new RequestSummary(UUID.randomUUID(), "012300420508300001", RequestType.ISSUANCE,
-                RequestStatus.CANCELLED, "1000000011", cif, name, 250_000_000L, "0123", "Valiasr",
+        return new RequestSummary(UUID.randomUUID(), "012300420508300001", RequestStatus.CANCELLED, "1000000011", cif, name, 250_000_000L, "0123", "Valiasr",
                 LocalDate.of(2027, 1, 21), Instant.parse("2026-11-21T10:00:00Z"), "Sky Travel", mobile);
     }
 
@@ -60,9 +58,9 @@ class RequestCsvWriterTest {
     @Test
     void aRowCarriesTheMilestonesAndTheLastInquiry() throws Exception {
         var milestones = new RequestMilestones(Instant.parse("2026-11-21T11:00:00Z"),
-                Instant.parse("2026-11-22T10:00:00Z"), null, null, "Incomplete", "needs a stamp", LastInquiry.BLOCKED);
-        var summary = new RequestSummary(UUID.randomUUID(), "012300420508300001", RequestType.ISSUANCE,
-                RequestStatus.REJECTED, "1000000011", "555", "Ali", 1L, "0123", "Valiasr", LocalDate.of(2027, 1, 21),
+                Instant.parse("2026-11-22T10:00:00Z"), null, null, null, "Incomplete", "needs a stamp",
+                LastInquiry.BLOCKED);
+        var summary = new RequestSummary(UUID.randomUUID(), "012300420508300001", RequestStatus.REJECTED, "1000000011", "555", "Ali", 1L, "0123", "Valiasr", LocalDate.of(2027, 1, 21),
                 Instant.parse("2026-11-21T10:00:00Z"), "Sky Travel", null, milestones);
 
         String line = csv(summary).split("\r\n")[1];

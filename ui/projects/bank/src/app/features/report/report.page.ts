@@ -7,14 +7,14 @@ import type { MyGridCsvExportSettings, MyGridRowAction } from '@sbui/patterns';
 import type { BranchFilters, BranchRequest } from '../../api/branch-requests.api';
 import { gridLabels } from '../grid-labels';
 import { RequestList } from '../request-list';
-import { reportColumns, reportStatuses, typeOptions } from '../requests.model';
+import { reportColumns, reportStatuses } from '../requests.model';
 import { ReviewDialog } from '../review/review.dialog';
 
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل بانک' }, { label: 'گزارش درخواست‌ها' }];
 
 /**
  * The report of issuance and revocation requests (SRS UC-AZS-14): every request the user may see, in every status
- * unless one is picked, filtered by type, customer, tracking code, name, agency and registration dates; «گزارش اکسل»
+ * unless one is picked, filtered by customer, tracking code, name, agency and registration dates; «گزارش اکسل»
  * downloads the same search as a CSV file (D42). A branch user sees their own branch's requests, an admin every branch's.
  */
 @Component({
@@ -30,7 +30,6 @@ export class ReportPage extends RequestList {
   readonly labels = { ...gridLabels('درخواست‌ها', 'درخواستی با این فیلترها پیدا نشد.'), export: 'گزارش اکسل (CSV)' };
   readonly breadcrumbs = breadcrumbs;
   readonly statusOptions = reportStatuses;
-  readonly typeOptions = typeOptions;
   readonly agencyOptions = signal<readonly MultiselectOption[]>([]);
 
   readonly rowActions: readonly MyGridRowAction<BranchRequest>[] = [

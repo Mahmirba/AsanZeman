@@ -29,10 +29,10 @@ describe('ReportPage', () => {
     const { page, query } = setup({ list: (f: BranchFilters) => (sent.push(f), of({ items: [{ request: { id: 'r' } }], total: 1 })) });
     expect(page.agencyOptions()).toEqual([{ value: '0042', label: 'Sky (0042)' }]);
     expect(page.labels.export).toContain('اکسل');
-    const result = await firstValueFrom(page.dataSource(query({ ...emptyBranchFilters, agency: ['0042'], type: ['ISSUANCE'] })));
+    const result = await firstValueFrom(page.dataSource(query({ ...emptyBranchFilters, agency: ['0042'] })));
     expect(result.total).toBe(1);
     expect(sent[0].status).toEqual(reportStatuses.map((s) => s.value));
-    expect(sent[0]).toMatchObject({ agency: ['0042'], type: ['ISSUANCE'] });
+    expect(sent[0]).toMatchObject({ agency: ['0042'] });
     await firstValueFrom(page.dataSource(query({ ...emptyBranchFilters, status: ['ISSUED'] })));
     expect(sent[1].status).toEqual(['ISSUED']);
   });

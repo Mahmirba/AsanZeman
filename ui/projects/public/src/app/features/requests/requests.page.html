@@ -41,9 +41,6 @@
         <sbui-form-field controlId="flt-customer-number" label="شمارهٔ مشتری">
           <sbui-input id="flt-customer-number" inputmode="numeric" autocomplete="off" [ngModel]="draft().customerNumber" (ngModelChange)="setFilter('customerNumber', $event)" />
         </sbui-form-field>
-        <sbui-form-field controlId="flt-type" label="نوع درخواست">
-          <sbui-select id="flt-type" placeholder="همه" [options]="typeOptions" [ngModel]="draft().type || null" (ngModelChange)="setFilter('type', $event)" />
-        </sbui-form-field>
         <sbui-form-field controlId="flt-from" label="ثبت از تاریخ">
           <sbui-date-picker id="flt-from" label="ثبت از تاریخ" [hideLabel]="true" calendar="persian" locale="fa" [ngModel]="draft().registeredFrom" (ngModelChange)="setDate('registeredFrom', $event)" />
         </sbui-form-field>
@@ -64,5 +61,5 @@
     <p class="problem" role="alert">{{ exportProblem() }}</p>
   }
 
-  <app-request-details-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="registered()" (openOther)="showRequest($event)" />
+  <app-request-details-dialog [requestId]="detailsId()" (closed)="closeDetails()" (changed)="registered()" />
 </main>

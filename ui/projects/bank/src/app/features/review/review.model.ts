@@ -2,6 +2,7 @@ import { normalizeDigits } from '@asanzeman/shared/jalali';
 import type { BadgeVariant } from '@sbui/ui';
 import type { BankUser } from '../../auth/bank-session.store';
 import type { BranchRequest, RequestStatus } from '../../api/branch-requests.api';
+import { inRevocation } from '../requests.model';
 
 /** A step the branch can take on a request (4.1, 4.2). */
 export type ReviewAction = 'take' | 'reject' | 'issue' | 'completeRevocation' | 'abandon' | 'forceRelease';
@@ -35,23 +36,22 @@ export function availableActions(row: BranchRequest, user: BankUser | null): Rev
   const status = row.request?.status;
   const mine = heldByMe(row, user);
   if (row.canAct && !heldByOther(row, user)) {
-    if (status === 'PENDING_BRANCH_REVIEW') actions.push('take');
-    // «اقدام» puts the request in action (D66): the holder finishes it, rejects it, or gives it back
-    if (status === 'UNDER_ACTION' && mine) {
-      actions.push(row.request?.type === 'REVOCATION' ? 'completeRevocation' : 'issue', 'reject', 'abandon');
-    }
+    if (status === 'PENDING_BRANCH_REVIEW' || status === 'REVOCATION_PENDING') actions.push('take');
+    // «اقدام» puts the request, or its revocation (D73), in action: the holder finishes it, rejects it, or gives it back
+    if (status === 'UNDER_ACTION' && mine) actions.push('issue', 'reject', 'abandon');
+    if (status === 'REVOCATION_UNDER_ACTION' && mine) actions.push('completeRevocation', 'reject', 'abandon');
   }
   if (user?.role === 'admin' && row.lockedBy) actions.push('forceRelease');
   return actions;
 }
 
 /**
- * The button text of a step on this request, as the SRS names it: «رد درخواست صدور» on an issuance request
- * (UC-AZS-10), «رد درخواست ابطال» on a revocation request (UC-AZS-12).
+ * The button text of a step on this request, as the SRS names it: «رد درخواست صدور» on the request (UC-AZS-10),
+ * «رد درخواست ابطال» on its revocation (UC-AZS-12, D73).
  */
 export function actionLabel(action: ReviewAction, row: BranchRequest | null): string {
   if (!row || action !== 'reject') return actionLabels[action];
-  return `رد درخواست ${row.request?.type === 'REVOCATION' ? 'ابطال' : 'صدور'}`;
+  return `رد درخواست ${inRevocation(row.request?.status) ? 'ابطال' : 'صدور'}`;
 }
 
 /** The guarantee number: 1 to 30 letters, digits, `-`, `/` or `_` (the contract's rule). */
@@ -65,12 +65,12 @@ export function guaranteeNumberError(value: string): string | null {
 export function statusVariant(status: RequestStatus | undefined): BadgeVariant {
   switch (status) {
     case 'ISSUED':
-    case 'COMPLETED':
       return 'success';
     case 'REJECTED':
       return 'danger';
     case 'UNDER_ACTION':
     case 'REVOCATION_PENDING':
+    case 'REVOCATION_UNDER_ACTION':
       return 'info';
     case 'PENDING_BRANCH_REVIEW':
     case 'REGISTERED_AT_AGENCY':

@@ -5,10 +5,7 @@ import com.sb24.asanzeman.request.domain.model.AgencyNotActiveException;
 import com.sb24.asanzeman.request.domain.model.CancelOutcome;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
-import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.Review;
-import com.sb24.asanzeman.request.domain.model.ReviewLock;
-import com.sb24.asanzeman.request.domain.model.RevocationAlreadyRequestedException;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestCommand;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestResult;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestUseCase;
@@ -20,23 +17,20 @@ import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
 import com.sb24.asanzeman.shared.model.JalaliDate;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 4.2, D66: the agency's one action, decided under the row lock. The request is read with {@code FOR UPDATE NOWAIT},
+ * 4.2, D73: the agency's one action, decided under the row lock. The request is read with {@code FOR UPDATE NOWAIT},
  * so if a branch user acts on it at the same moment, one of the two goes first and the other sees the new status.
  *
  * <ul>
  *   <li>Nobody at the branch has taken it (registered, or waiting in the branch's queue): «انصراف», the request is
  *       cancelled at once and the customer gets an SMS.</li>
- *   <li>A branch user is working on it («در حال اقدام»): a revocation request is created, already held by that user
- *       (D17, D66); the request becomes «در انتظار بررسی درخواست ابطال ضمانت‌نامه» and keeps its holder, so a rejected
- *       revocation gives it back to them.</li>
- *   <li>Issued: a revocation request is created and waits in the branch's queue, and the guarantee becomes «در انتظار
- *       بررسی درخواست ابطال ضمانت‌نامه» (D65). A second revocation while one is open is refused.</li>
- *   <li>Anything finished, and a revocation request itself, has nothing to cancel: 409.</li>
+ *   <li>Issued: «ثبت درخواست ابطال», the request becomes «در انتظار بررسی درخواست ابطال ضمانت‌نامه» and waits in the
+ *       branch's revocation queue, with the same tracking code. A second revocation while one is open is refused.</li>
+ *   <li>A branch user is working on it («در حال اقدام»): nothing, until they finish: 409.</li>
+ *   <li>Anything finished has nothing to cancel: 409.</li>
  * </ul>
  */
 @Service
@@ -47,16 +41,14 @@ public class CancelRequestService implements CancelRequestUseCase {
 
     private final ReviewRepositoryPort reviews;
     private final AgencyRegistryPort agencies;
-    private final TrackingCodeGenerator trackingCodes;
     private final CustomerNotifierPort notifier;
     private final RecordAuditUseCase audit;
     private final Clock clock;
 
     public CancelRequestService(ReviewRepositoryPort reviews, AgencyRegistryPort agencies,
-            TrackingCodeGenerator trackingCodes, CustomerNotifierPort notifier, RecordAuditUseCase audit, Clock clock) {
+            CustomerNotifierPort notifier, RecordAuditUseCase audit, Clock clock) {
         this.reviews = reviews;
         this.agencies = agencies;
-        this.trackingCodes = trackingCodes;
         this.notifier = notifier;
         this.audit = audit;
         this.clock = clock;
@@ -70,7 +62,7 @@ public class CancelRequestService implements CancelRequestUseCase {
         Request request = review.request();
         Instant now = clock.instant();
         if (request.needsRevocation()) {
-            return requestRevocation(command, review, now);
+            return requestRevocation(command, request, now);
         }
         Request cancelled = request.cancelByAgency();
         reviews.save(request.id(), cancelled.status(), null, now);
@@ -82,26 +74,14 @@ public class CancelRequestService implements CancelRequestUseCase {
         return new CancelRequestResult(request.id(), CancelOutcome.CANCELLED, cancelled.status());
     }
 
-    private CancelRequestResult requestRevocation(CancelRequestCommand command, Review review, Instant now) {
-        if (review.revocationOpen()) {
-            throw new RevocationAlreadyRequestedException();
-        }
-        Request issuance = review.request();
-        AgencyInfo agency = agencies.find(command.agencyId()).filter(AgencyInfo::active)
-                .orElseThrow(AgencyNotActiveException::new);
-        // a request in action goes straight to its holder (D17, D66); an issued guarantee, held by nobody, to the queue
-        ReviewLock holder = review.lock();
-        ReviewLock lock = holder == null ? null
-                : new ReviewLock(holder.holderId(), holder.holderName(), now, now);
-        Request revocation = issuance.requestRevocation(UUID.randomUUID(),
-                trackingCodes.next(issuance.branchCode(), agency.code()),
-                lock == null ? RequestStatus.PENDING_BRANCH_REVIEW : RequestStatus.UNDER_ACTION, command.actor(), now);
-        reviews.insertRevocation(revocation, issuance.id(), lock);
-        Request waiting = issuance.awaitingRevocation();
-        reviews.save(issuance.id(), waiting.status(), holder, now);
-        audit.record(new AuditEntry(command.agencyId(), command.actor(), "AGENCY", ENTITY, issuance.id(),
-                "REQUEST_REVOCATION", issuance.status().name(), waiting.status().name(),
-                "revocation " + revocation.trackingCode().value(), command.clientIp(), command.userAgent(), null));
-        return new CancelRequestResult(revocation.id(), CancelOutcome.REVOCATION_REQUESTED, revocation.status());
+    private CancelRequestResult requestRevocation(CancelRequestCommand command, Request issued, Instant now) {
+        agencies.find(command.agencyId()).filter(AgencyInfo::active).orElseThrow(AgencyNotActiveException::new);
+        Request waiting = issued.revocationRequested();
+        reviews.save(issued.id(), waiting.status(), null, now);
+        reviews.recordRevocationRequest(issued.id(), command.actor(), now);
+        audit.record(new AuditEntry(command.agencyId(), command.actor(), "AGENCY", ENTITY, issued.id(),
+                "REQUEST_REVOCATION", issued.status().name(), waiting.status().name(), null, command.clientIp(),
+                command.userAgent(), null));
+        return new CancelRequestResult(issued.id(), CancelOutcome.REVOCATION_REQUESTED, waiting.status());
     }
 }

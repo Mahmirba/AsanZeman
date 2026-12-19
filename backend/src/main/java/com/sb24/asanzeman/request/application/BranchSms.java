@@ -46,20 +46,20 @@ class BranchSms {
                 branchName(issuance), today(), salutation(issuance, issuance.id()));
     }
 
-    /** The branch did not approve a revocation request: the customer and the agency are told. */
-    void revocationRejected(Request revocation, UUID issuanceId) {
-        notifier.revocationRejected(revocation.id(), revocation.customer().mobile(), agencyName(revocation),
-                branchName(revocation), today(), salutation(revocation, issuanceId));
-        notifier.agencyRevocationRejected(revocation.id(), agencyMobile(revocation), revocation.trackingCode().value(),
-                branchName(revocation), today());
+    /** The branch did not approve the revocation: the customer and the agency are told. */
+    void revocationRejected(Request request) {
+        notifier.revocationRejected(request.id(), request.customer().mobile(), agencyName(request),
+                branchName(request), today(), salutation(request, request.id()));
+        notifier.agencyRevocationRejected(request.id(), agencyMobile(request), request.trackingCode().value(),
+                branchName(request), today());
     }
 
-    /** The guarantee was revoked: the customer is told about the issuance request, the agency about its revocation. */
-    void revoked(Request issuance, Request revocation) {
-        notifier.guaranteeRevoked(issuance.id(), issuance.customer().mobile(), agencyName(issuance),
-                branchName(issuance), today(), salutation(issuance, issuance.id()));
-        notifier.agencyRevocationCompleted(revocation.id(), agencyMobile(revocation), revocation.trackingCode().value(),
-                branchName(revocation), today());
+    /** The guarantee was revoked: the customer and the agency are told, the agency by the request's tracking code. */
+    void revoked(Request request) {
+        notifier.guaranteeRevoked(request.id(), request.customer().mobile(), agencyName(request),
+                branchName(request), today(), salutation(request, request.id()));
+        notifier.agencyRevocationCompleted(request.id(), agencyMobile(request), request.trackingCode().value(),
+                branchName(request), today());
     }
 
     private String agencyName(Request request) {
@@ -74,7 +74,7 @@ class BranchSms {
         return branches.nameOf(request.branchCode()).orElse(request.branchCode());
     }
 
-    /** The customer's gender is from the issuance request's inquiries; a revocation request has none of its own. */
+    /** The customer's gender is from the request's inquiries. */
     private String salutation(Request request, UUID issuanceId) {
         String gender = inquiries.genderOf(issuanceId).map(Enum::name).orElse(null);
         return Salutation.line(gender, request.customer().fullName());

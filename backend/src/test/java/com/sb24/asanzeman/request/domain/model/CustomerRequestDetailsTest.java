@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 class CustomerRequestDetailsTest {
 
     private static final RequestDetails DETAILS = new RequestDetails(new RequestSummary(UUID.randomUUID(), "1",
-            RequestType.ISSUANCE, RequestStatus.PENDING_BRANCH_REVIEW, "1000000011", "555", "Ali", 1, "0123", "Main",
+            RequestStatus.PENDING_BRANCH_REVIEW, "1000000011", "555", "Ali", 1, "0123", "Main",
             LocalDate.of(2027, 1, 20), Instant.now(), "Sky", "09121234567"), List.of());
 
     @Test

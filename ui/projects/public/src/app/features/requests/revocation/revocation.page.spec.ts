@@ -4,11 +4,12 @@ import { firstValueFrom, of, throwError } from 'rxjs';
 import { AgencyRequestDetailsApi, AgencyRequestFilters, AgencyRequestsApi, RequestSummary, emptyFilters } from '../../../api/agency-requests.api';
 import { RevocationPage, revocationQuestion } from './revocation.page';
 
-const inAction: RequestSummary = { id: 'r4', trackingCode: 'T-4', type: 'ISSUANCE', status: 'UNDER_ACTION' };
-const issued: RequestSummary = { id: 'r1', trackingCode: 'T-1', type: 'ISSUANCE', status: 'ISSUED' };
-const pending: RequestSummary = { id: 'r6', trackingCode: 'T-6', type: 'ISSUANCE', status: 'REVOCATION_PENDING' };
-const revoked: RequestSummary = { id: 'r7', trackingCode: 'T-7', type: 'ISSUANCE', status: 'REVOKED' };
-const ALL = ['UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REVOKED'];
+const inAction: RequestSummary = { id: 'r4', trackingCode: 'T-4', status: 'UNDER_ACTION' };
+const issued: RequestSummary = { id: 'r1', trackingCode: 'T-1', status: 'ISSUED' };
+const pending: RequestSummary = { id: 'r6', trackingCode: 'T-6', status: 'REVOCATION_PENDING' };
+const revoked: RequestSummary = { id: 'r7', trackingCode: 'T-7', status: 'REVOKED' };
+const inRevocation: RequestSummary = { id: 'r8', trackingCode: 'T-8', status: 'REVOCATION_UNDER_ACTION' };
+const ALL = ['ISSUED', 'REVOCATION_PENDING', 'REVOCATION_UNDER_ACTION', 'REVOKED'];
 
 function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', outcome: 'REVOCATION_REQUESTED' })) {
   const sent: AgencyRequestFilters[] = [];
@@ -26,13 +27,12 @@ function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', out
 
 const action = (page: RevocationPage, id: string) => page.rowActions.find((a) => a.id === id)!;
 
-describe('RevocationPage (UC-AZS-11, D69)', () => {
-  it('lists the agency guarantees: issuance requests in action, issued, waiting for revocation or revoked', async () => {
+describe('RevocationPage (UC-AZS-11, D69, D73)', () => {
+  it('lists the agency guarantees: issued, on their revocation stage or revoked, never one in action', async () => {
     const { page, sent } = setup();
     const query = { page: 1, pageSize: 20, sort: null, search: '' };
-    const result = await firstValueFrom(page.dataSource({ ...query, filters: { ...emptyFilters, type: 'REVOCATION', status: [] } }));
+    const result = await firstValueFrom(page.dataSource({ ...query, filters: { ...emptyFilters, status: ['UNDER_ACTION'] } }));
     expect(result.rows).toEqual([issued]);
-    expect(sent[0].type).toBe('ISSUANCE');
     expect(sent[0].status).toEqual(ALL);
     await firstValueFrom(page.dataSource({ ...query, filters: { ...emptyFilters, status: ['ISSUED'] } }));
     expect(sent[1].status).toEqual(['ISSUED']);
@@ -40,11 +40,11 @@ describe('RevocationPage (UC-AZS-11, D69)', () => {
     expect(page.statusOptions.map((o) => o.value)).toEqual(ALL);
   });
 
-  it('offers «ثبت درخواست ابطال» in action or issued, and the details on every row', () => {
+  it('offers «ثبت درخواست ابطال» only when issued, and the details on every row', () => {
     const { page } = setup();
     const visible = action(page, 'revoke').visible as (row: RequestSummary) => boolean;
     expect(page.rowActions.map((a) => a.label)).toEqual(['ثبت درخواست ابطال', 'مشاهده جزئیات']);
-    expect([inAction, issued, pending, revoked].map(visible)).toEqual([true, true, false, false]);
+    expect([inAction, issued, pending, inRevocation, revoked].map(visible)).toEqual([false, true, false, false, false]);
     expect((action(page, 'revoke').ariaLabel as (row: RequestSummary) => string)(issued)).toBe('ثبت درخواست ابطال برای T-1');
     expect((action(page, 'view').ariaLabel as (row: RequestSummary) => string)(issued)).toBe('مشاهده جزئیات T-1');
   });
@@ -100,8 +100,6 @@ describe('RevocationPage (UC-AZS-11, D69)', () => {
     expect(page.applied()).toEqual({ ...emptyFilters, status: [] });
     action(page, 'view').handler?.(issued);
     expect(page.detailsId()).toBe('r1');
-    page.showRequest('v2');
-    expect(page.detailsId()).toBe('v2');
     page.closeDetails();
     expect(page.detailsId()).toBeNull();
     page.changed();

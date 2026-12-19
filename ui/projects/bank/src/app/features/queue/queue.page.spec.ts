@@ -23,22 +23,24 @@ function setup(kind?: string) {
 }
 
 describe('QueuePage', () => {
-  it('is the revocation queue when the route says so, and sends only revocation requests (UC-AZS-12)', async () => {
+  it('is the revocation queue when the route says so, and sends the revocation statuses (UC-AZS-12, D73)', async () => {
     const { page, sent, query } = setup('REVOCATION');
     expect(page.queue.title).toContain('ابطال');
-    expect(page.queue.statuses.map((s) => s.value)).toContain('COMPLETED');
+    expect(page.queue.statuses.map((s) => s.value)).toEqual(['REVOCATION_PENDING', 'REVOCATION_UNDER_ACTION', 'REVOKED']);
     await firstValueFrom(page.dataSource(query({ ...emptyBranchFilters, agency: ['0042'], name: 'x' })));
-    expect(sent[0]).toMatchObject({ type: ['REVOCATION'], agency: [], name: '' });
+    expect(sent[0]).toMatchObject({ status: ['REVOCATION_PENDING', 'REVOCATION_UNDER_ACTION'], agency: [], name: '' });
   });
 
   it('is the issuance queue by default (UC-AZS-10), with the statuses picked in its filter', async () => {
     const { page, sent, query } = setup();
     expect(page.queue.title).toContain('صدور');
+    await firstValueFrom(page.dataSource(query(emptyBranchFilters)));
+    expect(sent[0].status).toEqual(['PENDING_BRANCH_REVIEW', 'UNDER_ACTION']);
     page.setFilter('status', ['ISSUED']);
     page.setFilter('trackingCode', null);
     page.apply();
     await firstValueFrom(page.dataSource(query(page.applied())));
-    expect(sent[0]).toMatchObject({ type: ['ISSUANCE'], status: ['ISSUED'], trackingCode: '' });
+    expect(sent[1]).toMatchObject({ status: ['ISSUED'], trackingCode: '' });
   });
 
   it('refuses a backwards date range and resets every filter', () => {

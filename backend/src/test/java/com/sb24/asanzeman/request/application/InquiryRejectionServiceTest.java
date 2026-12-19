@@ -15,7 +15,6 @@ import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestBusyException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestTest;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.out.AgencyRegistryPort;
 import com.sb24.asanzeman.request.domain.port.out.CustomerNotifierPort;
 import com.sb24.asanzeman.request.domain.port.out.RequestRepositoryPort;
@@ -59,7 +58,7 @@ class InquiryRejectionServiceTest {
     }
 
     private static Request request(RequestStatus status) {
-        return new Request(UUID.randomUUID(), RequestTest.CODE, RequestType.ISSUANCE, status, UUID.randomUUID(),
+        return new Request(UUID.randomUUID(), RequestTest.CODE, status, UUID.randomUUID(),
                 "0123", Rials.of(1000), LocalDate.of(2027, 1, 20),
                 RequestTest.customer(LocalDate.of(1990, 5, 17), "ACTUAL"), List.of(), "Sky Travel", NOW);
     }

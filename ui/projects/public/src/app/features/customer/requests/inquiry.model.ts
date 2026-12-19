@@ -40,9 +40,9 @@ export function inquiryRows(run: InquiryRun | null): InquiryRow[] {
   });
 }
 
-/** The inquiries run while an issuance request is still at the agency's step (backend `canBeInquired`). */
-export function canInquire(request: Pick<RequestSummary, 'type' | 'status'> | null | undefined): boolean {
-  return request?.type === 'ISSUANCE' && request.status === 'REGISTERED_AT_AGENCY';
+/** The inquiries run while the request is still at the agency's step (backend `canBeInquired`). */
+export function canInquire(request: Pick<RequestSummary, 'status'> | null | undefined): boolean {
+  return request?.status === 'REGISTERED_AT_AGENCY';
 }
 
 /** The run is over (the panel stops polling). A STALE run is over too: it will not change. */

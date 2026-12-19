@@ -11,7 +11,6 @@ import com.sb24.asanzeman.request.domain.model.RequestDetails;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.out.CollateralRepositoryPort;
 import com.sb24.asanzeman.request.domain.port.out.RequestQueryPort;
 import com.sb24.asanzeman.shared.model.Rials;
@@ -40,7 +39,7 @@ class CustomerRequestServiceTest {
     private CustomerRequestService service;
 
     private static RequestSummary summary(String mobile) {
-        return new RequestSummary(UUID.randomUUID(), "1", RequestType.ISSUANCE, RequestStatus.REGISTERED_AT_AGENCY,
+        return new RequestSummary(UUID.randomUUID(), "1", RequestStatus.REGISTERED_AT_AGENCY,
                 CUSTOMER, "555", "Ali", 1, "0123", "Main", LocalDate.of(2027, 1, 20), Instant.now(), "Sky", mobile);
     }
 

@@ -9,21 +9,19 @@ import java.util.Set;
  * reached the branch can be listed, so {@code statuses} never holds {@code REGISTERED_AT_AGENCY}; an empty set means the
  * inbox: waiting and in action.
  *
- * @param types       the request kinds (issuance, revocation): the two review queues and the report; empty means both
  * @param name        part of the customer's full name
  * @param agencyCodes the agencies' 4-digit codes (the report's agency list); empty means every agency
  */
 public record BranchSearchCriteria(String branchCode, Set<RequestStatus> statuses, String customerCode,
-        String customerCif, String trackingCode, Instant registeredFrom, Instant registeredTo, Set<RequestType> types,
-        String name, Set<String> agencyCodes) {
+        String customerCif, String trackingCode, Instant registeredFrom, Instant registeredTo, String name,
+        Set<String> agencyCodes) {
 
-    /** The inbox: waiting and in action. */
+    /** The inbox: the issuance queue, waiting and in action. The revocation queue asks for its own statuses (D73). */
     public static final Set<RequestStatus> INBOX = Set.of(RequestStatus.PENDING_BRANCH_REVIEW,
             RequestStatus.UNDER_ACTION);
 
     public BranchSearchCriteria {
         statuses = statuses == null || statuses.isEmpty() ? INBOX : Set.copyOf(statuses);
-        types = types == null ? Set.of() : Set.copyOf(types);
         agencyCodes = agencyCodes == null ? Set.of() : Set.copyOf(agencyCodes);
         if (statuses.contains(RequestStatus.REGISTERED_AT_AGENCY)) {
             throw new InvalidRequestDataException("a request that has not reached the branch cannot be listed");
@@ -33,16 +31,15 @@ public record BranchSearchCriteria(String branchCode, Set<RequestStatus> statuse
         }
     }
 
-    /** A search over both kinds of request, every agency and any name. */
+    /** A search over every agency and any name. */
     public BranchSearchCriteria(String branchCode, Set<RequestStatus> statuses, String customerCode, String customerCif,
             String trackingCode, Instant registeredFrom, Instant registeredTo) {
-        this(branchCode, statuses, customerCode, customerCif, trackingCode, registeredFrom, registeredTo, null, null,
-                null);
+        this(branchCode, statuses, customerCode, customerCif, trackingCode, registeredFrom, registeredTo, null, null);
     }
 
     /** The same search limited to one branch, or to none ({@code null}, an admin). */
     public BranchSearchCriteria forBranch(String branch) {
         return new BranchSearchCriteria(branch, statuses, customerCode, customerCif, trackingCode, registeredFrom,
-                registeredTo, types, name, agencyCodes);
+                registeredTo, name, agencyCodes);
     }
 }

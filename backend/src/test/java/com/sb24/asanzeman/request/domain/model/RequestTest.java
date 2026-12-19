@@ -43,7 +43,6 @@ public class RequestTest {
         Request request = register(customer(LocalDate.of(1990, 5, 17), "ACTUAL"), Rials.of(100_000_000),
                 List.of(companion()));
 
-        assertThat(request.type()).isEqualTo(RequestType.ISSUANCE);
         assertThat(request.status()).isEqualTo(RequestStatus.REGISTERED_AT_AGENCY);
         assertThat(request.trackingCode()).isEqualTo(CODE);
         assertThat(request.branchCode()).isEqualTo("0123");

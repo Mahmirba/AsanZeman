@@ -8,9 +8,9 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A request for a travel-return guarantee (4, D52). Registration (Phase 2) makes an {@code ISSUANCE} request in
- * {@code REGISTERED_AT_AGENCY}; the other transitions are added with their phases. The record is immutable: a
- * transition returns a new instance.
+ * A request for a travel-return guarantee (4, D52). Registration makes it {@code REGISTERED_AT_AGENCY}; from there it
+ * moves through its statuses, its revocation included (D73): a revocation is a stage of the request, with the same
+ * tracking code, not a request of its own. The record is immutable: a transition returns a new instance.
  *
  * @param agencyId     the registering agency
  * @param branchCode   the branch chosen, as Yaghut writes it
@@ -21,7 +21,6 @@ import java.util.UUID;
 public record Request(
         UUID id,
         TrackingCode trackingCode,
-        RequestType type,
         RequestStatus status,
         UUID agencyId,
         String branchCode,
@@ -41,27 +40,25 @@ public record Request(
     }
 
     /**
-     * The agency's «انصراف» (4.2, D66): a request nobody at the branch has taken yet is cancelled at once.
+     * The agency's «انصراف» (4.2, D73): a request nobody at the branch has taken yet is cancelled at once.
      *
-     * @throws RevocationNotAvailableException a branch user is working on it, or it is issued: only a revocation request
-     *                                         can undo it
-     * @throws RequestNotCancellableException  already rejected, cancelled, revoked or completed, or itself a revocation
+     * @throws RevocationNotAvailableException     a branch user is working on it: the agency can do nothing until they
+     *                                             finish
+     * @throws RevocationAlreadyRequestedException its revocation is already with the branch
+     * @throws RequestNotCancellableException      issued (only a revocation undoes it), or already finished
      */
     public Request cancelByAgency() {
-        if (type != RequestType.ISSUANCE) {
-            throw new RequestNotCancellableException();
-        }
         return switch (status) {
             case REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW -> withStatus(RequestStatus.CANCELLED);
-            case UNDER_ACTION, ISSUED -> throw new RevocationNotAvailableException();
-            case REVOCATION_PENDING -> throw new RevocationAlreadyRequestedException();
-            case REJECTED, CANCELLED, REVOKED, COMPLETED -> throw new RequestNotCancellableException();
+            case UNDER_ACTION -> throw new RevocationNotAvailableException();
+            case REVOCATION_PENDING, REVOCATION_UNDER_ACTION -> throw new RevocationAlreadyRequestedException();
+            case ISSUED, REJECTED, CANCELLED, REVOKED -> throw new RequestNotCancellableException();
         };
     }
 
-    /** The customer's inquiries run while an issuance request is still at the agency's step (5.1). */
+    /** The customer's inquiries run while the request is still at the agency's step (5.1). */
     public boolean canBeInquired() {
-        return type == RequestType.ISSUANCE && status == RequestStatus.REGISTERED_AT_AGENCY;
+        return status == RequestStatus.REGISTERED_AT_AGENCY;
     }
 
     /** The customer did not complete the request in time: it is rejected (7-day rule, 4.2). */
@@ -97,93 +94,78 @@ public record Request(
         return withStatus(RequestStatus.PENDING_BRANCH_REVIEW);
     }
 
-    // ---- the branch's work (4.1, 4.2): the same steps for an issuance and a revocation request -----------------------
+    // ---- the agency's revocation (4.2, D73) ------------------------------------------------------------------------
 
-    /** «اقدام»: the branch user takes the request and works on it, «در حال اقدام» (D66). */
+    /** Only an issued guarantee is revoked; anything earlier is withdrawn, or, while the branch works on it, neither. */
+    public boolean needsRevocation() {
+        return status == RequestStatus.ISSUED;
+    }
+
+    /**
+     * «ثبت درخواست ابطال»: the issued guarantee waits for the branch to revoke it, «در انتظار بررسی درخواست ابطال
+     * ضمانت‌نامه» (D65, D73).
+     *
+     * @throws RevocationNotAvailableException     a branch user is working on it
+     * @throws RevocationAlreadyRequestedException its revocation is already with the branch
+     * @throws RequestNotCancellableException      not issued: there is nothing to revoke
+     */
+    public Request revocationRequested() {
+        return switch (status) {
+            case ISSUED -> withStatus(RequestStatus.REVOCATION_PENDING);
+            case UNDER_ACTION -> throw new RevocationNotAvailableException();
+            case REVOCATION_PENDING, REVOCATION_UNDER_ACTION -> throw new RevocationAlreadyRequestedException();
+            case REGISTERED_AT_AGENCY, PENDING_BRANCH_REVIEW, REJECTED, CANCELLED, REVOKED ->
+                    throw new RequestNotCancellableException();
+        };
+    }
+
+    /** The branch is on the revocation stage: waiting for it, or working on it. Its rejection reasons are that list. */
+    public boolean inRevocation() {
+        return status == RequestStatus.REVOCATION_PENDING || status == RequestStatus.REVOCATION_UNDER_ACTION;
+    }
+
+    /** A branch user holds it: «در حال اقدام» or «در حال اقدام ابطال». The idle release looks only at these. */
+    public boolean inAction() {
+        return status == RequestStatus.UNDER_ACTION || status == RequestStatus.REVOCATION_UNDER_ACTION;
+    }
+
+    // ---- the branch's work (4.1, 4.2, D73) -------------------------------------------------------------------------
+
+    /** «اقدام»: the branch user takes the request, or its revocation, and works on it (D66, D73). */
     Request reviewStarted() {
-        return step(RequestStatus.PENDING_BRANCH_REVIEW, RequestStatus.UNDER_ACTION);
+        return switch (status) {
+            case PENDING_BRANCH_REVIEW -> withStatus(RequestStatus.UNDER_ACTION);
+            case REVOCATION_PENDING -> withStatus(RequestStatus.REVOCATION_UNDER_ACTION);
+            default -> throw notHere("waiting in a branch queue");
+        };
     }
 
-    /** «رد درخواست». */
+    /** «رد درخواست صدور»: the request ends; «رد درخواست ابطال»: the guarantee is issued again (D73). */
     Request rejectedByBranch() {
-        return step(RequestStatus.UNDER_ACTION, RequestStatus.REJECTED);
+        return switch (status) {
+            case UNDER_ACTION -> withStatus(RequestStatus.REJECTED);
+            case REVOCATION_UNDER_ACTION -> withStatus(RequestStatus.ISSUED);
+            default -> throw notHere("in action");
+        };
     }
 
-    /** The guarantee number was entered: «صادر شده». Only an issuance request is issued. */
+    /** The guarantee number was entered: «صادر شده». */
     Request issued() {
-        requireType(RequestType.ISSUANCE);
         return step(RequestStatus.UNDER_ACTION, RequestStatus.ISSUED);
     }
 
-    /** The branch revoked the guarantee in Farangin and confirmed it: the revocation request is done. */
-    Request revocationCompleted() {
-        requireType(RequestType.REVOCATION);
-        return step(RequestStatus.UNDER_ACTION, RequestStatus.COMPLETED);
-    }
-
-    /** The revocation of this issuance request, which was waiting for it (D65), was completed (4.2): it is revoked. */
+    /** The branch revoked the guarantee in Farangin and confirmed it: «ابطال شده». */
     Request revoked() {
-        requireType(RequestType.ISSUANCE);
-        return step(RequestStatus.REVOCATION_PENDING, RequestStatus.REVOKED);
+        return step(RequestStatus.REVOCATION_UNDER_ACTION, RequestStatus.REVOKED);
     }
 
-    /**
-     * The branch rejected the revocation of this issuance request: it goes back to where it was when the revocation was
-     * asked for (D65, D66), «در حال اقدام» if a branch user was working on it, otherwise «صادر شده».
-     *
-     * @param inAction a branch user was working on it
-     */
-    Request revocationRejected(boolean inAction) {
-        requireType(RequestType.ISSUANCE);
-        return step(RequestStatus.REVOCATION_PENDING, inAction ? RequestStatus.UNDER_ACTION : RequestStatus.ISSUED);
-    }
-
-    /** «لغو اقدام», an auto-release or an admin release: back to the queue. */
+    /** «لغو اقدام», an auto-release or an admin release: back to the queue it was taken from. */
     Request releasedToBranch() {
-        return step(RequestStatus.UNDER_ACTION, RequestStatus.PENDING_BRANCH_REVIEW);
-    }
-
-    /**
-     * A request a branch user is working on, or an issued guarantee, is undone by a revocation request (4.2, D66);
-     * anything earlier is withdrawn.
-     */
-    public boolean needsRevocation() {
-        return type == RequestType.ISSUANCE
-                && (status == RequestStatus.UNDER_ACTION || status == RequestStatus.ISSUED);
-    }
-
-    /**
-     * The revocation request for this request (4.2, D66): the same customer, guarantee and branch, with its own tracking
-     * code, in the {@code status} the caller gives it.
-     *
-     * @param registeredBy the agency user who asked for it
-     * @throws RequestNotCancellableException not in action or issued: there is nothing to revoke
-     */
-    public Request requestRevocation(UUID revocationId, TrackingCode revocationCode, RequestStatus status,
-            String registeredBy, Instant at) {
-        if (!needsRevocation()) {
-            throw new RequestNotCancellableException();
-        }
-        return new Request(revocationId, revocationCode, RequestType.REVOCATION, status, agencyId, branchCode, amount,
-                dueDate, customer, companions, registeredBy, at);
-    }
-
-    /**
-     * This request once its revocation request is registered: «در انتظار بررسی درخواست ابطال ضمانت‌نامه» (D65, D66).
-     *
-     * @throws RequestNotCancellableException it is neither in action nor issued
-     */
-    public Request awaitingRevocation() {
-        if (!needsRevocation()) {
-            throw new RequestNotCancellableException();
-        }
-        return withStatus(RequestStatus.REVOCATION_PENDING);
-    }
-
-    private void requireType(RequestType required) {
-        if (type != required) {
-            throw new RequestNotReviewableException("this step is for a " + required + " request, not " + type);
-        }
+        return switch (status) {
+            case UNDER_ACTION -> withStatus(RequestStatus.PENDING_BRANCH_REVIEW);
+            case REVOCATION_UNDER_ACTION -> withStatus(RequestStatus.REVOCATION_PENDING);
+            default -> throw notHere("in action");
+        };
     }
 
     private Request step(RequestStatus from, RequestStatus to) {
@@ -193,13 +175,17 @@ public record Request(
         return withStatus(to);
     }
 
+    private RequestNotReviewableException notHere(String needed) {
+        return new RequestNotReviewableException("the request is " + status + ", not " + needed);
+    }
+
     private Request withStatus(RequestStatus newStatus) {
-        return new Request(id, trackingCode, type, newStatus, agencyId, branchCode, amount, dueDate, customer,
-                companions, registeredBy, registeredAt);
+        return new Request(id, trackingCode, newStatus, agencyId, branchCode, amount, dueDate, customer, companions,
+                registeredBy, registeredAt);
     }
 
     /**
-     * Registers an issuance request (SRS UC-AZS-8).
+     * Registers a request (SRS UC-AZS-8).
      *
      * @param today the registration day, for the 18-year check
      * @throws CustomerNotActualException      the customer is not a natural person
@@ -227,7 +213,7 @@ public record Request(
         if (customer.mobile() == null || customer.mobile().isBlank()) {
             throw new CustomerMobileMissingException();
         }
-        return new Request(id, trackingCode, RequestType.ISSUANCE, RequestStatus.REGISTERED_AT_AGENCY, agencyId,
-                branchCode, amount, dueDate, customer, companions, registeredBy, registeredAt);
+        return new Request(id, trackingCode, RequestStatus.REGISTERED_AT_AGENCY, agencyId, branchCode, amount, dueDate,
+                customer, companions, registeredBy, registeredAt);
     }
 }

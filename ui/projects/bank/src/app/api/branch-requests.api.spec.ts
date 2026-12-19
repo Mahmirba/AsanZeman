@@ -12,11 +12,11 @@ function setup() {
 describe('BranchRequestsApi', () => {
   it('sends only the filters that are set, with Latin digits, Jalali dates and 0-based pages', () => {
     const params = toBranchParams(
-      { ...emptyBranchFilters, status: ['ISSUED', 'REJECTED'], type: ['REVOCATION'], agency: ['0042'], name: ' علی ', nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', registeredFrom: '2026-11-22' },
+      { ...emptyBranchFilters, status: ['ISSUED', 'REJECTED'], agency: ['0042'], name: ' علی ', nationalCode: ' ۱۰۰۰۰۰۰۰۱۱ ', registeredFrom: '2026-11-22' },
       { page: 2, size: 20 },
     );
     expect(params.getAll('status')).toEqual(['ISSUED', 'REJECTED']);
-    expect(params.getAll('type')).toEqual(['REVOCATION']);
+    expect(params.has('type')).toBe(false);
     expect(params.getAll('agency')).toEqual(['0042']);
     expect(params.get('name')).toBe('علی');
     expect(params.get('nationalCode')).toBe('1000000011');

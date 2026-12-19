@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -21,16 +20,13 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestNotReviewableException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestTest;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.Review;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
-import com.sb24.asanzeman.request.domain.model.TrackingCode;
 import com.sb24.asanzeman.request.domain.port.in.BranchCommand;
 import com.sb24.asanzeman.request.domain.port.in.ReviewResult;
 import com.sb24.asanzeman.request.domain.port.out.ReviewRepositoryPort;
 import com.sb24.asanzeman.shared.audit.domain.model.AuditEntry;
 import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
-import com.sb24.asanzeman.shared.model.JalaliDate;
 import com.sb24.asanzeman.shared.model.Rials;
 import com.sb24.asanzeman.support.MutableClock;
 import java.time.Duration;
@@ -39,7 +35,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.assertj.core.groups.Tuple;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -75,7 +70,7 @@ class BranchReviewServiceTest {
     }
 
     private static Request request(RequestStatus status) {
-        return new Request(UUID.randomUUID(), RequestTest.CODE, RequestType.ISSUANCE, status, UUID.randomUUID(),
+        return new Request(UUID.randomUUID(), RequestTest.CODE, status, UUID.randomUUID(),
                 "0123", Rials.of(1000), LocalDate.of(2027, 1, 20),
                 RequestTest.customer(LocalDate.of(1990, 5, 17), "ACTUAL"), List.of(), "Sky Travel", NOW);
     }
@@ -250,144 +245,67 @@ class BranchReviewServiceTest {
         verify(reviews, never()).recordIssue(any(), any(), any());
     }
 
-    // ---- revocation (4.2) -----------------------------------------------------------------------------------
-
-    private Request revocation(RequestStatus status) {
-        return request(RequestStatus.ISSUED).requestRevocation(UUID.randomUUID(),
-                TrackingCode.of("0123", "0042",
-                        JalaliDate.of(1405, 9, 2), 9), status, "Sky Travel", NOW);
-    }
-
-    private Review foundRevocation(Request revocation, UUID parentId) {
-        var review = new Review(revocation, new ReviewLock(ALI.id(), "ali.b", NOW.minusSeconds(300),
-                NOW.minusSeconds(300)), "0123", parentId, false);
-        when(reviews.findForUpdate(revocation.id())).thenReturn(Optional.of(review));
-        return review;
-    }
+    // ---- revocation, a stage of the same request (4.2, D73) -------------------------------------------------
 
     @Test
     void aRevocationIsRejectedWithAReasonFromTheRevocationListAndTheGuaranteeIsIssuedAgain() {
-        Request revocation = revocation(RequestStatus.UNDER_ACTION);
-        Request issuance = request(RequestStatus.REVOCATION_PENDING);
-        foundRevocation(revocation, issuance.id());
-        when(reviews.findForUpdate(issuance.id())).thenReturn(Optional.of(new Review(issuance, null, "0123")));
+        Request request = request(RequestStatus.REVOCATION_UNDER_ACTION);
+        found(request, ALI);
         when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
 
-        ReviewResult result = service.reject(command(ALI, revocation), REASON, "still in use");
+        ReviewResult result = service.reject(command(ALI, request), REASON, "still in use");
 
-        assertThat(result.status()).isEqualTo(RequestStatus.REJECTED);
-        verify(reviews).recordRejection(revocation.id(), REASON, "still in use");
-        verify(reviews).save(issuance.id(), RequestStatus.ISSUED, null, NOW); // D65: back to «صادر شده»
-        verify(sms).revocationRejected(argThat(r -> r.id().equals(revocation.id())), eq(issuance.id()));
+        assertThat(result.status()).isEqualTo(RequestStatus.ISSUED);
+        assertThat(result.heldBy()).isNull();
+        verify(reviews).save(request.id(), RequestStatus.ISSUED, null, NOW);
+        verify(reviews).recordRejection(request.id(), REASON, "still in use");
+        verify(sms).revocationRejected(argThat(r -> r.id().equals(request.id()) && r.status() == RequestStatus.ISSUED));
         verify(sms, never()).issuanceRejected(any());
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
-        verify(audit, Mockito.times(2)).record(entry.capture());
-        assertThat(entry.getAllValues()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::newValue)
-                .containsExactly(tuple("REJECT_REVOCATION", revocation.id(), "REJECTED"),
-                        tuple("REVOCATION_REJECTED", issuance.id(), "ISSUED"));
-    }
-
-    @Test
-    void aRejectedRevocationGivesARequestInActionBackToItsHolder() {
-        Request revocation = revocation(RequestStatus.UNDER_ACTION);
-        Request issuance = request(RequestStatus.REVOCATION_PENDING);
-        foundRevocation(revocation, issuance.id());
-        var held = new ReviewLock(ALI.id(), "ali.b", NOW.minusSeconds(900), NOW.minusSeconds(900));
-        when(reviews.findForUpdate(issuance.id())).thenReturn(Optional.of(new Review(issuance, held, "0123")));
-        when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
-
-        service.reject(command(ALI, revocation), REASON, "still in use");
-
-        // D66: «در حال اقدام» again, with the same holder, its idle time starting now
-        verify(reviews).save(issuance.id(), RequestStatus.UNDER_ACTION, held.touched(NOW), NOW);
-    }
-
-    @Test
-    void aRejectedRevocationWithoutItsIssuanceIsRefused() {
-        Request orphan = revocation(RequestStatus.UNDER_ACTION);
-        foundRevocation(orphan, null);
-        Request lost = revocation(RequestStatus.UNDER_ACTION);
-        foundRevocation(lost, UUID.randomUUID());
-        when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(true);
-
-        assertThatThrownBy(() -> service.reject(command(ALI, orphan), REASON, "x"))
-                .isInstanceOf(RequestNotFoundException.class);
-        assertThatThrownBy(() -> service.reject(command(ALI, lost), REASON, "x"))
-                .isInstanceOf(RequestNotFoundException.class);
+        verify(audit).record(entry.capture());
+        assertThat(entry.getValue()).extracting(AuditEntry::action, AuditEntry::oldValue, AuditEntry::newValue)
+                .containsExactly("REJECT_REVOCATION", "REVOCATION_UNDER_ACTION", "ISSUED");
     }
 
     @Test
     void anIssuanceReasonCannotRejectARevocation() {
-        Request revocation = revocation(RequestStatus.UNDER_ACTION);
-        foundRevocation(revocation, UUID.randomUUID());
+        Request request = request(RequestStatus.REVOCATION_UNDER_ACTION);
+        found(request, ALI);
         when(reviews.reasonExists(REASON, "REVOCATION")).thenReturn(false);
 
-        assertThatThrownBy(() -> service.reject(command(ALI, revocation), REASON, "x"))
+        assertThatThrownBy(() -> service.reject(command(ALI, request), REASON, "x"))
                 .isInstanceOf(InvalidRequestDataException.class);
         verify(reviews, never()).save(any(), any(), any(), any());
         verifyNoInteractions(sms, audit);
     }
 
     @Test
-    void completingARevocationRevokesTheIssuanceAndTellsTheCustomerInOneTransaction() {
-        UUID issuanceId = UUID.randomUUID();
-        Request revocation = revocation(RequestStatus.UNDER_ACTION);
-        foundRevocation(revocation, issuanceId);
-        Request issued = new Request(issuanceId, RequestTest.CODE, RequestType.ISSUANCE,
-                RequestStatus.REVOCATION_PENDING,
-                revocation.agencyId(), "0123", Rials.of(1000), LocalDate.of(2027, 1, 20), revocation.customer(),
-                List.of(), "Sky Travel", NOW);
-        when(reviews.findForUpdate(issuanceId)).thenReturn(Optional.of(new Review(issued, null, "0123")));
+    void completingARevocationRevokesTheGuaranteeAndTellsTheCustomerAndTheAgency() {
+        Request request = request(RequestStatus.REVOCATION_UNDER_ACTION);
+        found(request, ALI);
 
-        ReviewResult result = service.completeRevocation(command(ALI, revocation));
+        ReviewResult result = service.completeRevocation(command(ALI, request));
 
-        assertThat(result.status()).isEqualTo(RequestStatus.COMPLETED);
+        assertThat(result.status()).isEqualTo(RequestStatus.REVOKED);
         assertThat(result.heldBy()).isNull();
-        verify(reviews).save(revocation.id(), RequestStatus.COMPLETED, null, NOW);
-        verify(reviews).save(issuanceId, RequestStatus.REVOKED, null, NOW);
-        verify(sms).revoked(argThat(r -> r.id().equals(issuanceId) && r.status() == RequestStatus.REVOKED),
-                argThat(r -> r.id().equals(revocation.id()) && r.status() == RequestStatus.COMPLETED));
-        var entries = ArgumentCaptor.forClass(AuditEntry.class);
-        verify(audit, Mockito.times(2)).record(entries.capture());
-        assertThat(entries.getAllValues()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::newValue)
-                .containsExactly(Tuple.tuple("COMPLETE_REVOCATION", revocation.id(), "COMPLETED"),
-                        Tuple.tuple("REVOKED", issuanceId, "REVOKED"));
+        verify(reviews).save(request.id(), RequestStatus.REVOKED, null, NOW);
+        verify(sms).revoked(argThat(r -> r.id().equals(request.id()) && r.status() == RequestStatus.REVOKED));
+        var entry = ArgumentCaptor.forClass(AuditEntry.class);
+        verify(audit).record(entry.capture());
+        assertThat(entry.getValue()).extracting(AuditEntry::action, AuditEntry::entityId, AuditEntry::newValue)
+                .containsExactly("COMPLETE_REVOCATION", request.id(), "REVOKED");
     }
 
     @Test
-    void anIssuanceWorkedOnWhenItsRevocationCompletesIsRevokedToo() {
-        UUID issuanceId = UUID.randomUUID();
-        Request revocation = revocation(RequestStatus.UNDER_ACTION);
-        foundRevocation(revocation, issuanceId);
-        Request working = new Request(issuanceId, RequestTest.CODE, RequestType.ISSUANCE,
-                RequestStatus.REVOCATION_PENDING,
-                revocation.agencyId(), "0123", Rials.of(1000), LocalDate.of(2027, 1, 20), revocation.customer(),
-                List.of(), "Sky Travel", NOW);
-        when(reviews.findForUpdate(issuanceId)).thenReturn(Optional.of(new Review(working,
-                new ReviewLock(ALI.id(), "ali.b", NOW, NOW), "0123", null, true)));
+    void aRevocationCannotBeConfirmedBeforeItIsTaken() {
+        Request request = request(RequestStatus.REVOCATION_PENDING);
+        found(request, ALI);
 
-        service.completeRevocation(command(ALI, revocation));
-
-        verify(reviews).save(issuanceId, RequestStatus.REVOKED, null, NOW); // and nobody holds it any more
-    }
-
-    @Test
-    void aRevocationWithoutAnIssuanceAndAnIssuanceThatCannotBeRevokedAreRefused() {
-        Request orphan = revocation(RequestStatus.UNDER_ACTION);
-        foundRevocation(orphan, null);
-        Request revocation = revocation(RequestStatus.UNDER_ACTION);
-        UUID rejectedIssuance = UUID.randomUUID();
-        foundRevocation(revocation, rejectedIssuance);
-        when(reviews.findForUpdate(rejectedIssuance)).thenReturn(Optional.of(new Review(
-                request(RequestStatus.REJECTED), null, "0123")));
-
-        assertThatThrownBy(() -> service.completeRevocation(command(ALI, orphan)))
-                .isInstanceOf(RequestNotFoundException.class);
-        assertThatThrownBy(() -> service.completeRevocation(command(ALI, revocation)))
+        assertThatThrownBy(() -> service.completeRevocation(command(ALI, request)))
                 .isInstanceOf(RequestNotReviewableException.class);
-        verify(reviews, never()).save(rejectedIssuance, RequestStatus.REVOKED, null, NOW);
+        verify(reviews, never()).save(any(), any(), any(), any());
+        verifyNoInteractions(sms);
     }
-
     // ---- force release --------------------------------------------------------------------------------------
 
     @Test
@@ -420,11 +338,14 @@ class BranchReviewServiceTest {
     @Test
     void idleRequestsInActionAreFreedAndAuditedAndTheOthersAreLeftAlone() {
         Request idle = request(RequestStatus.UNDER_ACTION);
+        Request idleRevocation = request(RequestStatus.REVOCATION_UNDER_ACTION);
         Request fresh = request(RequestStatus.UNDER_ACTION);
         Request busy = request(RequestStatus.UNDER_ACTION);
         Request gone = request(RequestStatus.UNDER_ACTION);
         when(reviews.idleReviews(NOW.minus(Duration.ofMinutes(60)))).thenReturn(
-                List.of(idle.id(), fresh.id(), busy.id(), gone.id()));
+                List.of(idle.id(), idleRevocation.id(), fresh.id(), busy.id(), gone.id()));
+        when(reviews.findForUpdate(idleRevocation.id())).thenReturn(Optional.of(new Review(idleRevocation,
+                new ReviewLock(ALI.id(), "ali.b", NOW.minusSeconds(7200), NOW.minusSeconds(3600)), "0123")));
         when(reviews.findForUpdate(idle.id())).thenReturn(Optional.of(new Review(idle,
                 new ReviewLock(ALI.id(), "ali.b", NOW.minusSeconds(7200), NOW.minusSeconds(3600)), "0123")));
         when(reviews.findForUpdate(fresh.id())).thenReturn(Optional.of(new Review(fresh,
@@ -434,13 +355,14 @@ class BranchReviewServiceTest {
 
         int released = service.releaseIdle();
 
-        assertThat(released).isEqualTo(1);
+        assertThat(released).isEqualTo(2);
         verify(reviews).save(idle.id(), RequestStatus.PENDING_BRANCH_REVIEW, null, NOW);
+        verify(reviews).save(idleRevocation.id(), RequestStatus.REVOCATION_PENDING, null, NOW); // D73
         verify(reviews, never()).save(ArgumentMatchers.eq(fresh.id()), any(), any(), any());
         var entry = ArgumentCaptor.forClass(AuditEntry.class);
-        verify(audit).record(entry.capture());
-        assertThat(entry.getValue()).extracting(AuditEntry::action, AuditEntry::userRole)
-                .containsExactly("AUTO_RELEASE", "SYSTEM");
+        verify(audit, Mockito.times(2)).record(entry.capture());
+        assertThat(entry.getAllValues()).extracting(AuditEntry::action, AuditEntry::userRole)
+                .containsOnly(tuple("AUTO_RELEASE", "SYSTEM"));
     }
 
     @Test

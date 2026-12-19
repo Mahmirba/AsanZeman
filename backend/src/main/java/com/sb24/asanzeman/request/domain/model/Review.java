@@ -3,21 +3,14 @@ package com.sb24.asanzeman.request.domain.model;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
-import java.util.UUID;
 
 /**
- * A request as the branch works on it (4.1, 4.2, 4.4): the request, who holds it (or {@code null}), the branch that
- * handles it now (its own branch or the one that replaced it), the issuance request a revocation belongs to
- * ({@code parentId}), and whether an issuance request has a revocation open against it ({@code revocationOpen}). Every
- * step checks, in this order: the user's branch may act on the request; then the request is where the step needs it; then
- * the user owns it. All the steps return a new {@code Review}; nothing here is saved.
+ * A request as the branch works on it (4.1, 4.2, 4.4): the request, who holds it (or {@code null}), and the branch that
+ * handles it now (its own branch or the one that replaced it). The same steps serve the request and its revocation
+ * stage (D73). Every step checks, in this order: the user's branch may act on the request; then the request is where
+ * the step needs it; then the user owns it. All the steps return a new {@code Review}; nothing here is saved.
  */
-public record Review(Request request, ReviewLock lock, String handlingBranch, UUID parentId,
-        boolean revocationOpen) {
-
-    public Review(Request request, ReviewLock lock, String handlingBranch) {
-        this(request, lock, handlingBranch, null, false);
-    }
+public record Review(Request request, ReviewLock lock, String handlingBranch) {
 
     /** The branch rule (4.4): the original branch, even if closed, or the branch that handles it now. */
     public boolean canAct(BranchUser user) {
@@ -25,8 +18,8 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
     }
 
     /**
-     * «اقدام»: takes a request waiting in the queue. Taking one the user already holds is fine (they come back to it);
-     * taking one someone else holds is refused with the holder's name.
+     * «اقدام»: takes a request, or its revocation, waiting in the queue. Taking one the user already holds is fine (they
+     * come back to it); taking one someone else holds is refused with the holder's name.
      */
     public Review take(BranchUser user, Instant now) {
         requireBranch(user);
@@ -39,10 +32,9 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.reviewStarted(), new ReviewLock(user.id(), user.name(), now, now));
     }
 
-    /** «رد»: the holder rejects; the lock is cleared. An issuance with a revocation open cannot be rejected (D17). */
+    /** «رد»: the holder rejects the request (it ends) or its revocation (it is issued again); the lock is cleared. */
     public Review reject(BranchUser user) {
         requireHolder(user);
-        requireNoRevocation();
         return with(request.rejectedByBranch(), null);
     }
 
@@ -52,24 +44,10 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.issued(), null);
     }
 
-    /** The holder revoked the guarantee in Farangin and confirms it: the revocation request is completed. */
+    /** The holder revoked the guarantee in Farangin and confirms it: «ابطال شده»; the lock is cleared. */
     public Review completeRevocation(BranchUser user) {
         requireHolder(user);
-        return with(request.revocationCompleted(), null);
-    }
-
-    /** This issuance request's revocation was completed: it is revoked, and nobody holds it any more (4.2). */
-    public Review revoked() {
         return with(request.revoked(), null);
-    }
-
-    /**
-     * Its revocation was rejected (D65, D66): a request whose holder kept it while the revocation was reviewed goes back
-     * to them, «در حال اقدام», its idle time starting again; one nobody held is «صادر شده» again.
-     */
-    public Review revocationRejected(Instant now) {
-        return lock == null ? with(request.revocationRejected(false), null)
-                : with(request.revocationRejected(true), lock.touched(now));
     }
 
     /** «لغو اقدام»: back to the queue, the lock cleared. */
@@ -78,7 +56,7 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.releasedToBranch(), null);
     }
 
-    /** An admin takes the request out of anybody's hands: back to the queue, whoever held it and in whatever state. */
+    /** An admin takes the request out of anybody's hands: back to the queue it was taken from. */
     public Review forceRelease() {
         if (lock == null) {
             throw new RequestNotReviewableException("nobody holds the request");
@@ -86,26 +64,19 @@ public record Review(Request request, ReviewLock lock, String handlingBranch, UU
         return with(request.releasedToBranch(), null);
     }
 
-    /** A request in action that its holder has left alone for {@code idle} goes back to the queue (4.1, D66). */
+    /** A request in action that its holder has left alone for {@code idle} goes back to its queue (4.1, D66, D73). */
     public Optional<Review> autoReleased(Instant now, Duration idle) {
-        boolean abandoned = lock != null && request.status() == RequestStatus.UNDER_ACTION
-                && !lock.lastActivityAt().plus(idle).isAfter(now);
+        boolean abandoned = lock != null && request.inAction() && !lock.lastActivityAt().plus(idle).isAfter(now);
         return abandoned ? Optional.of(with(request.releasedToBranch(), null)) : Optional.empty();
     }
 
     private Review with(Request newRequest, ReviewLock newLock) {
-        return new Review(newRequest, newLock, handlingBranch, parentId, revocationOpen);
+        return new Review(newRequest, newLock, handlingBranch);
     }
 
     private void requireBranch(BranchUser user) {
         if (!canAct(user)) {
             throw new NotYourBranchException();
-        }
-    }
-
-    private void requireNoRevocation() {
-        if (revocationOpen) {
-            throw new RequestNotReviewableException("a revocation is open against the request");
         }
     }
 

@@ -23,7 +23,6 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestNotSubmittableException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestTest;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.in.ChooseCollateralCommand;
 import com.sb24.asanzeman.request.domain.port.out.CollateralRepositoryPort;
 import com.sb24.asanzeman.request.domain.port.out.DepositSourcePort;
@@ -79,7 +78,7 @@ class CustomerCollateralServiceTest {
     }
 
     private static Request request(RequestStatus status) {
-        return new Request(UUID.randomUUID(), RequestTest.CODE, RequestType.ISSUANCE, status, UUID.randomUUID(),
+        return new Request(UUID.randomUUID(), RequestTest.CODE, status, UUID.randomUUID(),
                 "0123", Rials.of(1_000_000_000L), LocalDate.of(2027, 1, 20),
                 RequestTest.customer(LocalDate.of(1990, 5, 17), "ACTUAL"), List.of(), "Sky Travel", NOW);
     }

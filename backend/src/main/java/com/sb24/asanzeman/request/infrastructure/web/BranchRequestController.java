@@ -54,7 +54,7 @@ public class BranchRequestController {
 
     /**
      * The inbox when no status is given (waiting, in review, in action), or a search by status and the other filters:
-     * request type (the two review queues), customer, tracking code, name, agency and registration dates.
+     * customer, tracking code, name, agency and registration dates. The two review queues are their statuses (D73).
      */
     @GetMapping("/requests")
     public BranchResponses.Page list(@AuthenticationPrincipal Jwt jwt, BranchFilters.Query filters,

@@ -17,7 +17,6 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestNotInquirableException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestTest;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.out.RequestRepositoryPort;
 import com.sb24.asanzeman.shared.model.Rials;
 import java.time.Instant;
@@ -43,8 +42,8 @@ class CustomerInquiryServiceTest {
     @InjectMocks
     private CustomerInquiryService service;
 
-    private static Request request(RequestType type, RequestStatus status) {
-        return new Request(UUID.randomUUID(), RequestTest.CODE, type, status, UUID.randomUUID(), "0123",
+    private static Request request(RequestStatus status) {
+        return new Request(UUID.randomUUID(), RequestTest.CODE, status, UUID.randomUUID(), "0123",
                 Rials.of(250_000_000), LocalDate.of(2027, 1, 20),
                 RequestTest.customer(LocalDate.of(1990, 5, 17), "ACTUAL"), List.of(), "Sky Travel",
                 Instant.parse("2026-11-21T10:00:00Z"));
@@ -56,7 +55,7 @@ class CustomerInquiryServiceTest {
 
     @Test
     void startHandsTheSnapshotOfTheRequestToTheInquiries() {
-        Request request = request(RequestType.ISSUANCE, RequestStatus.REGISTERED_AT_AGENCY);
+        Request request = request(RequestStatus.REGISTERED_AT_AGENCY);
         var started = view();
         when(requests.findById(request.id())).thenReturn(Optional.of(request));
         when(inquiries.start(any(), any())).thenReturn(started);
@@ -70,7 +69,7 @@ class CustomerInquiryServiceTest {
 
     @Test
     void aRequestOfAnotherCustomerOrNoneIsNotFound() {
-        Request request = request(RequestType.ISSUANCE, RequestStatus.REGISTERED_AT_AGENCY);
+        Request request = request(RequestStatus.REGISTERED_AT_AGENCY);
         when(requests.findById(request.id())).thenReturn(Optional.of(request));
         UUID unknown = UUID.randomUUID();
         when(requests.findById(unknown)).thenReturn(Optional.empty());
@@ -87,7 +86,7 @@ class CustomerInquiryServiceTest {
     void onlyARequestStillAtTheAgencyStepIsInquired() {
         for (RequestStatus status : List.of(RequestStatus.CANCELLED, RequestStatus.REJECTED,
                 RequestStatus.PENDING_BRANCH_REVIEW)) {
-            Request request = request(RequestType.ISSUANCE, status);
+            Request request = request(status);
             when(requests.findById(request.id())).thenReturn(Optional.of(request));
 
             assertThatThrownBy(() -> service.start(request.customer().code(), request.id()))
@@ -98,7 +97,7 @@ class CustomerInquiryServiceTest {
 
     @Test
     void readingARunChecksTheOwnerAndThenAsksTheInquiries() {
-        Request request = request(RequestType.ISSUANCE, RequestStatus.REJECTED); // a finished request can be read
+        Request request = request(RequestStatus.REJECTED); // a finished request can be read
         UUID runId = UUID.randomUUID();
         var found = view();
         when(requests.findById(request.id())).thenReturn(Optional.of(request));
@@ -109,7 +108,7 @@ class CustomerInquiryServiceTest {
 
     @Test
     void theLatestRunIsReadForTheOwnerInAnyStatus() {
-        Request request = request(RequestType.ISSUANCE, RequestStatus.PENDING_BRANCH_REVIEW);
+        Request request = request(RequestStatus.PENDING_BRANCH_REVIEW);
         var found = view();
         when(requests.findById(request.id())).thenReturn(Optional.of(request));
         when(inquiries.latest(request.id())).thenReturn(Optional.of(found));

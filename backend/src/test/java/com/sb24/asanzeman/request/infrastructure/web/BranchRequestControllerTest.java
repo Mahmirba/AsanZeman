@@ -26,7 +26,6 @@ import com.sb24.asanzeman.request.domain.model.RejectionReason;
 import com.sb24.asanzeman.request.domain.model.RequestLockedByOtherException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
 import com.sb24.asanzeman.request.domain.port.in.BranchCommand;
@@ -96,8 +95,7 @@ class BranchRequestControllerTest {
     }
 
     private static BranchRequestRow row(String lockedBy) {
-        return new BranchRequestRow(new RequestSummary(REQUEST, "012300420509020001", RequestType.ISSUANCE,
-                RequestStatus.UNDER_ACTION, "1000000011", "555", "Ali Rezaei", 1_000_000_000L, "0123", "Valiasr",
+        return new BranchRequestRow(new RequestSummary(REQUEST, "012300420509020001", RequestStatus.UNDER_ACTION, "1000000011", "555", "Ali Rezaei", 1_000_000_000L, "0123", "Valiasr",
                 LocalDate.of(2027, 3, 11), NOW, "Sky Travel", "09121234567"), lockedBy, lockedBy == null ? null : NOW,
                 "0456", null, null, null);
     }
@@ -164,28 +162,25 @@ class BranchRequestControllerTest {
         assertThat(criteria.getValue().trackingCode()).isEqualTo("T1");
         assertThat(criteria.getValue().registeredFrom()).isEqualTo(Instant.parse("2026-11-21T20:30:00Z"));
         assertThat(criteria.getValue().registeredTo()).isEqualTo(Instant.parse("2026-11-23T20:30:00Z"));
-        assertThat(criteria.getValue().types()).isEmpty();
         assertThat(criteria.getValue().agencyCodes()).isEmpty();
     }
 
     @Test
-    void theQueuesAndTheReportFilterByTypeNameAndAgency() throws Exception {
+    void theReportFiltersByNameAndAgency() throws Exception {
         when(queries.search(any(), any(), eq(0), eq(20))).thenReturn(new PageResult<>(List.of(), 0, 0, 20));
 
-        mvc.perform(get("/api/branch/requests").param("type", "revocation").param("name", " Ali ")
+        mvc.perform(get("/api/branch/requests").param("name", " Ali ")
                         .param("agency", "0042", " 0050"))
                 .andExpect(status().isOk());
 
         var criteria = ArgumentCaptor.forClass(BranchSearchCriteria.class);
         verify(queries).search(eq(ALI), criteria.capture(), eq(0), eq(20));
-        assertThat(criteria.getValue().types()).containsExactly(RequestType.REVOCATION);
         assertThat(criteria.getValue().name()).isEqualTo("Ali");
         assertThat(criteria.getValue().agencyCodes()).containsExactlyInAnyOrder("0042", "0050");
     }
 
     @Test
-    void aBadTypeOrAgencyIs400() throws Exception {
-        mvc.perform(get("/api/branch/requests").param("type", "NOPE")).andExpect(status().isBadRequest());
+    void aBadAgencyIs400() throws Exception {
         mvc.perform(get("/api/branch/requests").param("agency", "42")).andExpect(status().isBadRequest());
         mvc.perform(get("/api/branch/requests/export").param("agency", "abcd")).andExpect(status().isBadRequest());
     }

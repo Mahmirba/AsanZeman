@@ -11,16 +11,18 @@ public enum RequestStatus {
     UNDER_ACTION,
     ISSUED,
     /**
-     * در انتظار بررسی درخواست ابطال ضمانت‌نامه: an issued guarantee whose revocation request the branch has not
-     * finished (D65). It goes back to {@code ISSUED} if the branch rejects the revocation, on to {@code REVOKED} if it
-     * completes it.
+     * در انتظار بررسی درخواست ابطال ضمانت‌نامه: the agency asked to revoke the issued guarantee and it waits in the
+     * branch's revocation queue, held by nobody (D65, D73).
      */
     REVOCATION_PENDING,
+    /**
+     * در حال اقدام ابطال: a branch user took the revocation with «اقدام» (D73). It is {@code REVOKED} once they confirm
+     * it, {@code ISSUED} again if they reject it, back in {@code REVOCATION_PENDING} on «لغو اقدام» or an idle release.
+     */
+    REVOCATION_UNDER_ACTION,
     REJECTED,
     /** لغو شده: withdrawn by the agency before «اقدام». */
     CANCELLED,
-    /** ابطال شده: revoked through a completed revocation request. */
-    REVOKED,
-    /** A revocation request whose work in Farangin is confirmed. */
-    COMPLETED
+    /** ابطال شده: the branch revoked the guarantee in Farangin and confirmed it. */
+    REVOKED
 }

@@ -42,6 +42,7 @@ export class QueuePage extends RequestList {
   ];
 
   protected fixed(filters: BranchFilters): BranchFilters {
-    return { ...filters, type: [this.queue.kind], agency: [], name: '' };
+    // no status picked is the queue itself: the request's, or its revocation's (D73)
+    return { ...filters, status: filters.status.length ? filters.status : this.queue.inbox, agency: [], name: '' };
   }
 }

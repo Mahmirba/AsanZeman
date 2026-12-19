@@ -585,7 +585,6 @@ export interface paths {
                     nationalCode?: string;
                     /** @description Yaghut customer number (cif) */
                     customerNumber?: string;
-                    type?: ("ISSUANCE" | "REVOCATION")[];
                     trackingCode?: string;
                     /** @description Part of the customer's full name */
                     name?: string;
@@ -753,14 +752,13 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * «انصراف» until a branch user takes the request, then «ثبت درخواست ابطال» (4.2, D66)
+         * «انصراف» until a branch user takes the request; «ثبت درخواست ابطال» once it is issued (4.2, D73)
          * @description Decided under the row lock. `REGISTERED_AT_AGENCY` or `PENDING_BRANCH_REVIEW` becomes `CANCELLED`
-         *     («انصراف») and the customer is sent an SMS (outcome `CANCELLED`). `UNDER_ACTION` or `ISSUED` gets a new
-         *     `REVOCATION` request with its own tracking code (outcome `REVOCATION_REQUESTED`; `requestId` is the
-         *     revocation's), and the request becomes `REVOCATION_PENDING`: from `UNDER_ACTION` the revocation is
-         *     `UNDER_ACTION` too, held by the same branch user (D17); from `ISSUED` it waits in the branch queue. 409s:
-         *     `request.revocation-duplicate` (one is already open), `request.busy`, `request.not-cancellable` (finished,
-         *     or itself a revocation). 404 for an unknown or foreign request.
+         *     («انصراف») and the customer is sent an SMS (outcome `CANCELLED`). `ISSUED` becomes `REVOCATION_PENDING`
+         *     and waits in the branch's revocation queue (outcome `REVOCATION_REQUESTED`): the revocation is a stage of the
+         *     same request, with the same id and tracking code (D73). 409s: `request.revocation-not-available` (a branch
+         *     user is working on it, `UNDER_ACTION`), `request.revocation-duplicate` (its revocation is already open),
+         *     `request.busy`, `request.not-cancellable` (finished). 404 for an unknown or foreign request.
          */
         post: {
             parameters: {
@@ -1140,8 +1138,6 @@ export interface paths {
                     nationalCode?: string;
                     customerNumber?: string;
                     trackingCode?: string;
-                    /** @description The review queues: issuance (UC-AZS-10) or revocation (UC-AZS-12) */
-                    type?: ("ISSUANCE" | "REVOCATION")[];
                     /** @description Part of the customer's full name */
                     name?: string;
                     /** @description Agency codes (UC-AZS-14); several allowed */
@@ -1203,8 +1199,6 @@ export interface paths {
                     nationalCode?: string;
                     customerNumber?: string;
                     trackingCode?: string;
-                    /** @description The review queues: issuance (UC-AZS-10) or revocation (UC-AZS-12) */
-                    type?: ("ISSUANCE" | "REVOCATION")[];
                     /** @description Part of the customer's full name */
                     name?: string;
                     /** @description Agency codes (UC-AZS-14); several allowed */
@@ -1592,7 +1586,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Confirm the guarantee was revoked in Farangin: the revocation is COMPLETED, the issuance REVOKED, the customer is sent an SMS */
+        /** Confirm the guarantee was revoked in Farangin: REVOCATION_UNDER_ACTION becomes REVOKED; the customer and the agency are sent an SMS (D73) */
         post: {
             parameters: {
                 query?: never;
@@ -1969,7 +1963,7 @@ export interface components {
             status?: "REGISTERED_AT_AGENCY";
         };
         /** @enum {string} */
-        RequestStatus: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
+        RequestStatus: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REVOCATION_UNDER_ACTION" | "REJECTED" | "CANCELLED" | "REVOKED";
         /** @description A request as the branch sees it (4.1, 4.4). */
         BranchRequest: {
             request?: components["schemas"]["RequestSummary"];
@@ -1990,10 +1984,7 @@ export interface components {
             id?: string;
             trackingCode?: string;
             /** @enum {string} */
-            type?: "ISSUANCE" | "REVOCATION";
-            typeLabel?: string;
-            /** @enum {string} */
-            status?: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REJECTED" | "CANCELLED" | "REVOKED" | "COMPLETED";
+            status?: "REGISTERED_AT_AGENCY" | "PENDING_BRANCH_REVIEW" | "UNDER_ACTION" | "ISSUED" | "REVOCATION_PENDING" | "REVOCATION_UNDER_ACTION" | "REJECTED" | "CANCELLED" | "REVOKED";
             statusLabel?: string;
             customerCode?: string;
             customerCif?: string;
@@ -2021,6 +2012,9 @@ export interface components {
             issuedAtJalali?: string | null;
             /** @description When the branch confirmed the revocation */
             revokedAtJalali?: string | null;
+            /** @description When the agency asked for the revocation (D73) */
+            revocationAtJalali?: string | null;
+            /** @description The rejection of the request when it is REJECTED, otherwise of its latest revocation (D73) */
             rejectionReason?: string | null;
             rejectionComment?: string | null;
             /**

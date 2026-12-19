@@ -12,7 +12,7 @@ type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
 /**
  * One request of the agency in a dialog over the list, with its companions and the cancel / revoke action
  * (SRS UC-AZS-13). The dialog is open while `requestId` is set. `changed` fires after a cancel or a revocation
- * request, so the list behind can refresh; `openOther` asks the list to show another request (the new revocation).
+ * request, so the list behind can refresh. A revocation is a stage of the same request (D73), shown here once it is asked for.
  */
 @Component({
   selector: 'app-request-details-dialog',
@@ -27,7 +27,6 @@ export class RequestDetailsDialog {
   readonly requestId = input<string | null>(null);
   readonly closed = output<void>();
   readonly changed = output<void>();
-  readonly openOther = output<string>();
 
   readonly open = computed(() => this.requestId() !== null);
   readonly state = signal<LoadState>('loading');
@@ -52,7 +51,7 @@ export class RequestDetailsDialog {
   readonly amount = computed(() => formatRials(this.request()?.amount));
 
   constructor() {
-    // Show whichever request the list asks for; a different id (for example the new revocation) starts from scratch.
+    // Show whichever request the list asks for; a different id starts from scratch.
     effect(() => {
       const id = this.requestId();
       untracked(() => {
@@ -107,11 +106,6 @@ export class RequestDetailsDialog {
         if (error instanceof HttpErrorResponse && error.status === 409) this.load();
       },
     });
-  }
-
-  /** Go to the revocation request that was just created. */
-  showRevocation(id: string | undefined): void {
-    if (id) this.openOther.emit(id);
   }
 
   close(): void {

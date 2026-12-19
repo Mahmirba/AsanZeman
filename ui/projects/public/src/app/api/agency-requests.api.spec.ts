@@ -19,9 +19,7 @@ describe('toParams', () => {
     expect(params.get('registeredFrom')).toBe('1405/09/08');
   });
 
-  it('sends the type once when chosen', () => {
-    expect(toParams({ ...emptyFilters, type: 'REVOCATION' }).getAll('type')).toEqual(['REVOCATION']);
-    expect(toParams(emptyFilters).has('type')).toBe(false);
+  it('sends the statuses when chosen', () => {
     expect(toParams({ ...emptyFilters, status: 'ISSUED' }).getAll('status')).toEqual(['ISSUED']);
     expect(toParams(emptyFilters).has('status')).toBe(false);
     expect(toParams({ ...emptyFilters, status: ['ISSUED', 'REVOCATION_PENDING'] }).getAll('status')).toEqual(['ISSUED', 'REVOCATION_PENDING']);
@@ -79,11 +77,11 @@ describe('AgencyRequestsApi', () => {
   it('exports the same search as a blob without paging', () => {
     const { api, backend } = setup();
     let blob: unknown;
-    api.exportCsv({ ...emptyFilters, type: 'ISSUANCE' }).subscribe((value) => (blob = value));
+    api.exportCsv({ ...emptyFilters, status: ['ISSUED'] }).subscribe((value) => (blob = value));
     const request = backend.expectOne((r) => r.url === '/api/agency/requests/export');
     expect(request.request.responseType).toBe('blob');
     expect(request.request.params.has('page')).toBe(false);
-    expect(request.request.params.getAll('type')).toEqual(['ISSUANCE']);
+    expect(request.request.params.getAll('status')).toEqual(['ISSUED']);
     request.flush(new Blob(['x']));
     expect(blob).toBeInstanceOf(Blob);
     backend.verify();

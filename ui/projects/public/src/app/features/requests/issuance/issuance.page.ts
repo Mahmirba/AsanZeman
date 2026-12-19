@@ -97,7 +97,7 @@ export class IssuancePage {
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.list
-      .list({ ...query.filters, type: 'ISSUANCE', status: statusesWithin(issuanceStatuses, query.filters.status) }, query.page, query.pageSize)
+      .list({ ...query.filters, status: statusesWithin(issuanceStatuses, query.filters.status) }, query.page, query.pageSize)
       .pipe(map((page) => ({ rows: page.items ?? [], total: page.total ?? 0 })));
 
   setDate(key: 'registeredFrom' | 'registeredTo', value: unknown): void {
@@ -162,10 +162,6 @@ export class IssuancePage {
 
   closeDetails(): void {
     this.detailsId.set(null);
-  }
-
-  showRequest(id: string): void {
-    this.detailsId.set(id);
   }
 
   /** A request was registered or withdrawn in a dialog: show the current state in the list. */

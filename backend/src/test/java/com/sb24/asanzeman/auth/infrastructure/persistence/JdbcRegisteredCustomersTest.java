@@ -31,9 +31,9 @@ class JdbcRegisteredCustomersTest {
     }
 
     private void request(String code, String mobile, String status, Instant registeredAt) {
-        jdbc.sql("INSERT INTO azs.request (id, tracking_code, request_type, status, agency_id, branch_code, amount,"
+        jdbc.sql("INSERT INTO azs.request (id, tracking_code, status, agency_id, branch_code, amount,"
                         + " due_date, customer_code, customer_mobile, registered_by, registered_at)"
-                        + " VALUES (:id, :tracking, 'ISSUANCE', :status, :agency, '0123', 1000, DATE '2027-03-01',"
+                        + " VALUES (:id, :tracking, :status, :agency, '0123', 1000, DATE '2027-03-01',"
                         + " :code, :mobile, 'agency1', :at)")
                 .param("id", RawUuid.toBytes(UUID.randomUUID()), Types.VARBINARY)
                 .param("tracking", "01230042050922000" + (++counter))

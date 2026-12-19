@@ -26,10 +26,11 @@ import { gridLabels, requestColumns } from '../requests.page';
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'ثبت درخواست ابطال ضمانت‌نامه' }];
 
 /**
- * The page's rows (D69): the agency's guarantees, i.e. issuance requests a branch user has acted on. «در حال اقدام»
- * and «صادر شده» may be revoked; «در انتظار بررسی درخواست ابطال» and «ابطال شده» are there to be followed.
+ * The page's rows (D69, D73): the agency's issued guarantees and their revocation stages. Only «صادر شده» may be revoked;
+ * the revocation statuses and «ابطال شده» are there to be followed. A request a branch user is working on («در حال اقدام»)
+ * is not here: nothing can be done with it until the branch finishes.
  */
-export const revocationStatuses: readonly RequestStatus[] = ['UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REVOKED'];
+export const revocationStatuses: readonly RequestStatus[] = ['ISSUED', 'REVOCATION_PENDING', 'REVOCATION_UNDER_ACTION', 'REVOKED'];
 
 /** The SRS question before «تایید و ارسال» of a revocation (UC-AZS-11, step 4). */
 export function revocationQuestion(row: RequestSummary): string {
@@ -98,7 +99,7 @@ export class RevocationPage {
 
   readonly dataSource: MyGridDataSource<RequestSummary, AgencyRequestFilters> = (query) =>
     this.list
-      .list({ ...query.filters, type: 'ISSUANCE', status: statusesWithin(revocationStatuses, query.filters.status) }, query.page, query.pageSize)
+      .list({ ...query.filters, status: statusesWithin(revocationStatuses, query.filters.status) }, query.page, query.pageSize)
       .pipe(map((page) => ({ rows: page.items ?? [], total: page.total ?? 0 })));
 
   setDate(key: 'registeredFrom' | 'registeredTo', value: unknown): void {
@@ -159,10 +160,6 @@ export class RevocationPage {
 
   closeDetails(): void {
     this.detailsId.set(null);
-  }
-
-  showRequest(id: string): void {
-    this.detailsId.set(id);
   }
 
   /** A guarantee was revoked in the details dialog: show the current state in the list. */

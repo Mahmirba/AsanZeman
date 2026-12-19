@@ -5,7 +5,7 @@
         <sbui-badge variant="primary" size="sm">بررسی درخواست</sbui-badge>
         @if (request(); as r) {
           <sbui-badge [variant]="variant()" size="sm">{{ r.statusLabel }}</sbui-badge>
-          <sbui-badge variant="neutral" appearance="soft" size="sm">{{ r.typeLabel }}</sbui-badge>
+          <sbui-badge variant="neutral" appearance="soft" size="sm">{{ stage() }}</sbui-badge>
         }
       </div>
       <div class="stack">
@@ -37,8 +37,8 @@
               <sbui-alert variant="info" role="status" [title]="readOnlyNote()" />
             }
 
-            <section class="surface details__card" aria-labelledby="review-facts">
-              <h3 id="review-facts" class="section-title">مشخصات درخواست</h3>
+            <sbui-accordion id="review-steps" class="customer-steps" [multiple]="true" [(expanded)]="openSteps">
+              <ng-template sbuiPanel="facts" label="مشخصات درخواست">
               @if (request(); as r) {
                 <dl class="details__facts">
                   <div><dt>نام مشتری</dt><dd>{{ r.customerName }}</dd></div>
@@ -59,16 +59,18 @@
                   @if (row.guaranteeNumber) {
                     <div><dt>شمارهٔ ضمانت‌نامه</dt><dd><bdi class="latin">{{ row.guaranteeNumber }}</bdi></dd></div>
                   }
+                  @if (r.revocationAtJalali) {
+                    <div><dt>تاریخ درخواست ابطال</dt><dd><bdi>{{ r.revocationAtJalali }}</bdi></dd></div>
+                  }
                   @if (row.rejectionReason) {
-                    <div><dt>دلیل رد</dt><dd>{{ row.rejectionReason }}</dd></div>
-                    <div><dt>توضیح رد</dt><dd>{{ row.rejectionComment }}</dd></div>
+                    <div><dt>{{ revocationRejection() ? 'دلیل رد درخواست ابطال' : 'دلیل رد' }}</dt><dd>{{ row.rejectionReason }}</dd></div>
+                    <div><dt>{{ revocationRejection() ? 'توضیح رد درخواست ابطال' : 'توضیح رد' }}</dt><dd>{{ row.rejectionComment }}</dd></div>
                   }
                 </dl>
               }
-            </section>
+              </ng-template>
 
-            <section class="surface details__card" aria-labelledby="review-companions">
-              <h3 id="review-companions" class="section-title">همراهان</h3>
+              <ng-template sbuiPanel="companions" [label]="companionsLabel()">
               @if (companions().length) {
                 <div class="details__table-wrap">
                   <table class="details__table">
@@ -88,10 +90,9 @@
               } @else {
                 <p>همراهی ثبت نشده است.</p>
               }
-            </section>
+              </ng-template>
 
-            <section class="surface details__card" aria-labelledby="review-collateral">
-              <h3 id="review-collateral" class="section-title">وثیقه</h3>
+              <ng-template sbuiPanel="collateral" label="وثیقه">
               @if (collateral().length) {
                 <div class="details__table-wrap">
                   <table class="details__table">
@@ -111,10 +112,9 @@
               } @else {
                 <p>وثیقه‌ای برای این درخواست ثبت نشده است.</p>
               }
-            </section>
+              </ng-template>
 
-            <section class="surface details__card" aria-labelledby="review-inquiries">
-              <h3 id="review-inquiries" class="section-title">استعلامات اخذ شده</h3>
+              <ng-template sbuiPanel="inquiries" label="استعلامات اخذ شده">
               @if (inquiries().length) {
                 <div class="details__table-wrap">
                   <table class="details__table">
@@ -138,7 +138,8 @@
               } @else {
                 <p>استعلامی برای این درخواست ثبت نشده است.</p>
               }
-            </section>
+              </ng-template>
+            </sbui-accordion>
 
             @if (formAction(); as action) {
               <section class="surface details__card" aria-labelledby="review-form-title">

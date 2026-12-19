@@ -12,7 +12,6 @@
         <sbui-badge variant="primary" size="sm">جزئیات درخواست</sbui-badge>
         @if (request(); as r) {
           <sbui-badge [variant]="variant()" size="sm">{{ r.statusLabel }}</sbui-badge>
-          <sbui-badge variant="neutral" appearance="soft" size="sm">{{ r.typeLabel }}</sbui-badge>
         }
       </div>
       <div class="stack">
@@ -37,8 +36,7 @@
             @if (outcome(); as done) {
               <sbui-alert variant="success" role="status">
                 @if (done.outcome === 'REVOCATION_REQUESTED') {
-                  درخواست ابطال ثبت شد.
-                  <button type="button" class="details__link" (click)="showRevocation(done.requestId)">مشاهدهٔ درخواست ابطال</button>
+                  درخواست ابطال ثبت شد و به شعبه رسید.
                 } @else {
                   درخواست لغو شد.
                 }

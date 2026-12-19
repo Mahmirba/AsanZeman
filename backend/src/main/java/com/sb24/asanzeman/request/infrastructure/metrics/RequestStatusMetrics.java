@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * The number of requests in each status, for the dashboard (Phase 9): {@code azs.requests{status=..., type=...}}. One
+ * The number of requests in each status, for the dashboard (Phase 9): {@code azs.requests{status=...}}. One
  * grouped query answers every gauge, and its result is kept for {@link #CACHE} so a scrape never costs more than one
  * cheap query every few seconds, however many gauges Prometheus reads.
  */
@@ -30,25 +30,21 @@ public class RequestStatusMetrics implements MeterBinder {
 
     @Override
     public void bindTo(MeterRegistry registry) {
-        for (String type : new String[] {"ISSUANCE", "REVOCATION"}) {
-            for (RequestStatus status : RequestStatus.values()) {
-                Gauge.builder("azs.requests", () -> count(type, status)).tag("type", type)
-                        .tag("status", status.name()).register(registry);
-            }
+        for (RequestStatus status : RequestStatus.values()) {
+            Gauge.builder("azs.requests", () -> count(status)).tag("status", status.name()).register(registry);
         }
     }
 
-    private double count(String type, RequestStatus status) {
-        return counts().getOrDefault(type + "/" + status.name(), 0L);
+    private double count(RequestStatus status) {
+        return counts().getOrDefault(status.name(), 0L);
     }
 
     private synchronized Map<String, Long> counts() {
         long now = System.nanoTime();
         if (readAt == Long.MIN_VALUE || now - readAt >= CACHE.toNanos()) {
             Map<String, Long> read = new HashMap<>();
-            jdbc.sql("SELECT request_type, status, COUNT(*) AS n FROM azs.request GROUP BY request_type, status")
-                    .query((rs, row) -> read.put(rs.getString("request_type") + "/" + rs.getString("status"),
-                            rs.getLong("n")))
+            jdbc.sql("SELECT status, COUNT(*) AS n FROM azs.request GROUP BY status")
+                    .query((rs, row) -> read.put(rs.getString("status"), rs.getLong("n")))
                     .list();
             counts = read;
             readAt = now;

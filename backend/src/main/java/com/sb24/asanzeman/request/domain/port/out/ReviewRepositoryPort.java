@@ -1,7 +1,6 @@
 package com.sb24.asanzeman.request.domain.port.out;
 
 import com.sb24.asanzeman.request.domain.model.RejectionReason;
-import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.Review;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
@@ -24,7 +23,7 @@ public interface ReviewRepositoryPort {
     /** Saves the new status and the ownership lock ({@code null} clears it) of a request whose row this transaction holds. */
     void save(UUID requestId, RequestStatus status, ReviewLock lock, Instant at);
 
-    /** Records the reason and the comment of a rejection. */
+    /** Records the reason and the comment of a rejection: of the request, or of its revocation (D73). */
     void recordRejection(UUID requestId, UUID reasonId, String comment);
 
     /** Records the guarantee number the branch got from Farangin, and when. */
@@ -43,10 +42,8 @@ public interface ReviewRepositoryPort {
     List<RejectionReason> reasons(String kind);
 
     /**
-     * Stores the revocation request of an issuance request (4.2): linked to it, and already held by {@code lock}'s
-     * user when the issuance request is in action (D17, D66).
-     *
-     * @param lock the holder, or {@code null} to leave it in the branch's queue
+     * Records who asked for the request's revocation and when (D73), and clears the reason and comment of an earlier
+     * rejected revocation, so the request shows only the current one.
      */
-    void insertRevocation(Request revocation, UUID parentId, ReviewLock lock);
+    void recordRevocationRequest(UUID requestId, String requestedBy, Instant at);
 }

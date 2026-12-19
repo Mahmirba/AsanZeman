@@ -33,8 +33,6 @@ const settle = async (fixture: { whenStable(): Promise<unknown>; detectChanges()
 const summary: RequestSummary = {
   id: 'r1',
   trackingCode: '012300420509080001',
-  type: 'ISSUANCE',
-  typeLabel: 'صدور ضمانت‌نامه',
   status: 'REGISTERED_AT_AGENCY',
   statusLabel: 'ثبت‌شده در آژانس',
   amount: 5000000,

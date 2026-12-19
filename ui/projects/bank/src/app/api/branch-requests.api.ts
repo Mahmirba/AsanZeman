@@ -26,7 +26,8 @@ export interface RejectionReason {
   readonly text: string;
 }
 
-export type RequestType = 'ISSUANCE' | 'REVOCATION';
+/** The two review queues (UC-AZS-10, 12): the request, or its revocation stage (D73). */
+export type QueueKind = 'ISSUANCE' | 'REVOCATION';
 
 /** An agency in the report's agency list (GET /branch/agencies). */
 export interface AgencyOption {
@@ -36,11 +37,10 @@ export interface AgencyOption {
 
 /**
  * The queue, search and report filters (GET /branch/requests). Empty strings and lists mean 'no filter'; no status is
- * the inbox (waiting, in review, in action), and no type means both kinds.
+ * the issuance inbox (waiting, in action).
  */
 export interface BranchFilters extends Record<string, unknown> {
   status: readonly string[];
-  type: readonly string[];
   agency: readonly string[];
   trackingCode: string;
   nationalCode: string;
@@ -52,7 +52,6 @@ export interface BranchFilters extends Record<string, unknown> {
 
 export const emptyBranchFilters: BranchFilters = {
   status: [],
-  type: [],
   agency: [],
   trackingCode: '',
   nationalCode: '',
@@ -64,7 +63,7 @@ export const emptyBranchFilters: BranchFilters = {
 
 const textFilters = ['trackingCode', 'nationalCode', 'customerNumber', 'name'] as const;
 const dateFilters = ['registeredFrom', 'registeredTo'] as const;
-const listFilters = ['status', 'type', 'agency'] as const;
+const listFilters = ['status', 'agency'] as const;
 
 /** A Persian message when the date range is backwards, or null. Dates are picker days (`yyyy-MM-dd`). */
 export function branchFilterError(filters: BranchFilters): string | null {

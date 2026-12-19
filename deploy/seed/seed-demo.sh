@@ -67,6 +67,7 @@ COMPANION='[{"fullName":"Sara Rezaei","nationalCode":"1000000028","birthDate":"1
 # Personas that pass every inquiry: 1000000011, 1000000079, 1000000125 (after one retry), and valid codes 1000000ddd that
 # the fake Yaghut knows as customers (it answers only for that range).
 C1=$(mk 100000060) C2=$(mk 100000061) C3=$(mk 100000062) C4=$(mk 100000066) C5=$(mk 100000064) C6=$(mk 100000065)
+C7=$(mk 100000067)
 STAMP=$(date +%s)   # guarantee numbers must be unique
 
 # ONLY="F H" runs just those scenarios; with no ONLY, all of them run.
@@ -80,8 +81,10 @@ if want B; then echo "B  UNDER_ACTION                 (0456)"
   id=$(register 1000000079 0456 80000000 1405/12/01) && customer_flow 1000000079 "$id" \
     && branch 0456 "$id" lock; echo
 fi
-if want C; then echo "C  UNDER_ACTION + revocation held by the same branch user (0123, D66)"
-  id=$(register "$C1" 0123 45000000 1405/10/20) && customer_flow "$C1" "$id" && branch 0123 "$id" lock     && post "/agency/requests/$id/cancel" "$AGENCY" | code; echo
+if want C; then echo "C  REVOCATION_UNDER_ACTION: issued, revocation asked for and taken by the branch (0123, D73)"
+  id=$(register "$C1" 0123 45000000 1405/10/20) && customer_flow "$C1" "$id" \
+    && branch 0123 "$id" lock && branch 0123 "$id" issue "{\"guaranteeNumber\":\"G-$STAMP-3\"}" \
+    && post "/agency/requests/$id/cancel" "$AGENCY" | code && branch 0123 "$id" lock; echo
 fi
 if want D; then echo "D  PENDING_BRANCH_REVIEW        (0456)"
   id=$(register "$C2" 0456 60000000 1405/11/05) && customer_flow "$C2" "$id"
@@ -96,10 +99,15 @@ fi
 if want G; then echo "G  CANCELLED                    (0123)"
   id=$(register "$C5" 0123 200000000 1405/12/15) && post "/agency/requests/$id/cancel" "$AGENCY" | code; echo
 fi
-if want H; then echo "H  ISSUED + revocation pending  (0456)"
+if want H; then echo "H  REVOCATION_PENDING: issued, revocation asked for (0456, D73)"
   id=$(register "$C6" 0456 90000000 1405/11/30) && customer_flow "$C6" "$id" \
     && branch 0456 "$id" lock && branch 0456 "$id" issue "{\"guaranteeNumber\":\"G-$STAMP-2\"}" \
     && post "/agency/requests/$id/cancel" "$AGENCY" | code; echo
+fi
+if want K; then echo "K  REVOKED                      (0123)"
+  id=$(register "$C7" 0123 70000000 1405/12/10) && customer_flow "$C7" "$id" \
+    && branch 0123 "$id" lock && branch 0123 "$id" issue "{\"guaranteeNumber\":\"G-$STAMP-4\"}" \
+    && post "/agency/requests/$id/cancel" "$AGENCY" | code && branch 0123 "$id" lock && branch 0123 "$id" complete-revocation; echo
 fi
 if want I; then echo "I  inquiry retried: Sepad times out once, then passes (0123)"
   id=$(register 1000000125 0123 55000000 1405/11/20) && customer_flow 1000000125 "$id"

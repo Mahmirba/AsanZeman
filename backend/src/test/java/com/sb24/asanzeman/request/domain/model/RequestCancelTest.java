@@ -19,8 +19,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 /** The agency's cancel and revoke action (4.2) and the other small value types of the agency panel. */
 class RequestCancelTest {
 
-    private static Request request(RequestType type, RequestStatus status) {
-        return new Request(UUID.randomUUID(), RequestTest.CODE, type, status, UUID.randomUUID(), "0123",
+    private static Request request(RequestStatus status) {
+        return new Request(UUID.randomUUID(), RequestTest.CODE, status, UUID.randomUUID(), "0123",
                 Rials.of(1000), LocalDate.of(2027, 1, 20), RequestTest.customer(LocalDate.of(1990, 5, 17), "ACTUAL"),
                 List.of(), "Sky Travel", Instant.parse("2026-11-21T10:00:00Z"));
     }
@@ -28,7 +28,7 @@ class RequestCancelTest {
     @ParameterizedTest
     @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW"})
     void aRequestNobodyAtTheBranchHasTakenIsWithdrawnAtOnce(RequestStatus status) {
-        Request original = request(RequestType.ISSUANCE, status);
+        Request original = request(status);
 
         Request cancelled = original.cancelByAgency();
 
@@ -37,29 +37,23 @@ class RequestCancelTest {
         assertThat(original.status()).isEqualTo(status);
     }
 
-    @Test
-    void aGuaranteeWaitingForItsRevocationCannotGetASecondOne() {
-        assertThatThrownBy(() -> request(RequestType.ISSUANCE, RequestStatus.REVOCATION_PENDING).cancelByAgency())
+    @ParameterizedTest
+    @EnumSource(value = RequestStatus.class, names = {"REVOCATION_PENDING", "REVOCATION_UNDER_ACTION"})
+    void aGuaranteeWaitingForItsRevocationCannotGetASecondOne(RequestStatus status) {
+        assertThatThrownBy(() -> request(status).cancelByAgency())
                 .isInstanceOf(RevocationAlreadyRequestedException.class);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"UNDER_ACTION", "ISSUED"})
-    void aRequestInActionOrIssuedIsNotWithdrawnOnlyRevoked(RequestStatus status) {
-        assertThatThrownBy(() -> request(RequestType.ISSUANCE, status).cancelByAgency())
+    @Test
+    void whileTheBranchWorksOnTheRequestTheAgencyCanDoNothing() {
+        assertThatThrownBy(() -> request(RequestStatus.UNDER_ACTION).cancelByAgency())
                 .isInstanceOf(RevocationNotAvailableException.class);
     }
 
     @ParameterizedTest
-    @EnumSource(value = RequestStatus.class, names = {"REJECTED", "CANCELLED", "REVOKED", "COMPLETED"})
-    void aFinishedRequestHasNothingToCancel(RequestStatus status) {
-        assertThatThrownBy(() -> request(RequestType.ISSUANCE, status).cancelByAgency())
-                .isInstanceOf(RequestNotCancellableException.class);
-    }
-
-    @Test
-    void aRevocationRequestIsNeverCancelledByTheAgency() {
-        assertThatThrownBy(() -> request(RequestType.REVOCATION, RequestStatus.PENDING_BRANCH_REVIEW).cancelByAgency())
+    @EnumSource(value = RequestStatus.class, names = {"ISSUED", "REJECTED", "CANCELLED", "REVOKED"})
+    void anIssuedOrFinishedRequestIsNotWithdrawn(RequestStatus status) {
+        assertThatThrownBy(() -> request(status).cancelByAgency())
                 .isInstanceOf(RequestNotCancellableException.class);
     }
 
@@ -77,16 +71,13 @@ class RequestCancelTest {
         UUID agency = UUID.randomUUID();
         Instant from = Instant.parse("2026-11-01T00:00:00Z");
 
-        assertThatThrownBy(() -> new RequestSearchCriteria(null, null, null, null, null, null, null, null))
+        assertThatThrownBy(() -> new RequestSearchCriteria(null, null, null, null, null, null, null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new RequestSearchCriteria(agency, null, null, null, null, null, from,
+        assertThatThrownBy(() -> new RequestSearchCriteria(agency, null, null, null, null, from,
                 from.minusSeconds(1))).isInstanceOf(InvalidRequestDataException.class);
-        assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, from, from).types()).isEmpty();
-        assertThat(new RequestSearchCriteria(agency, null, null, Set.of(RequestType.ISSUANCE), null, null, null, null)
-                .types()).containsExactly(RequestType.ISSUANCE);
+        assertThat(new RequestSearchCriteria(agency, null, null, null, null, from, from).statuses()).isEmpty();
         assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, null, null).statuses()).isEmpty();
-        assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, null, null, null).statuses()).isEmpty();
-        assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, null, null,
+        assertThat(new RequestSearchCriteria(agency, null, null, null, null, null, null,
                 Set.of(RequestStatus.ISSUED)).statuses()).containsExactly(RequestStatus.ISSUED);
     }
 
@@ -98,8 +89,8 @@ class RequestCancelTest {
 
         assertThat(page.items()).containsExactly("a");
         var companions = new ArrayList<>(List.of(RequestTest.companion()));
-        var summary = new RequestSummary(UUID.randomUUID(), "1", RequestType.ISSUANCE,
-                RequestStatus.REGISTERED_AT_AGENCY, "1000000011", null, "Ali", 1, "0123", "Main",
+        var summary = new RequestSummary(UUID.randomUUID(), "1", RequestStatus.REGISTERED_AT_AGENCY, "1000000011", null, "Ali", 1,
+                "0123", "Main",
                 LocalDate.of(2027, 1, 20), Instant.now(), "Sky", null);
         var details = new RequestDetails(summary, companions);
         companions.clear();

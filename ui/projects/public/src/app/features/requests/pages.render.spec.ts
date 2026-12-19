@@ -25,7 +25,6 @@ function visibleLatinWords(root: HTMLElement, allowed: readonly string[] = []): 
 const row = {
   id: 'r1',
   trackingCode: '012300420509080001',
-  typeLabel: 'صدور ضمانت‌نامه',
   statusLabel: 'صادر شده',
   customerName: 'علی رضایی',
   customerCode: '1000000011',
@@ -68,7 +67,7 @@ describe('requests list page (rendered)', () => {
     const fixture = render();
     await settle(fixture);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    for (const label of ['کد رهگیری', 'نام مشتری', 'کد ملی مشتری', 'شمارهٔ مشتری', 'نوع درخواست', 'ثبت از تاریخ', 'ثبت تا تاریخ']) {
+    for (const label of ['کد رهگیری', 'نام مشتری', 'کد ملی مشتری', 'شمارهٔ مشتری', 'ثبت از تاریخ', 'ثبت تا تاریخ']) {
       expect(text).toContain(label);
     }
     expect(text).toContain('اعمال فیلتر');
@@ -125,7 +124,7 @@ describe('request details dialog (rendered)', () => {
           useValue: {
             details: () =>
               of({
-                request: { ...row, type: 'ISSUANCE', status },
+                request: { ...row, status },
                 companions: [{ fullName: 'سارا رضایی', nationalCode: '1000000028', birthDate: '1380/01/01', passportNumber: 'P1' }],
               }),
           },

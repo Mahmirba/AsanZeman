@@ -195,13 +195,14 @@ CREATE INDEX azs.ix_yaghut_session_expires ON azs.yaghut_session (expires_at);
 -- submitted_at .. last_inquiry: when the request reached each milestone the SRS reports (UC-AZS-13, UC-AZS-14) and how
 -- its latest inquiry run ended («آخرین وضعیت استعلام»); the issue time is issued_at. Set when the status changes, or
 -- when a run ends.
+-- A revocation is a stage of the request, not a request of its own (D73): revocation_requested_by/at say who asked for
+-- it; a rejected revocation's reason and comment go into rejection_reason_id/rejection_comment (an issuance rejection
+-- ends the request, so the two never meet).
 CREATE TABLE azs.request (
     id                        RAW(16)            DEFAULT SYS_GUID() NOT NULL,
     tracking_code             VARCHAR2(20 CHAR)  NOT NULL,
-    request_type              VARCHAR2(16 CHAR)  NOT NULL,
     status                    VARCHAR2(32 CHAR)  NOT NULL,
-    parent_request_id         RAW(16),
-    agency_id                 RAW(16)            NOT NULL,
+    agency_id                RAW(16)            NOT NULL,
     branch_code               VARCHAR2(10 CHAR)  NOT NULL,
     amount                    NUMBER(16)         NOT NULL,
     due_date                  DATE               NOT NULL,
@@ -236,15 +237,16 @@ CREATE TABLE azs.request (
     submitted_at              TIMESTAMP(6),
     rejected_at               TIMESTAMP(6),
     revoked_at                TIMESTAMP(6),
+    revocation_requested_by   VARCHAR2(100 CHAR),
+    revocation_requested_at   TIMESTAMP(6),
     last_inquiry              VARCHAR2(10 CHAR),
     CONSTRAINT pk_request PRIMARY KEY (id),
     CONSTRAINT ux_request_tracking_code UNIQUE (tracking_code),
-    CONSTRAINT fk_request_parent FOREIGN KEY (parent_request_id) REFERENCES azs.request (id),
     CONSTRAINT fk_request_agency FOREIGN KEY (agency_id) REFERENCES azs.agency (id),
     CONSTRAINT fk_request_branch FOREIGN KEY (branch_code) REFERENCES azs.branch (branch_code),
-    CONSTRAINT ck_request_type CHECK (request_type IN ('ISSUANCE', 'REVOCATION')),
     CONSTRAINT ck_request_status CHECK (status IN ('REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW',
-        'UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REJECTED', 'CANCELLED', 'REVOKED', 'COMPLETED')),
+        'UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REVOCATION_UNDER_ACTION', 'REJECTED', 'CANCELLED',
+        'REVOKED')),
     CONSTRAINT ck_request_amount CHECK (amount > 0),
     CONSTRAINT ck_request_customer_code CHECK (REGEXP_LIKE(customer_code, '^[0-9]{10}$')),
     -- a request is locked when its holder is set, and then it also says since when
@@ -259,7 +261,6 @@ CREATE INDEX azs.ix_request_agency ON azs.request (agency_id, customer_code, reg
 CREATE INDEX azs.ix_request_branch_status ON azs.request (branch_code, status);
 -- the customer finds the requests waiting for them by national code
 CREATE INDEX azs.ix_request_customer ON azs.request (customer_code, status);
-CREATE INDEX azs.ix_request_parent ON azs.request (parent_request_id);
 -- one guarantee, one request (NULLs may repeat)
 CREATE UNIQUE INDEX azs.ux_request_guarantee_number ON azs.request (guarantee_number);
 -- the idle-lock job looks for reviews nobody touched

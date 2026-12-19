@@ -1,16 +1,18 @@
 import type { MultiselectOption } from '@sbui/forms';
 import type { MyGridColumn } from '@sbui/patterns';
 import { formatRials } from '@asanzeman/shared/amount';
-import type { BranchRequest, RequestType } from '../api/branch-requests.api';
+import type { BranchRequest, QueueKind, RequestStatus } from '../api/branch-requests.api';
 
 /** One review queue of the branch: issuance requests (SRS UC-AZS-10) or revocation requests (UC-AZS-12). */
 export interface Queue {
-  readonly kind: RequestType;
+  readonly kind: QueueKind;
   readonly title: string;
   readonly description: string;
   readonly empty: string;
-  /** The statuses a search in this queue may pick; none picked is the queue itself (waiting, in action). */
+  /** The statuses a search in this queue may pick; none picked is the queue itself, {@link inbox}. */
   readonly statuses: readonly MultiselectOption[];
+  /** What the queue lists when no status is picked: its requests waiting for the branch or in action (D73). */
+  readonly inbox: readonly RequestStatus[];
 }
 
 const inWork: readonly MultiselectOption[] = [
@@ -18,7 +20,12 @@ const inWork: readonly MultiselectOption[] = [
   { label: 'در حال اقدام', value: 'UNDER_ACTION' },
 ];
 
-export const queues: Readonly<Record<RequestType, Queue>> = {
+const revocationInWork: readonly MultiselectOption[] = [
+  { label: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه', value: 'REVOCATION_PENDING' },
+  { label: 'در حال اقدام ابطال', value: 'REVOCATION_UNDER_ACTION' },
+];
+
+export const queues: Readonly<Record<QueueKind, Queue>> = {
   ISSUANCE: {
     kind: 'ISSUANCE',
     title: 'بررسی درخواست صدور ضمانت‌نامه',
@@ -32,17 +39,15 @@ export const queues: Readonly<Record<RequestType, Queue>> = {
       { label: 'لغو شده', value: 'CANCELLED' },
       { label: 'ابطال شده', value: 'REVOKED' },
     ],
+    inbox: ['PENDING_BRANCH_REVIEW', 'UNDER_ACTION'],
   },
   REVOCATION: {
     kind: 'REVOCATION',
     title: 'بررسی درخواست ابطال ضمانت‌نامه',
     description: 'درخواست‌های ابطالی که آژانس ثبت کرده است. ابطال در فرانگین انجام می‌شود و سپس اینجا تأیید می‌شود.',
     empty: 'درخواست ابطالی در انتظار شعبه نیست.',
-    statuses: [
-      ...inWork,
-      { label: 'ابطال تأیید شده', value: 'COMPLETED' },
-      { label: 'رد شده', value: 'REJECTED' },
-    ],
+    statuses: [...revocationInWork, { label: 'ابطال شده', value: 'REVOKED' }],
+    inbox: ['REVOCATION_PENDING', 'REVOCATION_UNDER_ACTION'],
   },
 };
 
@@ -50,17 +55,21 @@ export const queues: Readonly<Record<RequestType, Queue>> = {
 export const reportStatuses: readonly MultiselectOption[] = [
   ...inWork,
   { label: 'ضمانت‌نامه صادر شده', value: 'ISSUED' },
-  { label: 'در انتظار بررسی درخواست ابطال ضمانت‌نامه', value: 'REVOCATION_PENDING' },
+  ...revocationInWork,
   { label: 'رد شده', value: 'REJECTED' },
   { label: 'لغو شده', value: 'CANCELLED' },
   { label: 'ابطال شده', value: 'REVOKED' },
-  { label: 'تکمیل شده (ابطال انجام شد)', value: 'COMPLETED' },
 ];
 
-export const typeOptions: readonly MultiselectOption[] = [
-  { label: 'صدور ضمانت‌نامه', value: 'ISSUANCE' },
-  { label: 'ابطال ضمانت‌نامه', value: 'REVOCATION' },
-];
+/** The request is on its revocation stage, or ended there (D73): the report's «نوع» and the dialog's wording. */
+export function inRevocation(status: RequestStatus | undefined): boolean {
+  return status === 'REVOCATION_PENDING' || status === 'REVOCATION_UNDER_ACTION' || status === 'REVOKED';
+}
+
+/** The report's «نوع درخواست»: a revocation is a stage of the request, so it is the stage its status is in. */
+export function stageLabel(status: RequestStatus | undefined): string {
+  return inRevocation(status) ? 'ابطال ضمانت‌نامه' : 'صدور ضمانت‌نامه';
+}
 
 /** The queue for a route's data, issuance unless it says revocation. */
 export function queueFor(kind: unknown): Queue {
@@ -87,7 +96,7 @@ export const queueColumns: readonly MyGridColumn<BranchRequest>[] = [
 /** The report's columns (UC-AZS-14): the queue's, with the type, the handling branch and the outcome. */
 export const reportColumns: readonly MyGridColumn<BranchRequest>[] = [
   ...queueColumns.slice(0, 1),
-  { id: 'type', header: 'نوع', value: (row) => row.request?.typeLabel ?? '', width: '9rem' },
+  { id: 'type', header: 'نوع', value: (row) => stageLabel(row.request?.status), width: '9rem' },
   ...queueColumns.slice(1),
   { id: 'handlingBranch', header: 'شعبهٔ رسیدگی‌کننده', value: (row) => row.handlingBranch ?? '', width: '9rem' },
   { id: 'submittedAt', header: 'زمان تکمیل توسط مشتری', value: (row) => row.request?.submittedAtJalali ?? '', width: '11rem' },

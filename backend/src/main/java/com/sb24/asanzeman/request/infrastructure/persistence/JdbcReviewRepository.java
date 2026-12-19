@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The ownership lock, the revocation link and the branch's records on {@code AZS.request} through plain JDBC
+ * The ownership lock, the revocation stage (D73) and the branch's records on {@code AZS.request} through plain JDBC
  * (4.1, 4.2). The row is read with {@code FOR UPDATE NOWAIT} by the request repository, so two users taking the same
  * request cannot both win; the lock columns then say who owns it between calls.
  */
@@ -45,18 +45,11 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
     public Optional<Review> findForUpdate(UUID requestId) {
         Optional<Request> request = requests.findByIdForUpdate(requestId);
         return request.map(r -> jdbc.sql("""
-                SELECT q.locked_by, q.locked_by_name, q.locked_at, q.last_activity_at, q.parent_request_id,
-                       b.parent_branch,
-                       (SELECT COUNT(*) FROM azs.request c
-                         WHERE c.parent_request_id = q.id AND c.request_type = 'REVOCATION'
-                           AND c.status IN ('PENDING_BRANCH_REVIEW', 'UNDER_ACTION')) AS open_revocations
+                SELECT q.locked_by, q.locked_by_name, q.locked_at, q.last_activity_at, b.parent_branch
                   FROM azs.request q JOIN azs.branch b ON b.branch_code = q.branch_code
                  WHERE q.id = :id
                 """).param("id", RawUuid.toBytes(requestId), Types.VARBINARY)
-                .query((rs, row) -> new Review(r, lock(rs), rs.getString("parent_branch"),
-                        rs.getBytes("parent_request_id") == null ? null
-                                : RawUuid.fromBytes(rs.getBytes("parent_request_id")),
-                        rs.getInt("open_revocations") > 0)).single());
+                .query((rs, row) -> new Review(r, lock(rs), rs.getString("parent_branch"))).single());
     }
 
     private static ReviewLock lock(ResultSet rs) throws SQLException {
@@ -74,7 +67,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
                    SET status = :status, locked_by = :holder, locked_by_name = :holderName, locked_at = :lockedAt,
                        last_activity_at = :activity, version = version + 1, updated_at = :at,
                        rejected_at = CASE WHEN :status = 'REJECTED' THEN :at ELSE rejected_at END,
-                       revoked_at = CASE WHEN :status IN ('REVOKED', 'COMPLETED') THEN :at ELSE revoked_at END
+                       revoked_at = CASE WHEN :status = 'REVOKED' THEN :at ELSE revoked_at END
                  WHERE id = :id
                 """)
                 .param("status", status.name(), Types.VARCHAR)
@@ -88,14 +81,15 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public void insertRevocation(Request revocation, UUID parentId, ReviewLock lock) {
-        requests.insert(revocation);
-        jdbc.sql("UPDATE azs.request SET parent_request_id = :parent WHERE id = :id")
-                .param("parent", RawUuid.toBytes(parentId), Types.VARBINARY)
-                .param("id", RawUuid.toBytes(revocation.id()), Types.VARBINARY).update();
-        if (lock != null) {
-            save(revocation.id(), revocation.status(), lock, lock.lockedAt());
-        }
+    public void recordRevocationRequest(UUID requestId, String requestedBy, Instant at) {
+        jdbc.sql("""
+                UPDATE azs.request
+                   SET revocation_requested_by = :by, revocation_requested_at = :at,
+                       rejection_reason_id = NULL, rejection_comment = NULL
+                 WHERE id = :id
+                """)
+                .param("by", requestedBy, Types.VARCHAR).param("at", DbTime.toDb(at), Types.TIMESTAMP)
+                .param("id", RawUuid.toBytes(requestId), Types.VARBINARY).update();
     }
 
     @Override
@@ -121,7 +115,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
 
     @Override
     public List<UUID> idleReviews(Instant before) {
-        return jdbc.sql("SELECT id FROM azs.request WHERE status = 'UNDER_ACTION' "
+        return jdbc.sql("SELECT id FROM azs.request WHERE status IN ('UNDER_ACTION', 'REVOCATION_UNDER_ACTION') "
                 + "AND last_activity_at <= :before ORDER BY last_activity_at")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP)
                 .query((rs, row) -> RawUuid.fromBytes(rs.getBytes("id"))).list();

@@ -6,7 +6,6 @@ import com.sb24.asanzeman.request.domain.model.GuaranteeNumberTakenException;
 import com.sb24.asanzeman.request.domain.model.RejectionReason;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.ReviewLock;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
 import com.sb24.asanzeman.shared.model.JalaliDate;
@@ -48,7 +47,7 @@ class JdbcReviewRepositoryTest {
     private UUID request(int counter, RequestStatus status) {
         var r = RequestRepositoryFixtures.request(agency, TrackingCode.of("0123", "0042", JalaliDate.of(1405, 9, 2),
                 counter), List.of(), T0);
-        var saved = new Request(r.id(), r.trackingCode(), r.type(), status,
+        var saved = new Request(r.id(), r.trackingCode(), status,
                 agency, "0123", r.amount(), r.dueDate(), r.customer(), r.companions(), r.registeredBy(),
                 r.registeredAt());
         requests.insert(saved);
@@ -92,18 +91,18 @@ class JdbcReviewRepositoryTest {
     @Test
     void aRejectionAndARevocationAreTimedWhenTheirStatusIsSaved() {
         UUID rejected = request(1, RequestStatus.UNDER_ACTION);
-        UUID revoked = request(2, RequestStatus.ISSUED);
-        UUID completed = request(3, RequestStatus.UNDER_ACTION);
+        UUID revoked = request(2, RequestStatus.REVOCATION_UNDER_ACTION);
+        UUID reissued = request(3, RequestStatus.REVOCATION_UNDER_ACTION);
 
         reviews.save(rejected, RequestStatus.REJECTED, null, T0.plusSeconds(10));
         reviews.save(revoked, RequestStatus.REVOKED, null, T0.plusSeconds(20));
-        reviews.save(completed, RequestStatus.COMPLETED, null, T0.plusSeconds(30));
+        reviews.save(reissued, RequestStatus.ISSUED, null, T0.plusSeconds(30)); // a rejected revocation (D73)
 
         assertThat(at(rejected, "rejected_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(10)));
         assertThat(at(rejected, "revoked_at")).isNull();
         assertThat(at(revoked, "revoked_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(20)));
-        assertThat(at(completed, "revoked_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(30)));
-        assertThat(at(completed, "rejected_at")).isNull();
+        assertThat(at(reissued, "revoked_at")).isNull();
+        assertThat(at(reissued, "rejected_at")).isNull();
     }
 
     @Test
@@ -135,60 +134,19 @@ class JdbcReviewRepositoryTest {
         assertThat(column(id, "version")).isEqualTo("2");
     }
 
-    private Request revocationOf(UUID issuance, RequestStatus status, int counter) {
-        var issued = requests.findById(issuance).orElseThrow();
-        return issued.requestRevocation(UUID.randomUUID(), TrackingCode.of("0123", "0042", JalaliDate.of(1405, 9, 2),
-                counter), status, "Sky Travel", T0);
-    }
-
     @Test
-    void aRevocationInTheQueueIsLinkedToItsIssuanceAndHasNoOwner() {
-        UUID issuance = request(1, RequestStatus.ISSUED);
-        var revocation = revocationOf(issuance, RequestStatus.PENDING_BRANCH_REVIEW, 2);
+    void askingForARevocationRecordsWhoAndWhenAndClearsAnEarlierRejectedOne() {
+        UUID id = request(1, RequestStatus.ISSUED);
+        reviews.recordRejection(id, reason("REVOCATION", 1), "still in use");
 
-        reviews.insertRevocation(revocation, issuance, null);
+        reviews.recordRevocationRequest(id, "ali.sky", T0.plusSeconds(40));
 
-        var review = reviews.findForUpdate(revocation.id()).orElseThrow();
-        assertThat(review.request().type()).isEqualTo(RequestType.REVOCATION);
-        assertThat(review.parentId()).isEqualTo(issuance);
-        assertThat(review.lock()).isNull();
-        assertThat(review.revocationOpen()).isFalse(); // the flag is for an issuance request
-        assertThat(reviews.findForUpdate(issuance).orElseThrow().revocationOpen()).isTrue();
-        assertThat(reviews.findForUpdate(issuance).orElseThrow().parentId()).isNull();
+        assertThat(column(id, "revocation_requested_by")).isEqualTo("ali.sky");
+        assertThat(at(id, "revocation_requested_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(40)));
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs.request WHERE id = :id AND rejection_reason_id IS NULL "
+                + "AND rejection_comment IS NULL").param("id", RawUuid.toBytes(id), Types.VARBINARY)
+                .query(Integer.class).single()).isEqualTo(1);
     }
-
-    @Test
-    void aRevocationOfARequestSomeoneIsWorkingOnIsAlreadyHeldByThem() {
-        UUID issuance = request(1, RequestStatus.ISSUED);
-        var revocation = revocationOf(issuance, RequestStatus.UNDER_ACTION, 2);
-        reviews.save(issuance, RequestStatus.REVOCATION_PENDING, new ReviewLock(holder, "ali.b", T0, T0), T0);
-        var lock = new ReviewLock(holder, "ali.b", T0.plusSeconds(5), T0.plusSeconds(5));
-
-        reviews.insertRevocation(revocation, issuance, lock);
-
-        var review = reviews.findForUpdate(revocation.id()).orElseThrow();
-        assertThat(review.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
-        assertThat(review.lock()).isEqualTo(lock);
-        assertThat(reviews.findForUpdate(issuance).orElseThrow().lock().holderId()).isEqualTo(holder);
-    }
-
-    @Test
-    void aRevocationIsOpenOnlyWhileItIsNotFinished() {
-        UUID issuance = request(1, RequestStatus.ISSUED);
-        var revocation = revocationOf(issuance, RequestStatus.PENDING_BRANCH_REVIEW, 2);
-        reviews.insertRevocation(revocation, issuance, null);
-        assertThat(reviews.findForUpdate(issuance).orElseThrow().revocationOpen()).isTrue();
-
-        for (RequestStatus finished : List.of(RequestStatus.REJECTED, RequestStatus.COMPLETED)) {
-            reviews.save(revocation.id(), finished, null, T0);
-            assertThat(reviews.findForUpdate(issuance).orElseThrow().revocationOpen()).isFalse();
-        }
-        for (RequestStatus open : List.of(RequestStatus.PENDING_BRANCH_REVIEW, RequestStatus.UNDER_ACTION)) {
-            reviews.save(revocation.id(), open, new ReviewLock(holder, "a", T0, T0), T0);
-            assertThat(reviews.findForUpdate(issuance).orElseThrow().revocationOpen()).isTrue();
-        }
-    }
-
     @Test
     void theRejectionAndTheGuaranteeNumberAreRecorded() {
         UUID reject = request(1, RequestStatus.UNDER_ACTION);
@@ -248,13 +206,16 @@ class JdbcReviewRepositoryTest {
         UUID fresh = request(2, RequestStatus.PENDING_BRANCH_REVIEW);
         UUID waiting = request(3, RequestStatus.PENDING_BRANCH_REVIEW);
         UUID queued = request(4, RequestStatus.PENDING_BRANCH_REVIEW);
+        UUID revocation = request(5, RequestStatus.REVOCATION_PENDING);
         reviews.save(idle, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "a", T0, T0), T0);
         reviews.save(fresh, RequestStatus.UNDER_ACTION, new ReviewLock(holder, "a", T0, T0.plusSeconds(3000)), T0);
-        // held, but waiting for its revocation (D66): never freed by the job
+        // a revocation in action is freed too (D73); a status nobody works on never is
+        reviews.save(revocation, RequestStatus.REVOCATION_UNDER_ACTION,
+                new ReviewLock(holder, "a", T0, T0.plusSeconds(1)), T0);
         reviews.save(waiting, RequestStatus.REVOCATION_PENDING, new ReviewLock(holder, "a", T0, T0), T0);
 
-        assertThat(reviews.idleReviews(T0.plusSeconds(2999))).containsExactly(idle);
-        assertThat(reviews.idleReviews(T0.plusSeconds(3000))).containsExactly(idle, fresh); // inclusive, oldest first
+        assertThat(reviews.idleReviews(T0.plusSeconds(2999))).containsExactly(idle, revocation);
+        assertThat(reviews.idleReviews(T0.plusSeconds(3000))).containsExactly(idle, revocation, fresh); // oldest first
         assertThat(reviews.idleReviews(T0.minusSeconds(1))).isEmpty();
         assertThat(queued).isNotNull();
     }

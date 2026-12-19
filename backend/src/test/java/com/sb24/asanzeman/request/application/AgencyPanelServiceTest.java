@@ -21,7 +21,6 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.in.AgencyProfile;
 import com.sb24.asanzeman.request.domain.port.in.CustomerLookupResult;
 import com.sb24.asanzeman.request.domain.port.out.AgencyRegistryPort;
@@ -70,8 +69,7 @@ class AgencyPanelServiceTest {
     }
 
     private static RequestSummary summary(int n) {
-        return new RequestSummary(UUID.randomUUID(), "code" + n, RequestType.ISSUANCE,
-                RequestStatus.REGISTERED_AT_AGENCY, CODE, null, "Ali", n, "0123", "Main", LocalDate.of(2027, 1, 20),
+        return new RequestSummary(UUID.randomUUID(), "code" + n, RequestStatus.REGISTERED_AT_AGENCY, CODE, null, "Ali", n, "0123", "Main", LocalDate.of(2027, 1, 20),
                 NOW, "Sky", "09121234567");
     }
 

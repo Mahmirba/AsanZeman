@@ -8,7 +8,6 @@ import com.sb24.asanzeman.request.domain.model.RequestMilestones;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.out.RequestQueryPort;
 import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
@@ -42,10 +41,10 @@ public class JdbcRequestQuery implements RequestQueryPort {
               LEFT JOIN azs.rejection_reason rr ON rr.id = r.rejection_reason_id
             """;
     static final String COLUMNS = """
-            SELECT r.id, r.tracking_code, r.request_type, r.status, r.customer_code, r.customer_cif,
+            SELECT r.id, r.tracking_code, r.status, r.customer_code, r.customer_cif,
                    r.customer_full_name, r.amount, r.branch_code, b.name AS branch_name, r.due_date,
                    r.registered_at, a.name AS agency_name, r.customer_mobile, r.submitted_at, r.rejected_at,
-                   r.issued_at, r.revoked_at, rr.text AS rejection_reason, r.rejection_comment, r.last_inquiry
+                   r.issued_at, r.revoked_at, r.revocation_requested_at, rr.text AS rejection_reason, r.rejection_comment, r.last_inquiry
             """;
     static final String SELECT_COMPANIONS = """
             SELECT full_name, national_code, birth_date, passport_number
@@ -111,10 +110,6 @@ public class JdbcRequestQuery implements RequestQueryPort {
             conditions.add("r.customer_cif = :cif");
             params.put("cif", c.customerCif().trim());
         }
-        if (!c.types().isEmpty()) {
-            conditions.add("r.request_type IN (:types)");
-            params.put("types", c.types().stream().map(RequestType::name).sorted().toList());
-        }
         if (!c.statuses().isEmpty()) {
             conditions.add("r.status IN (:statuses)");
             params.put("statuses", c.statuses().stream().map(RequestStatus::name).sorted().toList());
@@ -153,7 +148,7 @@ public class JdbcRequestQuery implements RequestQueryPort {
 
     static RequestSummary summary(ResultSet rs) throws SQLException {
         return new RequestSummary(RawUuid.fromBytes(rs.getBytes("id")), rs.getString("tracking_code"),
-                RequestType.valueOf(rs.getString("request_type")), RequestStatus.valueOf(rs.getString("status")),
+                RequestStatus.valueOf(rs.getString("status")),
                 rs.getString("customer_code"), rs.getString("customer_cif"), rs.getString("customer_full_name"),
                 rs.getLong("amount"), rs.getString("branch_code"), rs.getString("branch_name"),
                 rs.getObject("due_date", LocalDate.class),
@@ -164,7 +159,7 @@ public class JdbcRequestQuery implements RequestQueryPort {
     private static RequestMilestones milestones(ResultSet rs) throws SQLException {
         String lastInquiry = rs.getString("last_inquiry");
         return new RequestMilestones(instant(rs, "submitted_at"), instant(rs, "rejected_at"), instant(rs, "issued_at"),
-                instant(rs, "revoked_at"), rs.getString("rejection_reason"), rs.getString("rejection_comment"),
+                instant(rs, "revoked_at"), instant(rs, "revocation_requested_at"), rs.getString("rejection_reason"), rs.getString("rejection_comment"),
                 lastInquiry == null ? null : LastInquiry.valueOf(lastInquiry));
     }
 

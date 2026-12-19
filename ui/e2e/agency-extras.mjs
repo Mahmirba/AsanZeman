@@ -116,14 +116,15 @@ await click('app-request-details-dialog .modal-dialog__actions', 'ثبت درخ�
 await page.evaluate(() => { const b = [...document.querySelectorAll('sbui-confirm-dialog button')].filter((x) => x.textContent.includes('ثبت درخواست ابطال')); b[b.length - 1]?.click(); });
 await sleep(2200);
 const t1 = await text();
-const revoked = t1.includes('درخواست ابطال ثبت شد.');
-const refused = t1.includes('قبلاً') || t1.includes('امکان لغو یا ابطال');
+const revoked = t1.includes('درخواست ابطال ثبت شد');
+const refused = t1.includes('قبلاً') || t1.includes('امکان ثبت درخواست');
 check('revocation is requested (or refused with the backend message when one is already open)', revoked || refused, revoked ? 'requested' : 'refused: ' + (t1.match(/[^\n]*(قبلاً|امکان لغو)[^\n]*/) ?? [''])[0]);
 if (revoked) {
-  await click('app-request-details-dialog', 'مشاهدهٔ درخواست ابطال'); await sleep(1800);
-  const t2 = await text();
-  check('the dialog switches to the new revocation request', t2.includes('ابطال') && !t2.includes('درخواست ابطال ثبت شد.'));
-  check('a revocation request offers no further action', !t2.includes('ثبت درخواست ابطال') || t2.includes('جزئیات درخواست'));
+  // D73: the same request moves to its revocation stage, with the same tracking code, and offers nothing more
+  const dialog = await page.evaluate(() => document.querySelector('app-request-details-dialog .modal-dialog')?.textContent ?? '');
+  const actions = await page.evaluate(() => document.querySelector('app-request-details-dialog .modal-dialog__actions')?.textContent ?? '');
+  check('the request now waits for the branch to review its revocation', dialog.includes('در انتظار بررسی درخواست ابطال'));
+  check('a request in revocation offers no further action', !actions.includes('ثبت درخواست'), actions.trim());
 }
 await page.screenshot({ path: OUT + '/e2e2-revocation.png' });
 console.log('API', JSON.stringify(api.slice(-4)));

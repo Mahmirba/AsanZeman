@@ -28,10 +28,10 @@ describe('inquiry model', () => {
     expect(passed?.note).toBe('');
   });
 
-  it('allows inquiries only for an issuance still at the agency step', () => {
-    expect(canInquire({ type: 'ISSUANCE', status: 'REGISTERED_AT_AGENCY' })).toBe(true);
-    expect(canInquire({ type: 'ISSUANCE', status: 'PENDING_BRANCH_REVIEW' })).toBe(false);
-    expect(canInquire({ type: 'REVOCATION', status: 'REGISTERED_AT_AGENCY' })).toBe(false);
+  it('allows inquiries only for a request still at the agency step', () => {
+    expect(canInquire({ status: 'REGISTERED_AT_AGENCY' })).toBe(true);
+    expect(canInquire({ status: 'PENDING_BRANCH_REVIEW' })).toBe(false);
+    expect(canInquire({ status: 'REVOCATION_PENDING' })).toBe(false);
     expect(canInquire(null)).toBe(false);
   });
 

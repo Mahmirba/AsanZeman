@@ -42,7 +42,7 @@ public class RequestCsvWriter implements AutoCloseable {
                     RequestSummaryResponse.jalaliDateTime(s.registeredAt()), at(s.milestones().rejectedAt()),
                     nullToEmpty(s.milestones().rejectionReason()), nullToEmpty(s.milestones().rejectionComment()),
                     at(s.milestones().submittedAt()), at(s.milestones().issuedAt()), at(s.milestones().revokedAt()),
-                    s.agencyName(), RequestSummaryResponse.label(messages, "type", s.type()),
+                    s.agencyName(), RequestSummaryResponse.stageLabel(messages, s.status()),
                     RequestSummaryResponse.label(messages, "status", s.status()), s.trackingCode(),
                     nullToEmpty(s.customerMobile()), lastInquiry(s, messages)));
         }

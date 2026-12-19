@@ -12,7 +12,6 @@
         <sbui-badge variant="primary" size="sm">جزئیات درخواست</sbui-badge>
         @if (request(); as r) {
           <sbui-badge [variant]="variant()" size="sm">{{ r.statusLabel }}</sbui-badge>
-          <sbui-badge variant="neutral" appearance="soft" size="sm">{{ r.typeLabel }}</sbui-badge>
         }
       </div>
       <div class="stack">

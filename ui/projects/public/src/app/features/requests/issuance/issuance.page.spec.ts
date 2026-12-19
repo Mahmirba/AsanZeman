@@ -4,11 +4,11 @@ import { firstValueFrom, of, throwError } from 'rxjs';
 import { AgencyRequestDetailsApi, AgencyRequestFilters, AgencyRequestsApi, RequestSummary, emptyFilters } from '../../../api/agency-requests.api';
 import { IssuancePage } from './issuance.page';
 
-const registered: RequestSummary = { id: 'r0', trackingCode: 'T-0', type: 'ISSUANCE', status: 'REGISTERED_AT_AGENCY' };
-const issued: RequestSummary = { id: 'r1', trackingCode: 'T-1', type: 'ISSUANCE', status: 'ISSUED' };
-const waiting: RequestSummary = { id: 'r2', trackingCode: 'T-2', type: 'ISSUANCE', status: 'PENDING_BRANCH_REVIEW' };
-const rejected: RequestSummary = { id: 'r3', trackingCode: 'T-3', type: 'ISSUANCE', status: 'REJECTED' };
-const inAction: RequestSummary = { id: 'r4', trackingCode: 'T-4', type: 'ISSUANCE', status: 'UNDER_ACTION' };
+const registered: RequestSummary = { id: 'r0', trackingCode: 'T-0', status: 'REGISTERED_AT_AGENCY' };
+const issued: RequestSummary = { id: 'r1', trackingCode: 'T-1', status: 'ISSUED' };
+const waiting: RequestSummary = { id: 'r2', trackingCode: 'T-2', status: 'PENDING_BRANCH_REVIEW' };
+const rejected: RequestSummary = { id: 'r3', trackingCode: 'T-3', status: 'REJECTED' };
+const inAction: RequestSummary = { id: 'r4', trackingCode: 'T-4', status: 'UNDER_ACTION' };
 
 function setup(cancel: (id: string) => unknown = () => of({ requestId: 'r2', outcome: 'CANCELLED' })) {
   const sent: AgencyRequestFilters[] = [];
@@ -29,9 +29,8 @@ const action = (page: IssuancePage, id: string) => page.rowActions.find((a) => a
 describe('IssuancePage (UC-AZS-8, D66, D69, D71)', () => {
   it('lists the issuance requests no branch user has taken yet', async () => {
     const { page, sent } = setup();
-    const result = await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: { ...emptyFilters, type: 'REVOCATION' } }));
+    const result = await firstValueFrom(page.dataSource({ page: 1, pageSize: 20, sort: null, search: '', filters: { ...emptyFilters } }));
     expect(result.rows).toEqual([issued]);
-    expect(sent[0].type).toBe('ISSUANCE');
     expect(sent[0].status).toEqual(['REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW']);
     expect(page.columns.some((c) => c.id === 'type')).toBe(false);
   });
@@ -109,8 +108,6 @@ describe('IssuancePage (UC-AZS-8, D66, D69, D71)', () => {
     expect(page.applied()).toEqual({ ...emptyFilters, status: [] });
     action(page, 'view').handler?.(issued);
     expect(page.detailsId()).toBe('r1');
-    page.showRequest('v1');
-    expect(page.detailsId()).toBe('v1');
     page.closeDetails();
     expect(page.detailsId()).toBeNull();
     page.changed();

@@ -25,19 +25,19 @@ class ReviewTest {
     private static final BranchUser REPLACEMENT = new BranchUser(UUID.randomUUID(), "reza.r", "0456", false);
     private static final BranchUser STRANGER = new BranchUser(UUID.randomUUID(), "omid.o", "0999", false);
 
-    private static Request request(RequestType type, RequestStatus status) {
-        return new Request(UUID.randomUUID(), RequestTest.CODE, type, status, UUID.randomUUID(), "0123",
+    private static Request request(RequestStatus status) {
+        return new Request(UUID.randomUUID(), RequestTest.CODE, status, UUID.randomUUID(), "0123",
                 Rials.of(1000), LocalDate.of(2027, 1, 20), RequestTest.customer(LocalDate.of(1990, 5, 17), "ACTUAL"),
                 List.of(), "Sky Travel", T0);
     }
 
     /** Branch 0123 was closed; 0456 handles it now. */
     private static Review pending() {
-        return new Review(request(RequestType.ISSUANCE, RequestStatus.PENDING_BRANCH_REVIEW), null, "0456");
+        return new Review(request(RequestStatus.PENDING_BRANCH_REVIEW), null, "0456");
     }
 
     private static Review heldBy(BranchUser user, RequestStatus status) {
-        return new Review(request(RequestType.ISSUANCE, status), new ReviewLock(user.id(), user.name(), T0, T0),
+        return new Review(request(status), new ReviewLock(user.id(), user.name(), T0, T0),
                 "0456");
     }
 
@@ -98,20 +98,20 @@ class ReviewTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"REGISTERED_AT_AGENCY", "ISSUED", "REVOCATION_PENDING", "REJECTED", "CANCELLED", "REVOKED",
-            "COMPLETED", "UNDER_ACTION"})
+    @ValueSource(strings = {"REGISTERED_AT_AGENCY", "ISSUED", "REJECTED", "CANCELLED", "REVOKED", "UNDER_ACTION",
+            "REVOCATION_UNDER_ACTION"})
     void aRequestThatIsNotInTheQueueAndHasNoHolderCannotBeTaken(RequestStatus status) {
-        assertThatThrownBy(() -> new Review(request(RequestType.ISSUANCE, status), null, "0456").take(ALI, T0))
+        assertThatThrownBy(() -> new Review(request(status), null, "0456").take(ALI, T0))
                 .isInstanceOf(RequestNotReviewableException.class);
     }
 
     @Test
-    void aRevocationRequestIsTakenThroughTheSameFlow() {
-        var review = new Review(request(RequestType.REVOCATION, RequestStatus.PENDING_BRANCH_REVIEW), null, "0456");
+    void aRevocationIsTakenThroughTheSameFlow() {
+        var review = new Review(request(RequestStatus.REVOCATION_PENDING), null, "0456");
 
         Review taken = review.take(ALI, T0);
 
-        assertThat(taken.request().status()).isEqualTo(RequestStatus.UNDER_ACTION);
+        assertThat(taken.request().status()).isEqualTo(RequestStatus.REVOCATION_UNDER_ACTION);
         assertThat(taken.lock().holderId()).isEqualTo(ALI.id());
     }
 
@@ -136,7 +136,7 @@ class ReviewTest {
     @Test
     void eachStepIsAllowedFromItsOwnStatusOnly() {
         assertThatThrownBy(() -> heldBy(ALI, RequestStatus.REVOCATION_PENDING).reject(ALI))
-                .isInstanceOf(RequestNotReviewableException.class);
+                .isInstanceOf(RequestNotReviewableException.class).hasMessageContaining("in action");
         assertThatThrownBy(() -> heldBy(ALI, RequestStatus.REVOCATION_PENDING).issue(ALI))
                 .isInstanceOf(RequestNotReviewableException.class)
                 .hasMessageContaining("REVOCATION_PENDING");
@@ -186,7 +186,7 @@ class ReviewTest {
     }
 
     @Test
-    void anAdminCannotReleaseARequestWaitingForItsRevocation() {
+    void anAdminCannotReleaseARequestNobodyIsWorkingOn() {
         assertThatThrownBy(() -> heldBy(ALI, RequestStatus.REVOCATION_PENDING).forceRelease())
                 .isInstanceOf(RequestNotReviewableException.class);
     }
@@ -203,7 +203,7 @@ class ReviewTest {
     }
 
     @Test
-    void aRequestWaitingForItsRevocationNeverGoesBackOnItsOwnAndNeitherDoesOneNobodyHolds() {
+    void aRequestNotInActionNeverGoesBackOnItsOwnAndNeitherDoesOneNobodyHolds() {
         assertThat(heldBy(ALI, RequestStatus.REVOCATION_PENDING).autoReleased(T0.plus(Duration.ofDays(30)),
                 Duration.ofMinutes(60))).isEmpty();
         assertThat(pending().autoReleased(T0.plus(Duration.ofDays(30)), Duration.ofMinutes(60))).isEmpty();
@@ -211,12 +211,12 @@ class ReviewTest {
 
     @Test
     void releasingARequestThatNobodyIsWorkingOnIsRefused() {
-        assertThatThrownBy(() -> request(RequestType.ISSUANCE, RequestStatus.ISSUED).releasedToBranch())
+        assertThatThrownBy(() -> request(RequestStatus.ISSUED).releasedToBranch())
                 .isInstanceOf(RequestNotReviewableException.class);
-        assertThatThrownBy(() -> request(RequestType.REVOCATION, RequestStatus.PENDING_BRANCH_REVIEW).releasedToBranch())
+        assertThatThrownBy(() -> request(RequestStatus.REVOCATION_PENDING).releasedToBranch())
                 .isInstanceOf(RequestNotReviewableException.class);
-        assertThat(request(RequestType.REVOCATION, RequestStatus.UNDER_ACTION).releasedToBranch().status())
-                .isEqualTo(RequestStatus.PENDING_BRANCH_REVIEW);
+        assertThat(request(RequestStatus.REVOCATION_UNDER_ACTION).releasedToBranch().status())
+                .isEqualTo(RequestStatus.REVOCATION_PENDING);
     }
 
     // ---- the small types ------------------------------------------------------------------------------------

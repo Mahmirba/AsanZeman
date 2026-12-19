@@ -1,34 +1,29 @@
 import { actionTexts, requestAction, statusVariant } from './request-details.model';
 
 describe('requestAction', () => {
-  it('lets the agency withdraw a request until a branch user takes it (D66)', () => {
-    expect(requestAction({ type: 'ISSUANCE', status: 'REGISTERED_AT_AGENCY' })).toBe('cancel');
-    expect(requestAction({ type: 'ISSUANCE', status: 'PENDING_BRANCH_REVIEW' })).toBe('cancel');
+  it('lets the agency withdraw a request until a branch user takes it (D66, D73)', () => {
+    expect(requestAction({ status: 'REGISTERED_AT_AGENCY' })).toBe('cancel');
+    expect(requestAction({ status: 'PENDING_BRANCH_REVIEW' })).toBe('cancel');
   });
 
-  it('asks for a revocation once a branch user works on it or it is issued (D66)', () => {
-    expect(requestAction({ type: 'ISSUANCE', status: 'UNDER_ACTION' })).toBe('revoke');
-    expect(requestAction({ type: 'ISSUANCE', status: 'ISSUED' })).toBe('revoke');
+  it('asks for a revocation only once it is issued (D73)', () => {
+    expect(requestAction({ status: 'ISSUED' })).toBe('revoke');
   });
 
-  it('offers nothing while the branch reviews its revocation (D65)', () => {
-    expect(requestAction({ type: 'ISSUANCE', status: 'REVOCATION_PENDING' })).toBeNull();
+  it('offers nothing while a branch user works on it, or while its revocation is open (D73)', () => {
+    expect(requestAction({ status: 'UNDER_ACTION' })).toBeNull();
+    expect(requestAction({ status: 'REVOCATION_PENDING' })).toBeNull();
+    expect(requestAction({ status: 'REVOCATION_UNDER_ACTION' })).toBeNull();
   });
 
   it('offers nothing for finished requests', () => {
-    for (const status of ['REJECTED', 'CANCELLED', 'REVOKED', 'COMPLETED'] as const) {
-      expect(requestAction({ type: 'ISSUANCE', status })).toBeNull();
+    for (const status of ['REJECTED', 'CANCELLED', 'REVOKED'] as const) {
+      expect(requestAction({ status })).toBeNull();
     }
   });
 
-  it('offers nothing for a revocation request, whatever its status', () => {
-    expect(requestAction({ type: 'REVOCATION', status: 'PENDING_BRANCH_REVIEW' })).toBeNull();
-    expect(requestAction({ type: 'REVOCATION', status: 'ISSUED' })).toBeNull();
-  });
-
-  it('offers nothing when the type or status is unknown', () => {
+  it('offers nothing when the status is unknown', () => {
     expect(requestAction({})).toBeNull();
-    expect(requestAction({ type: 'ISSUANCE' })).toBeNull();
   });
 });
 
@@ -49,10 +44,10 @@ describe('actionTexts', () => {
 describe('statusVariant', () => {
   it('colours done, waiting, working and failed requests', () => {
     expect(statusVariant('ISSUED')).toBe('success');
-    expect(statusVariant('COMPLETED')).toBe('success');
     expect(statusVariant('REJECTED')).toBe('danger');
     expect(statusVariant('UNDER_ACTION')).toBe('info');
     expect(statusVariant('REVOCATION_PENDING')).toBe('info');
+    expect(statusVariant('REVOCATION_UNDER_ACTION')).toBe('info');
     expect(statusVariant('REGISTERED_AT_AGENCY')).toBe('warning');
     expect(statusVariant('PENDING_BRANCH_REVIEW')).toBe('warning');
     expect(statusVariant('CANCELLED')).toBe('neutral');

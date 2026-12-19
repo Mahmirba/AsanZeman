@@ -16,7 +16,6 @@ import com.sb24.asanzeman.request.domain.model.RequestDetails;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.port.in.CustomerRequestsUseCase;
 import com.sb24.asanzeman.shared.model.Rials;
 import com.sb24.asanzeman.shared.web.ProblemDetailExceptionHandler;
@@ -41,7 +40,7 @@ class CustomerRequestControllerTest {
 
     private static final String CUSTOMER = "1000000011";
     private static final RequestSummary SUMMARY = new RequestSummary(UUID.randomUUID(), "012300420509020001",
-            RequestType.ISSUANCE, RequestStatus.REGISTERED_AT_AGENCY, CUSTOMER, "555", "Ali Rezaei", 250_000_000L,
+            RequestStatus.REGISTERED_AT_AGENCY, CUSTOMER, "555", "Ali Rezaei", 250_000_000L,
             "0123", "Valiasr", LocalDate.of(2027, 3, 11), Instant.parse("2026-11-23T08:00:00Z"), "Sky Travel",
             "09121234567");
 

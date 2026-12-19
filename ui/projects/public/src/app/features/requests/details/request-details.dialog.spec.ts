@@ -5,7 +5,7 @@ import { AgencyRequestDetailsApi, RequestDetails } from '../../../api/agency-req
 import { RequestDetailsDialog } from './request-details.dialog';
 
 const issued: RequestDetails = {
-  request: { id: 'r1', trackingCode: '0123', type: 'ISSUANCE', status: 'ISSUED', statusLabel: 'صادر شده', amount: 5000000 },
+  request: { id: 'r1', trackingCode: '0123', status: 'ISSUED', statusLabel: 'صادر شده', amount: 5000000 },
   companions: [{ fullName: 'Sara', nationalCode: '1000000028' }],
 };
 const pending: RequestDetails = { request: { ...issued.request, status: 'PENDING_BRANCH_REVIEW' }, companions: [] };
@@ -120,17 +120,12 @@ describe('RequestDetailsDialog cancel and revoke', () => {
     expect(dialog.texts()).toBeNull();
   });
 
-  it('reports a revocation request and can open it', () => {
-    const cancel = vi.fn().mockReturnValue(of({ requestId: 'rev9', outcome: 'REVOCATION_REQUESTED', status: 'PENDING_BRANCH_REVIEW' }));
+  it('reports a revocation request on the same request (D73)', () => {
+    const cancel = vi.fn().mockReturnValue(of({ requestId: 'r1', outcome: 'REVOCATION_REQUESTED', status: 'REVOCATION_PENDING' }));
     const { dialog } = setup({ details: () => of(issued), cancel });
-    const openOther = vi.fn();
-    dialog.openOther.subscribe(openOther);
     dialog.confirm();
-    expect(dialog.outcome()).toEqual({ requestId: 'rev9', outcome: 'REVOCATION_REQUESTED', status: 'PENDING_BRANCH_REVIEW' });
-    dialog.showRevocation('rev9');
-    dialog.showRevocation(undefined);
-    expect(openOther).toHaveBeenCalledOnce();
-    expect(openOther).toHaveBeenCalledWith('rev9');
+    expect(cancel).toHaveBeenCalledWith('r1');
+    expect(dialog.outcome()).toEqual({ requestId: 'r1', outcome: 'REVOCATION_REQUESTED', status: 'REVOCATION_PENDING' });
   });
 
   it('shows the backend message for a refusal and reloads on a conflict', () => {

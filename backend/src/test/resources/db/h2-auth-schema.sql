@@ -157,9 +157,7 @@ CREATE TABLE azs.rejection_reason (
 CREATE TABLE azs.request (
     id                        VARBINARY(16)  NOT NULL,
     tracking_code             VARCHAR(20)    NOT NULL,
-    request_type              VARCHAR(16)    NOT NULL,
     status                    VARCHAR(32)    NOT NULL,
-    parent_request_id         VARBINARY(16),
     agency_id                 VARBINARY(16)  NOT NULL,
     branch_code               VARCHAR(10)    NOT NULL,
     amount                    NUMBER(16)     NOT NULL,
@@ -190,6 +188,8 @@ CREATE TABLE azs.request (
     submitted_at              TIMESTAMP(6),
     rejected_at               TIMESTAMP(6),
     revoked_at                TIMESTAMP(6),
+    revocation_requested_by   VARCHAR(100),
+    revocation_requested_at   TIMESTAMP(6),
     last_inquiry              VARCHAR(10),
     version                   NUMBER(10)     DEFAULT 0 NOT NULL,
     created_at                TIMESTAMP(6)   DEFAULT CURRENT_TIMESTAMP NOT NULL,

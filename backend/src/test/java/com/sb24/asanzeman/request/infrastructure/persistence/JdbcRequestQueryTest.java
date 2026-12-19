@@ -11,7 +11,6 @@ import com.sb24.asanzeman.request.domain.model.RequestMilestones;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
 import com.sb24.asanzeman.shared.model.JalaliDate;
 import com.sb24.asanzeman.shared.persistence.DbTime;
@@ -58,7 +57,7 @@ class JdbcRequestQueryTest {
         Request base = RequestRepositoryFixtures.request(agencyId, TrackingCode.of("0123", "0042",
                 JalaliDate.of(1405, 8, 30), counter), companions, at);
         var c = base.customer();
-        Request r = new Request(base.id(), base.trackingCode(), base.type(), base.status(), agencyId,
+        Request r = new Request(base.id(), base.trackingCode(), base.status(), agencyId,
                 base.branchCode(), base.amount(), base.dueDate(),
                 new CustomerSnapshot(cif, customerCode, null, null, name,
                         c.fatherName(), c.birthDate(), c.mobile(), null, null, null, "ACTUAL", null),
@@ -68,12 +67,12 @@ class JdbcRequestQueryTest {
     }
 
     private RequestSearchCriteria criteria() {
-        return new RequestSearchCriteria(agency, null, null, null, null, null, null, null);
+        return new RequestSearchCriteria(agency, null, null, null, null, null, null);
     }
 
-    private static RequestSearchCriteria with(RequestSearchCriteria c, String code, String cif, Set<RequestType> types,
-            String tracking, String name, Instant from, Instant to) {
-        return new RequestSearchCriteria(c.agencyId(), code, cif, types, tracking, name, from, to);
+    private static RequestSearchCriteria with(RequestSearchCriteria c, String code, String cif, String tracking,
+            String name, Instant from, Instant to) {
+        return new RequestSearchCriteria(c.agencyId(), code, cif, tracking, name, from, to);
     }
 
     @Test
@@ -96,7 +95,7 @@ class JdbcRequestQueryTest {
                 .param("id", RawUuid.toBytes(issued.id()), Types.VARBINARY).update();
         RequestSearchCriteria all = criteria();
 
-        var page = query.search(new RequestSearchCriteria(agency, null, null, null, null, null, null, null,
+        var page = query.search(new RequestSearchCriteria(agency, null, null, null, null, null, null,
                 Set.of(RequestStatus.ISSUED)), 0, 20);
 
         assertThat(page.total()).isEqualTo(1);
@@ -112,7 +111,6 @@ class JdbcRequestQueryTest {
 
         assertThat(row.id()).isEqualTo(saved.id());
         assertThat(row.trackingCode()).isEqualTo(saved.trackingCode().value());
-        assertThat(row.type()).isEqualTo(RequestType.ISSUANCE);
         assertThat(row.status()).isEqualTo(saved.status());
         assertThat(row.customerCode()).isEqualTo("1000000011");
         assertThat(row.customerCif()).isEqualTo("555");
@@ -136,17 +134,20 @@ class JdbcRequestQueryTest {
                 .update();
         jdbc.sql("""
                 UPDATE azs.request SET submitted_at = :s, rejected_at = :r, issued_at = :i, revoked_at = :v,
+                       revocation_requested_at = :q,
                        rejection_reason_id = :reason, rejection_comment = 'needs a stamp', last_inquiry = 'PASSED'
                  WHERE id = :id""")
                 .param("s", DbTime.toDb(T0.plusSeconds(1))).param("r", DbTime.toDb(T0.plusSeconds(2)))
                 .param("i", DbTime.toDb(T0.plusSeconds(3))).param("v", DbTime.toDb(T0.plusSeconds(4)))
+                .param("q", DbTime.toDb(T0.plusSeconds(5)))
                 .param("reason", RawUuid.toBytes(reason), Types.VARBINARY)
                 .param("id", RawUuid.toBytes(saved.id()), Types.VARBINARY).update();
 
         RequestSummary row = query.search(criteria(), 0, 20).items().get(0);
 
         assertThat(row.milestones()).isEqualTo(new RequestMilestones(T0.plusSeconds(1), T0.plusSeconds(2),
-                T0.plusSeconds(3), T0.plusSeconds(4), "Incomplete", "needs a stamp", LastInquiry.PASSED));
+                T0.plusSeconds(3), T0.plusSeconds(4), T0.plusSeconds(5), "Incomplete", "needs a stamp",
+                LastInquiry.PASSED));
     }
 
     @Test
@@ -178,9 +179,9 @@ class JdbcRequestQueryTest {
         save(agency, 1, "1000000011", "555", "Ali", T0, List.of());
         save(agency, 2, "1000000028", "556", "Sara", T0.plusSeconds(1), List.of());
 
-        assertThat(query.search(with(criteria(), "1000000028", null, null, null, null, null, null), 0, 20).items())
+        assertThat(query.search(with(criteria(), "1000000028", null, null, null, null, null), 0, 20).items())
                 .extracting(RequestSummary::customerCode).containsExactly("1000000028");
-        assertThat(query.search(with(criteria(), null, "555", null, null, null, null, null), 0, 20).items())
+        assertThat(query.search(with(criteria(), null, "555", null, null, null, null), 0, 20).items())
                 .extracting(RequestSummary::customerCif).containsExactly("555");
     }
 
@@ -189,7 +190,7 @@ class JdbcRequestQueryTest {
         Request one = save(agency, 1, "1000000011", "555", "Ali", T0, List.of());
         save(agency, 2, "1000000011", "555", "Ali", T0.plusSeconds(1), List.of());
 
-        var found = query.search(with(criteria(), null, null, null, one.trackingCode().value(), null, null, null), 0,
+        var found = query.search(with(criteria(), null, null, one.trackingCode().value(), null, null, null), 0,
                 20);
 
         assertThat(found.items()).extracting(RequestSummary::id).containsExactly(one.id());
@@ -200,26 +201,12 @@ class JdbcRequestQueryTest {
         save(agency, 1, "1000000011", "555", "Ali Rezaei", T0, List.of());
         save(agency, 2, "1000000028", "556", "Sara 50% Karimi", T0.plusSeconds(1), List.of());
 
-        assertThat(query.search(with(criteria(), null, null, null, null, "Rez", null, null), 0, 20).items())
+        assertThat(query.search(with(criteria(), null, null, null, "Rez", null, null), 0, 20).items())
                 .extracting(RequestSummary::customerName).containsExactly("Ali Rezaei");
-        assertThat(query.search(with(criteria(), null, null, null, null, "50%", null, null), 0, 20).items())
+        assertThat(query.search(with(criteria(), null, null, null, "50%", null, null), 0, 20).items())
                 .extracting(RequestSummary::customerName).containsExactly("Sara 50% Karimi");
-        assertThat(query.search(with(criteria(), null, null, null, null, "%", null, null), 0, 20).total()).isEqualTo(1);
-        assertThat(query.search(with(criteria(), null, null, null, null, "_", null, null), 0, 20).total()).isZero();
-    }
-
-    @Test
-    void filtersByTypeAndAnEmptySetMeansBoth() {
-        save(agency, 1, "1000000011", "555", "Ali", T0, List.of());
-
-        assertThat(query.search(with(criteria(), null, null, Set.of(RequestType.ISSUANCE), null, null, null, null), 0,
-                20).total()).isEqualTo(1);
-        assertThat(query.search(with(criteria(), null, null, Set.of(RequestType.REVOCATION), null, null, null, null),
-                0, 20).total()).isZero();
-        assertThat(query.search(with(criteria(), null, null, Set.of(RequestType.ISSUANCE, RequestType.REVOCATION),
-                null, null, null, null), 0, 20).total()).isEqualTo(1);
-        assertThat(query.search(with(criteria(), null, null, Set.of(), null, null, null, null), 0, 20).total())
-                .isEqualTo(1);
+        assertThat(query.search(with(criteria(), null, null, null, "%", null, null), 0, 20).total()).isEqualTo(1);
+        assertThat(query.search(with(criteria(), null, null, null, "_", null, null), 0, 20).total()).isZero();
     }
 
     @Test
@@ -227,18 +214,18 @@ class JdbcRequestQueryTest {
         save(agency, 1, "1000000011", "555", "Ali", T0, List.of());
         save(agency, 2, "1000000011", "555", "Ali", T0.plusSeconds(100), List.of());
 
-        assertThat(query.search(with(criteria(), null, null, null, null, null, T0, T0.plusSeconds(100)), 0, 20)
+        assertThat(query.search(with(criteria(), null, null, null, null, T0, T0.plusSeconds(100)), 0, 20)
                 .items()).extracting(RequestSummary::registeredAt).containsExactly(T0);
-        assertThat(query.search(with(criteria(), null, null, null, null, null, T0.plusSeconds(1), null), 0, 20)
+        assertThat(query.search(with(criteria(), null, null, null, null, T0.plusSeconds(1), null), 0, 20)
                 .total()).isEqualTo(1);
-        assertThat(query.search(with(criteria(), null, null, null, null, null, null, T0), 0, 20).total()).isZero();
+        assertThat(query.search(with(criteria(), null, null, null, null, null, T0), 0, 20).total()).isZero();
     }
 
     @Test
     void blankFiltersAreIgnored() {
         save(agency, 1, "1000000011", "555", "Ali", T0, List.of());
 
-        assertThat(query.search(with(criteria(), " ", " ", null, " ", " ", null, null), 0, 20).total()).isEqualTo(1);
+        assertThat(query.search(with(criteria(), " ", " ", " ", " ", null, null), 0, 20).total()).isEqualTo(1);
     }
 
     @Test

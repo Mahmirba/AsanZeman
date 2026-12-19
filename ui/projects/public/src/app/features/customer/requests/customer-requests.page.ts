@@ -15,7 +15,6 @@ import { CustomerDialogMode, CustomerRequestDialog } from './customer-request.di
 
 export const customerColumns: readonly MyGridColumn<RequestSummary>[] = [
   { id: 'trackingCode', header: 'کد رهگیری', value: (row) => row.trackingCode ?? '', width: '13rem' },
-  { id: 'type', header: 'نوع', value: (row) => row.typeLabel ?? '', width: '10rem' },
   { id: 'status', header: 'وضعیت', value: (row) => row.statusLabel ?? '', width: '11rem' },
   { id: 'amount', header: 'مبلغ (ریال)', value: (row) => formatRials(row.amount), align: 'end', width: '11rem' },
   { id: 'branch', header: 'نام و کد شعبه', value: (row) => (row.branchName ? `${row.branchName} (${row.branchCode ?? ''})` : (row.branchCode ?? '')), width: '11rem' },
@@ -71,7 +70,7 @@ export function filterRows(rows: readonly RequestSummary[], f: CustomerFilters):
 
 /** «ادامه عملیات» only while the request waits for the customer (UC-AZS-9, step 2 note). */
 export function canContinue(row: RequestSummary): boolean {
-  return row.type === 'ISSUANCE' && row.status === 'REGISTERED_AT_AGENCY';
+  return row.status === 'REGISTERED_AT_AGENCY';
 }
 
 /**

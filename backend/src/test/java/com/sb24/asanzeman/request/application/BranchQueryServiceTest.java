@@ -25,7 +25,6 @@ import com.sb24.asanzeman.request.domain.model.RejectionReason;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.TakenInquiry;
 import com.sb24.asanzeman.request.domain.port.out.BranchQueryPort;
 import com.sb24.asanzeman.request.domain.port.out.CollateralRepositoryPort;
@@ -68,8 +67,7 @@ class BranchQueryServiceTest {
     private BranchQueryService service;
 
     private static BranchRequestRow row(String branch, String handling) {
-        return new BranchRequestRow(new RequestSummary(UUID.randomUUID(), "1", RequestType.ISSUANCE,
-                RequestStatus.PENDING_BRANCH_REVIEW, "1000000011", "555", "Ali", 1000, branch, "Valiasr",
+        return new BranchRequestRow(new RequestSummary(UUID.randomUUID(), "1", RequestStatus.PENDING_BRANCH_REVIEW, "1000000011", "555", "Ali", 1000, branch, "Valiasr",
                 LocalDate.of(2027, 1, 20), Instant.now(), "Sky", "0912"), null, null, handling, null, null, null);
     }
 

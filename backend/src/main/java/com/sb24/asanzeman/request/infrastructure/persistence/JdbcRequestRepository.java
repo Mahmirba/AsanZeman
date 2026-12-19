@@ -6,7 +6,6 @@ import com.sb24.asanzeman.request.domain.model.LastInquiry;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestBusyException;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.TrackingCode;
 import com.sb24.asanzeman.request.domain.port.out.RequestRepositoryPort;
 import com.sb24.asanzeman.shared.model.Rials;
@@ -30,12 +29,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class JdbcRequestRepository implements RequestRepositoryPort {
 
     static final String INSERT = """
-            INSERT INTO azs.request (id, tracking_code, request_type, status, parent_request_id, agency_id,
+            INSERT INTO azs.request (id, tracking_code, status, agency_id,
                 branch_code, amount, due_date, customer_cif, customer_code, customer_first_name, customer_last_name,
                 customer_full_name, customer_father_name, customer_birth_date, customer_mobile, customer_ssn,
                 customer_cert_serial, customer_cert_series, customer_personality, customer_gender, registered_by,
                 registered_at, created_by)
-            VALUES (:id, :tracking, :type, :status, NULL, :agency, :branch, :amount, :due, :cif, :code, :first, :last,
+            VALUES (:id, :tracking, :status, :agency, :branch, :amount, :due, :cif, :code, :first, :last,
                 :full, :father, :birth, :mobile, :ssn, :serial, :series, :personality, :gender, :by, :at, :by)
             """;
     static final String INSERT_COMPANION = """
@@ -44,7 +43,7 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
             VALUES (:id, :request, :order, :name, :code, :birth, :passport)
             """;
     static final String SELECT = """
-            SELECT id, tracking_code, request_type, status, agency_id, branch_code, amount, due_date, customer_cif,
+            SELECT id, tracking_code, status, agency_id, branch_code, amount, due_date, customer_cif,
                    customer_code, customer_first_name, customer_last_name, customer_full_name, customer_father_name,
                    customer_birth_date, customer_mobile, customer_ssn, customer_cert_serial, customer_cert_series,
                    customer_personality, customer_gender, registered_by, registered_at
@@ -68,7 +67,6 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
         jdbc.sql(INSERT)
                 .param("id", RawUuid.toBytes(r.id()), Types.VARBINARY)
                 .param("tracking", r.trackingCode().value(), Types.VARCHAR)
-                .param("type", r.type().name(), Types.VARCHAR)
                 .param("status", r.status().name(), Types.VARCHAR)
                 .param("agency", RawUuid.toBytes(r.agencyId()), Types.VARBINARY)
                 .param("branch", r.branchCode(), Types.VARCHAR)
@@ -105,7 +103,6 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
         return jdbc.sql(SELECT).param("id", RawUuid.toBytes(id), Types.VARBINARY)
                 .query((rs, row) -> new Request(RawUuid.fromBytes(rs.getBytes("id")),
                         new TrackingCode(rs.getString("tracking_code")),
-                        RequestType.valueOf(rs.getString("request_type")),
                         RequestStatus.valueOf(rs.getString("status")),
                         RawUuid.fromBytes(rs.getBytes("agency_id")), rs.getString("branch_code"),
                         Rials.of(rs.getLong("amount")), rs.getObject("due_date", LocalDate.class),
@@ -123,8 +120,8 @@ public class JdbcRequestRepository implements RequestRepositoryPort {
 
     @Override
     public List<UUID> incompleteSince(Instant before) {
-        return jdbc.sql("SELECT id FROM azs.request WHERE request_type = 'ISSUANCE' "
-                + "AND status = 'REGISTERED_AT_AGENCY' AND registered_at <= :before ORDER BY registered_at")
+        return jdbc.sql("SELECT id FROM azs.request "
+                + "WHERE status = 'REGISTERED_AT_AGENCY' AND registered_at <= :before ORDER BY registered_at")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP)
                 .query((rs, row) -> RawUuid.fromBytes(rs.getBytes("id"))).list();
     }

@@ -5,7 +5,7 @@ import { CustomerRequestDetails, CustomerRequestsApi, InquiryRun } from '../../.
 import { CustomerRequestDialog, POLL_MILLISECONDS, termsParagraphs } from './customer-request.dialog';
 
 const details = (status: string): CustomerRequestDetails => ({
-  request: { id: 'r1', trackingCode: '0123', type: 'ISSUANCE', status: status as never, statusLabel: 'x', typeLabel: 'صدور', amount: 1000 },
+  request: { id: 'r1', trackingCode: '0123', status: status as never, statusLabel: 'x', amount: 1000 },
   companions: [],
   collateral: [],
 });

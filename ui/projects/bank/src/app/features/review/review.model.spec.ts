@@ -5,23 +5,20 @@ import { actionLabel, availableActions, guaranteeNumberError, heldByMe, heldByOt
 const ali: BankUser = { id: 'u-1', name: 'ali', role: 'branch', branchCode: '0123' };
 const admin: BankUser = { id: 'u-9', name: 'boss', role: 'admin', branchCode: '0001' };
 
-function row(status: string, extra: Partial<BranchRequest> = {}, type = 'ISSUANCE'): BranchRequest {
-  return { canAct: true, request: { status, type } as BranchRequest['request'], ...extra };
+function row(status: string, extra: Partial<BranchRequest> = {}): BranchRequest {
+  return { canAct: true, request: { status } as BranchRequest['request'], ...extra };
 }
 
 describe('review rules', () => {
-  it('offers «اقدام» on a waiting request of the branch', () => {
+  it('offers «اقدام» on a waiting request or revocation of the branch', () => {
     expect(availableActions(row('PENDING_BRANCH_REVIEW'), ali)).toEqual(['take']);
+    expect(availableActions(row('REVOCATION_PENDING'), ali)).toEqual(['take']);
     expect(availableActions(row('PENDING_BRANCH_REVIEW', { canAct: false }), ali)).toEqual([]);
   });
 
-  it('lets the holder issue an issuance, or complete a revocation, reject it or give it back, in action (D66)', () => {
+  it('lets the holder issue, or complete the revocation, reject it or give it back, in action (D66, D73)', () => {
     expect(availableActions(row('UNDER_ACTION', { lockedBy: 'ali' }), ali)).toEqual(['issue', 'reject', 'abandon']);
-    expect(availableActions(row('UNDER_ACTION', { lockedBy: 'ali' }, 'REVOCATION'), ali)).toEqual(['completeRevocation', 'reject', 'abandon']);
-  });
-
-  it('offers nothing on a request waiting for its revocation, even to its holder', () => {
-    expect(availableActions(row('REVOCATION_PENDING', { lockedBy: 'ali' }), ali)).toEqual([]);
+    expect(availableActions(row('REVOCATION_UNDER_ACTION', { lockedBy: 'ali' }), ali)).toEqual(['completeRevocation', 'reject', 'abandon']);
   });
 
   it('makes a request someone else holds read-only, except that an admin may free it', () => {
@@ -42,9 +39,9 @@ describe('review rules', () => {
     expect(actionLabel('abandon', row('UNDER_ACTION'))).toBe('لغو اقدام');
   });
 
-  it('names the rejection after the kind of request, as the SRS does', () => {
+  it('names the rejection after the stage of the request, as the SRS does', () => {
     const issuance = row('UNDER_ACTION');
-    const revocation = { ...issuance, request: { ...issuance.request, type: 'REVOCATION' as const } };
+    const revocation = row('REVOCATION_UNDER_ACTION');
     expect(actionLabel('reject', issuance)).toBe('رد درخواست صدور');
     expect(actionLabel('reject', revocation)).toBe('رد درخواست ابطال');
     expect(actionLabel('take', issuance)).toBe('اقدام');
@@ -60,10 +57,10 @@ describe('review rules', () => {
 
   it('colours the statuses', () => {
     expect(statusVariant('ISSUED')).toBe('success');
-    expect(statusVariant('COMPLETED')).toBe('success');
     expect(statusVariant('REJECTED')).toBe('danger');
     expect(statusVariant('UNDER_ACTION')).toBe('info');
     expect(statusVariant('REVOCATION_PENDING')).toBe('info');
+    expect(statusVariant('REVOCATION_UNDER_ACTION')).toBe('info');
     expect(statusVariant('PENDING_BRANCH_REVIEW')).toBe('warning');
     expect(statusVariant('REVOKED')).toBe('neutral');
     expect(statusVariant(undefined)).toBe('neutral');

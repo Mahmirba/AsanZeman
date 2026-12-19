@@ -168,6 +168,9 @@ await shot('b2-inbox');
 
 // --- issue: take («در حال اقدام» at once, D66), then the Farangin number
 check('the inbox finds the request by tracking code', (await openRequest(toIssue)) === 1);
+// the review steps are an accordion: only «مشخصات درخواست» starts open
+await page.evaluate(() => document.querySelectorAll('app-review-dialog [aria-expanded="false"]').forEach((b) => b.click()));
+await sleep(600);
 const facts = await dialogText();
 check('the dialog shows the customer, the companions and the collateral', facts.includes(toIssue.code) && facts.includes('همراهان') && facts.includes('D-100'));
 check('a pending request offers only «اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['اقدام']), JSON.stringify(await actionButtons()));
@@ -260,18 +263,20 @@ const report = await exported;
 check('the report is requested and answered 200 as text/csv', !!report && report.status() === 200 && (report.headers()['content-type'] ?? '').includes('text/csv'),
   report ? `${report.status()} ${report.headers()['content-type']}` : 'no response');
 
-// --- revocation (UC-AZS-12): the agency asks to revoke the request in action; it joins the revocation queue
+// --- revocation (UC-AZS-12, D73): the agency asks to revoke the issued request; the same request joins the revocation queue
 const revoked = await api(`/agency/requests/${toIssue.id}/cancel`, { token: agency, method: 'POST' });
-check('the agency asks for the revocation of the request in action', revoked.status === 200 && revoked.body.outcome === 'REVOCATION_REQUESTED', JSON.stringify(revoked.body));
-const revocation = (await api(`/agency/requests/${revoked.body.requestId}`, { token: agency })).body.request ?? {};
+check('the agency asks for the revocation of the issued request', revoked.status === 200 && revoked.body.outcome === 'REVOCATION_REQUESTED'
+  && revoked.body.requestId === toIssue.id && revoked.body.status === 'REVOCATION_PENDING', JSON.stringify(revoked.body));
+const revocation = (await api(`/agency/requests/${toIssue.id}`, { token: agency })).body.request ?? {};
+check('the revocation keeps the tracking code', revocation.trackingCode === toIssue.trackingCode, revocation.trackingCode);
 await page.goto(BASE + '/requests/revocation', { waitUntil: 'networkidle0' });
 await sleep(1200);
 check('the revocation queue has its own title', (await text()).includes('بررسی درخواست ابطال ضمانت‌نامه'));
-check('the revocation queue finds the new revocation', (await openRequest({ trackingCode: revocation.trackingCode ?? '?' })) === 1);
+check('the revocation queue finds the request', (await openRequest({ trackingCode: revocation.trackingCode ?? '?' })) === 1);
 await shot('b7c-revocation');
 check('a waiting revocation offers «اقدام»', JSON.stringify(await actionButtons()) === JSON.stringify(['اقدام']), JSON.stringify(await actionButtons()));
 check('takes the revocation after a confirmation', await actAndConfirm('اقدام'));
-await waitForDone('در حال اقدام');
+await waitForDone('در حال اقدام ابطال');
 check('in action it offers «تایید ابطال در فرانگین», «رد درخواست ابطال» and «لغو اقدام»',
   JSON.stringify(await actionButtons()) === JSON.stringify(['تایید ابطال در فرانگین', 'رد درخواست ابطال', 'لغو اقدام']), JSON.stringify(await actionButtons()));
 await closeDialog();

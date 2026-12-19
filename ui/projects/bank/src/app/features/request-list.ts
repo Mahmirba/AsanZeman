@@ -8,7 +8,7 @@ import { BranchFilters, BranchRequest, BranchRequestsApi, branchFilterError, emp
 
 /**
  * What the queues and the report share: the filter form (a draft, applied on «جستجو»), the grid's data source, the
- * review dialog, and the CSV export. {@link fixed} holds what the page always sends, such as the queue's request type.
+ * review dialog, and the CSV export. {@link fixed} holds what the page always sends, such as the queue's statuses.
  */
 export abstract class RequestList {
   protected readonly api = inject(BranchRequestsApi);

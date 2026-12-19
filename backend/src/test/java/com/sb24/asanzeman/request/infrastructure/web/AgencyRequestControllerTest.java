@@ -23,7 +23,6 @@ import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.RequestSearchCriteria;
 import com.sb24.asanzeman.request.domain.model.RequestStatus;
 import com.sb24.asanzeman.request.domain.model.RequestSummary;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.RevocationNotAvailableException;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestCommand;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestResult;
@@ -235,7 +234,7 @@ class AgencyRequestControllerTest {
 
     private static final RequestSummary ROW =
             new RequestSummary(UUID.randomUUID(), "012300420508300001",
-                    RequestType.ISSUANCE, RequestStatus.REGISTERED_AT_AGENCY,
+                    RequestStatus.REGISTERED_AT_AGENCY,
                     "1000000011", "555", "Ali Rezaei", 250_000_000L, "0123", "Valiasr", LocalDate.of(2027, 1, 21),
                     Instant.parse("2026-11-21T10:00:00Z"), "Sky Travel", "09121234567");
 
@@ -250,7 +249,7 @@ class AgencyRequestControllerTest {
         when(search.search(any(), ArgumentMatchers.eq(2), ArgumentMatchers.eq(10)))
                 .thenReturn(new PageResult<>(List.of(ROW), 21, 2, 10));
 
-        mvc.perform(getRequests("").param("page", "2").param("size", "10").param("type", "ISSUANCE")
+        mvc.perform(getRequests("").param("page", "2").param("size", "10")
                         .param("name", "Rez").param("nationalCode", NATIONAL_CODE)
                         .param("registeredFrom", "1405/08/01").param("registeredTo", "1405/08/30")
                         .param("status", "ISSUED"))
@@ -260,7 +259,6 @@ class AgencyRequestControllerTest {
                 .andExpect(jsonPath("$.items[0].trackingCode").value("012300420508300001"))
                 .andExpect(jsonPath("$.items[0].status").value("REGISTERED_AT_AGENCY"))
                 .andExpect(jsonPath("$.items[0].statusLabel").value("ثبت درخواست در پنل آژانس"))
-                .andExpect(jsonPath("$.items[0].typeLabel").value("صدور ضمانت‌نامه"))
                 .andExpect(jsonPath("$.items[0].dueDate").value("1405/11/01"))
                 .andExpect(jsonPath("$.items[0].registeredAtJalali").value("1405/08/30 13:30:00"))
                 .andExpect(jsonPath("$.items[0].branchName").value("Valiasr"));
@@ -282,7 +280,6 @@ class AgencyRequestControllerTest {
     void aBadFilterIs400() throws Exception {
         mvc.perform(getRequests("").param("registeredFrom", "2026-11-21")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("request.invalid-data"));
-        mvc.perform(getRequests("").param("type", "NOPE")).andExpect(status().isBadRequest());
         mvc.perform(getRequests("").param("status", "NOPE")).andExpect(status().isBadRequest());
         mvc.perform(getRequests("").param("nationalCode", "1234567890")).andExpect(status().isBadRequest());
         mvc.perform(getRequests("").param("registeredFrom", "1405/08/30").param("registeredTo", "1405/08/01"))
@@ -390,7 +387,7 @@ class AgencyRequestControllerTest {
                 .cancel(any());
         mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.revocation-not-available"))
-                .andExpect(jsonPath("$.detail").value("شعبه روی این درخواست اقدام کرده است؛ برای آن فقط درخواست ابطال ثبت می‌شود."));
+                .andExpect(jsonPath("$.detail").value("شعبه در حال اقدام روی این درخواست است؛ تا پایان کار شعبه امکان ثبت درخواست انصراف یا ابطال نیست."));
 
         doThrow(new RequestBusyException()).when(cancel).cancel(any());
         mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())

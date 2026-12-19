@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { DatePickerComponent, FormFieldComponent, InputComponent, MultiselectComponent, SelectComponent, type SelectOption } from '@sbui/forms';
+import { DatePickerComponent, FormFieldComponent, InputComponent, MultiselectComponent } from '@sbui/forms';
 import { PageHeaderComponent, type BreadcrumbItem } from '@sbui/layout';
 import { MyGridComponent } from '@sbui/patterns';
 import type { MyGridColumn, MyGridCsvExportSettings, MyGridDataSource, MyGridLabels, MyGridRowAction } from '@sbui/patterns';
@@ -24,7 +24,6 @@ import { RequestDetailsDialog } from './details/request-details.dialog';
 
 export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
   { id: 'trackingCode', header: 'کد رهگیری', value: (row) => row.trackingCode ?? '', width: '13rem' },
-  { id: 'type', header: 'نوع', value: (row) => row.typeLabel ?? '', width: '9rem' },
   { id: 'status', header: 'وضعیت', value: (row) => row.statusLabel ?? '', width: '11rem' },
   { id: 'customerName', header: 'نام مشتری', value: (row) => row.customerName ?? '' },
   { id: 'customerCode', header: 'کد ملی', value: (row) => row.customerCode ?? '', width: '9rem' },
@@ -47,11 +46,6 @@ export const requestColumns: readonly MyGridColumn<RequestSummary>[] = [
   { id: 'revokedAt', header: 'زمان ابطال', value: (row) => row.revokedAtJalali ?? '', width: '11rem' },
   { id: 'lastInquiry', header: 'آخرین وضعیت استعلام', value: (row) => row.lastInquiryLabel ?? '', width: '11rem' },
   { id: 'mobile', header: 'موبایل مشتری', value: (row) => row.customerMobile ?? '', width: '9rem' },
-];
-
-export const typeOptions: readonly SelectOption<string>[] = [
-  { label: 'صدور', value: 'ISSUANCE' },
-  { label: 'ابطال', value: 'REVOCATION' },
 ];
 
 export const breadcrumbs: readonly BreadcrumbItem[] = [{ label: 'پنل آژانس' }, { label: 'پیگیری درخواست‌ها' }];
@@ -100,7 +94,6 @@ export const gridLabels: Partial<MyGridLabels> = {
     FormFieldComponent,
     InputComponent,
     MultiselectComponent,
-    SelectComponent,
     DatePickerComponent,
     RequestDetailsDialog,
   ],
@@ -115,7 +108,6 @@ export class RequestsPage {
 
   readonly columns = requestColumns;
   readonly labels = gridLabels;
-  readonly typeOptions = typeOptions;
   /** The status search (D70): any of the nine statuses; none picked means all. */
   readonly statusOptions = statusOptions(allStatuses);
   readonly breadcrumbs = breadcrumbs;
@@ -183,10 +175,6 @@ export class RequestsPage {
   }
 
   /** The details dialog switches to another request (a new revocation). */
-  showRequest(id: string): void {
-    this.detailsId.set(id);
-  }
-
   /** A request was cancelled or revoked in its details: show the current state in the list. */
   registered(): void {
     this.grid()?.reload();

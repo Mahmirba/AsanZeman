@@ -13,7 +13,7 @@ function details(status: string, lockedBy?: string, canAct = true): BranchReques
     request: {
       canAct,
       lockedBy,
-      request: { id: 'r1', trackingCode: 'T-1', status, statusLabel: status, type: 'ISSUANCE', typeLabel: 'صدور', amount: 50_000_000 } as never,
+      request: { id: 'r1', trackingCode: 'T-1', status, statusLabel: status, amount: 50_000_000 } as never,
     },
     companions: [{ fullName: 'Sara', nationalCode: '1000000028', birthDate: '1370/01/01', passportNumber: 'P1' }],
     collateral: [{ depositNumber: 'D-100', kind: 'CASH', allocated: 10_000_000, collateral: 10_000_000 }],

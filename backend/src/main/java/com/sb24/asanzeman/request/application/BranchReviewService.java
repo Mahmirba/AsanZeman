@@ -5,7 +5,6 @@ import com.sb24.asanzeman.request.domain.model.InvalidRequestDataException;
 import com.sb24.asanzeman.request.domain.model.Request;
 import com.sb24.asanzeman.request.domain.model.RequestBusyException;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
-import com.sb24.asanzeman.request.domain.model.RequestType;
 import com.sb24.asanzeman.request.domain.model.Review;
 import com.sb24.asanzeman.request.domain.port.in.BranchCommand;
 import com.sb24.asanzeman.request.domain.port.in.BranchReviewUseCase;
@@ -28,9 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
  * audited, and the transaction ends, so the row lock is gone and only the ownership columns remain. Two users taking the
  * same request at the same instant cannot both win: one gets the row, the other a 409.
  *
- * <p>Issuance and revocation requests go through the same steps. A rejection takes its reason from the list for that kind;
- * completing a revocation also revokes the issuance request it belongs to, in the same transaction. The customer's SMS
- * goes into the outbox in the same transaction, so it is sent only if the change commits.
+ * <p>A request and its revocation stage (D73) go through the same steps on the same row. A rejection takes its reason
+ * from the list for that stage: rejecting the request ends it, rejecting its revocation issues it again. The SMS goes
+ * into the outbox in the same transaction, so it is sent only if the change commits.
  */
 @Service
 @Transactional
@@ -68,7 +67,7 @@ public class BranchReviewService implements BranchReviewUseCase {
                     + " characters");
         }
         Review before = load(command);
-        boolean revocation = before.request().type() == RequestType.REVOCATION;
+        boolean revocation = before.request().inRevocation();
         // the reason comes from the list of this kind of request; if it is wrong the transaction ends with nothing saved
         if (reasonId == null || !reviews.reasonExists(reasonId, revocation ? "REVOCATION" : "ISSUANCE")) {
             throw new InvalidRequestDataException("the rejection reason is not one of the active reasons");
@@ -78,25 +77,11 @@ public class BranchReviewService implements BranchReviewUseCase {
         reviews.recordRejection(command.requestId(), reasonId, text);
         Request request = applied.after().request();
         if (revocation) {
-            reissue(command, before.parentId());
-            sms.revocationRejected(request, before.parentId());
+            sms.revocationRejected(request);
         } else {
             sms.issuanceRejected(request);
         }
         return applied.result();
-    }
-
-    /** A rejected revocation puts its issuance request back where it was (D65, D66), in the same transaction. */
-    private void reissue(BranchCommand command, UUID issuanceId) {
-        if (issuanceId == null) {
-            throw new RequestNotFoundException(); // a revocation always belongs to an issuance request
-        }
-        Review issuance = reviews.findForUpdate(issuanceId).orElseThrow(RequestNotFoundException::new);
-        Instant now = clock.instant();
-        Review back = issuance.revocationRejected(now);
-        reviews.save(issuanceId, back.request().status(), back.lock(), now);
-        record(command, issuanceId, "REVOCATION_REJECTED", issuance.request().status().name(),
-                back.request().status().name(), "by revocation " + command.requestId());
     }
 
     @Override
@@ -112,18 +97,7 @@ public class BranchReviewService implements BranchReviewUseCase {
     public ReviewResult completeRevocation(BranchCommand command) {
         Applied applied = apply(command, "COMPLETE_REVOCATION",
                 (review, now) -> review.completeRevocation(command.user()), null);
-        UUID issuanceId = applied.before().parentId();
-        if (issuanceId == null) {
-            throw new RequestNotFoundException(); // a revocation always belongs to an issuance request
-        }
-        // the issuance request, waiting for this revocation (D65), is revoked in the same transaction (4.2)
-        Review issuance = reviews.findForUpdate(issuanceId).orElseThrow(RequestNotFoundException::new);
-        Review revoked = issuance.revoked();
-        Instant now = clock.instant();
-        reviews.save(issuanceId, revoked.request().status(), null, now);
-        record(command, issuanceId, "REVOKED", issuance.request().status().name(), revoked.request().status().name(),
-                "by revocation " + command.requestId());
-        sms.revoked(revoked.request(), applied.after().request());
+        sms.revoked(applied.after().request());
         return applied.result();
     }
 

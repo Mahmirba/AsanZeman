@@ -53,11 +53,11 @@ describe('RequestsPage', () => {
   it('filters by any of the nine statuses (D70)', () => {
     const page = setup({});
     expect(page.statusOptions.map((o) => o.value)).toEqual([
-      'REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW', 'UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REJECTED', 'CANCELLED', 'REVOKED', 'COMPLETED',
+      'REGISTERED_AT_AGENCY', 'PENDING_BRANCH_REVIEW', 'UNDER_ACTION', 'ISSUED', 'REVOCATION_PENDING', 'REVOCATION_UNDER_ACTION', 'REJECTED', 'CANCELLED', 'REVOKED',
     ]);
-    page.setStatuses(['ISSUED', 'COMPLETED']);
+    page.setStatuses(['ISSUED', 'REVOKED']);
     page.apply();
-    expect(page.applied().status).toEqual(['ISSUED', 'COMPLETED']);
+    expect(page.applied().status).toEqual(['ISSUED', 'REVOKED']);
     page.setStatuses(null);
     expect(page.draft().status).toEqual([]);
   });
@@ -65,11 +65,11 @@ describe('RequestsPage', () => {
   it('stores a changed filter field, and an empty value as blank', () => {
     const page = setup({});
     page.setFilter('name', 'علی');
-    page.setFilter('type', 'REVOCATION');
-    expect(page.draft()).toMatchObject({ name: 'علی', type: 'REVOCATION' });
-    page.setFilter('type', null);
+    page.setFilter('trackingCode', 'T1');
+    expect(page.draft()).toMatchObject({ name: 'علی', trackingCode: 'T1' });
+    page.setFilter('trackingCode', null);
     page.setFilter('name', undefined);
-    expect(page.draft()).toMatchObject({ name: '', type: '' });
+    expect(page.draft()).toMatchObject({ name: '', trackingCode: '' });
   });
 
   it('stores a picked day as an iso string, and a cleared picker as blank', () => {
@@ -104,12 +104,6 @@ describe('RequestsPage', () => {
   it('gives the row action a Persian accessible name, with the tracking code', () => {
     const label = fresh().rowActions[0].ariaLabel;
     expect(typeof label === 'function' ? label({ trackingCode: 'T1' }) : label).toContain('T1');
-  });
-
-  it('switches the details dialog to another request', () => {
-    const p = fresh();
-    p.showRequest('rev9');
-    expect(p.detailsId()).toBe('rev9');
   });
 
   it('resets draft, applied filters and the message', () => {
@@ -169,7 +163,6 @@ describe('exportErrorMessage', () => {
 describe('requestColumns', () => {
   const row = {
     trackingCode: '012300420509080001',
-    typeLabel: 'صدور',
     statusLabel: 'صادر شده',
     customerName: 'علی',
     customerCode: '1000000011',
@@ -190,7 +183,7 @@ describe('requestColumns', () => {
 
   it('shows every field of a request', () => {
     expect(values(row)).toEqual([
-      '012300420509080001', 'صدور', 'صادر شده', 'علی', '1000000011',
+      '012300420509080001', 'صادر شده', 'علی', '1000000011',
       new Intl.NumberFormat('fa-IR').format(100000000), 'ولیعصر', '1405/10/15', '1405/09/08',
       '1405/09/08 11:00:00', '1405/09/09 09:00:00', 'مدارک ناقص', 'مهر ندارد', '1405/09/10 09:00:00', '1405/09/11 09:00:00',
       'موفق', '09121234567',

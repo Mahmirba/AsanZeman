@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { FormFieldComponent, InputComponent, SelectComponent, TextareaComponent, type SelectOption } from '@sbui/forms';
+import { AccordionComponent, PanelDirective } from '@sbui/patterns';
 import { AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, LoadingStateComponent, ModalComponent } from '@sbui/ui';
 import { Observable } from 'rxjs';
 import { formatRials } from '@asanzeman/shared/amount';
@@ -10,6 +11,7 @@ import { normalizeDigits } from '@asanzeman/shared/jalali';
 import { problemDetail } from '@asanzeman/shared/problem';
 import { BankSessionStore } from '../../auth/bank-session.store';
 import { BranchRequestDetails, BranchRequestsApi, ReviewResult } from '../../api/branch-requests.api';
+import { inRevocation, stageLabel } from '../requests.model';
 import { ReviewAction, actionLabel, availableActions, guaranteeNumberError, heldByOther, statusVariant } from './review.model';
 
 type LoadState = 'loading' | 'ready' | 'not-found' | 'error';
@@ -20,7 +22,7 @@ const formActions: readonly ReviewAction[] = ['reject', 'issue', 'forceRelease']
 const confirmTexts: Partial<Record<ReviewAction, { title: string; description: string }>> = {
   take: { title: 'اقدام روی درخواست', description: 'درخواست به نام شما در حال اقدام قرار می‌گیرد و دیگران فقط آن را می‌بینند. اگر ۶۰ دقیقه کاری روی آن انجام نشود، به صف شعبه برمی‌گردد.' },
   abandon: { title: 'لغو اقدام', description: 'درخواست به صف شعبه برمی‌گردد و دیگر در اختیار شما نیست.' },
-  completeRevocation: { title: 'تایید ابطال', description: 'ضمانت‌نامه در فرانگین ابطال شده است؛ درخواست ابطال تکمیل و ضمانت‌نامه ابطال‌شده ثبت می‌شود.' },
+  completeRevocation: { title: 'تایید ابطال', description: 'ضمانت‌نامه در فرانگین ابطال شده است؛ درخواست «ابطال شده» ثبت می‌شود.' },
 };
 
 const kindLabels: Readonly<Record<string, string>> = { CASH: 'وجه نقد', PLEDGE: 'توثیق سپرده' };
@@ -33,7 +35,7 @@ const kindLabels: Readonly<Record<string, string>> = { CASH: 'وجه نقد', PL
 @Component({
   selector: 'app-review-dialog',
   standalone: true,
-  imports: [AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, FormFieldComponent, FormsModule, InputComponent, LoadingStateComponent, ModalComponent, SelectComponent, TextareaComponent],
+  imports: [AccordionComponent, AlertComponent, BadgeComponent, ButtonComponent, ConfirmDialogComponent, ErrorStateComponent, FormFieldComponent, FormsModule, InputComponent, LoadingStateComponent, ModalComponent, PanelDirective, SelectComponent, TextareaComponent],
   templateUrl: './review.dialog.html',
   styles: ['.inquiry-note { margin-top: var(--sbui-space-1); color: var(--sbui-color-gray-600); font-size: var(--sbui-font-size-sm); }'],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,10 +62,13 @@ export class ReviewDialog {
   readonly guaranteeNumber = signal('');
   readonly releaseReason = signal('');
   readonly formError = signal('');
+  /** The accordion's open panels: the request's facts first; the user may open several at once. */
+  readonly openSteps = signal<readonly string[]>(['facts']);
 
   readonly row = computed(() => this.details()?.request ?? null);
   readonly request = computed(() => this.row()?.request ?? null);
   readonly companions = computed(() => this.details()?.companions ?? []);
+  readonly companionsLabel = computed(() => (this.companions().length ? `همراهان (${this.companions().length.toLocaleString('fa-IR')} نفر)` : 'همراهان'));
   readonly collateral = computed(() =>
     (this.details()?.collateral ?? []).map((item) => ({
       deposit: item.depositNumber ?? '',
@@ -85,6 +90,10 @@ export class ReviewDialog {
   readonly title = computed(() => (this.request()?.trackingCode ? `درخواست ${this.request()?.trackingCode}` : 'جزئیات درخواست'));
   readonly variant = computed(() => statusVariant(this.request()?.status));
   readonly amount = computed(() => formatRials(this.request()?.amount));
+  /** «صدور ضمانت‌نامه» or «ابطال ضمانت‌نامه»: the stage the request is in (D73). */
+  readonly stage = computed(() => stageLabel(this.request()?.status));
+  /** A rejection on a request that did not end rejected is its revocation's (D73). */
+  readonly revocationRejection = computed(() => !!this.row()?.rejectionReason && this.request()?.status !== 'REJECTED');
   readonly actions = computed(() => {
     const row = this.row();
     return row ? availableActions(row, this.session.user()) : [];
@@ -111,6 +120,7 @@ export class ReviewDialog {
         this.reset();
         this.done.set('');
         this.details.set(null);
+        this.openSteps.set(['facts']);
         if (id !== null) this.load();
       });
     });
@@ -149,7 +159,7 @@ export class ReviewDialog {
     this.done.set('');
     this.pending.set(action);
     if (action === 'reject') {
-      const kind = this.request()?.type === 'REVOCATION' ? 'REVOCATION' : 'ISSUANCE';
+      const kind = inRevocation(this.request()?.status) ? 'REVOCATION' : 'ISSUANCE';
       this.api.reasons(kind).subscribe({
         next: (reasons) => this.reasonOptions.set(reasons.map((reason) => ({ label: reason.text, value: reason.id }))),
         error: () => this.formError.set('دریافت دلایل رد ممکن نشد. بعداً دوباره تلاش کنید.'),
