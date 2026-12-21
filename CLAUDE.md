@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D72**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D74**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.1.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -74,7 +74,7 @@ Resources: one `src/main/resources/application.properties` (D36) — no profile 
 - **Tables are not partitioned** (D43). `audit_log` is append-only; the app user has INSERT-only grants on it.
 - **TLS** (D38): verify by default; `azs.integration.<service>.tls.skip-verify` per client only; never touch JVM-wide trust.
 - **Errors** (decided 1405/08/25): RFC 7807 Problem Details via `ProblemDetail` / `@RestControllerAdvice`; Persian messages from `messages_fa.properties` (SRS texts, «شماه» corrected to «شماره»). Technical failures are 503 "بعداً تلاش کنید", never 400.
-- **Coverage gate** (D50): every class gets a test in the same commit. JaCoCo `check` in `verify`: 100 % line + branch for `domain` and `application`, >= 90 % line for `infrastructure`; only `*Application`, `config/`, generated JAXB and Lombok-generated code are excluded. By layer: domain -> plain JUnit; use cases -> Mockito on out-ports; web -> `@WebMvcTest` + `@MockitoBean` use cases; persistence -> `@DataJpaTest` on Testcontainers Oracle; external -> WireMock / `MockWebServiceServer`.
+- **Coverage gate** (D50): every class gets a test in the same commit. JaCoCo `check` in `verify`: 100 % line + branch for `domain` and `application`, >= 90 % line for `infrastructure`; only `*Application`, `config/`, the AAA JAXB classes (generated once, kept in source, D74) and Lombok-generated code are excluded. By layer: domain -> plain JUnit; use cases -> Mockito on out-ports; web -> `@WebMvcTest` + `@MockitoBean` use cases; persistence -> `@DataJpaTest` on Testcontainers Oracle; external -> WireMock / `MockWebServiceServer`.
 - **Tests**: `@MockitoBean` only at our own boundaries, **never for external services**; external services are WireMock stubs + in-app fakes, with synthetic personas (`1000000011` all pass, `1000000028` deceased, `1000000036` Sabte Ahval mismatch, `1000000044` Shahkar mismatch, `1000000125` Sepad timeout then pass). Integration tests use Testcontainers Oracle and are gated by `-Dintegration=true`. No real bank data in the repo.
 
 ## Skills

@@ -27,7 +27,6 @@
         <springdoc.version>3.0.0</springdoc.version>
         <archunit.version>1.4.1</archunit.version>
         <jacoco.version>0.8.14</jacoco.version>
-        <jaxb-maven-plugin.version>4.0.16</jaxb-maven-plugin.version>
         <testcontainers.version>1.21.3</testcontainers.version>
         <jacoco.skip>false</jacoco.skip>
 
@@ -92,7 +91,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security</artifactId>
         </dependency>
-        <!-- AAAService is SOAP 1.1 + WS-Security UsernameToken (6.2, D39): Spring Web Services, JAXB classes from the WSDL -->
+        <!-- AAAService is SOAP 1.1 + WS-Security UsernameToken (6.2, D39): Spring Web Services; the JAXB classes generated from the WSDL are kept in src/main/java (D74) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webservices</artifactId>
@@ -285,29 +284,6 @@
                             <version>${project.parent.version}</version>
                         </path>
                     </annotationProcessorPaths>
-                </configuration>
-            </plugin>
-
-            <!-- AAA WSDL types (D39): the full schema set xsd0-xsd28 under src/main/resources/wsdl/aaa -->
-            <plugin>
-                <groupId>org.jvnet.jaxb</groupId>
-                <artifactId>jaxb-maven-plugin</artifactId>
-                <version>${jaxb-maven-plugin.version}</version>
-                <executions>
-                    <execution>
-                        <goals>
-                            <goal>generate</goal>
-                        </goals>
-                    </execution>
-                </executions>
-                <configuration>
-                    <schemaLanguage>XMLSCHEMA</schemaLanguage>
-                    <schemaDirectory>src/main/resources/wsdl/aaa</schemaDirectory>
-                    <schemaIncludes>
-                        <include>xsd*.xml</include>
-                    </schemaIncludes>
-                    <generateDirectory>${project.build.directory}/generated-sources/jaxb</generateDirectory>
-                    <extension>false</extension>
                 </configuration>
             </plugin>
 

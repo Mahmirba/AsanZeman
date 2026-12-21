@@ -19,7 +19,7 @@ import org.springframework.ws.transport.http.JdkHttpClientMessageSender;
  */
 public final class AaaWebServiceTemplates {
 
-    /** Packages of the JAXB classes generated from {@code src/main/resources/wsdl/aaa}. */
+    /** Packages of the JAXB classes generated once from {@code src/main/resources/wsdl/aaa} and kept in source (D74). */
     static final String[] CONTEXT_PATHS = {
             "com.sb24.services.security.authorizationsrv",
             "com.sb24.services.security.authorizationsrv.storageinfoparam",
