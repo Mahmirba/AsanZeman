@@ -27,7 +27,8 @@ class HealthEndpointIT {
     @DynamicPropertySource
     static void oracle(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", OracleTestContainer::jdbcUrl);
-        registry.add("spring.datasource.username", () -> "azs_app");
+        registry.add("spring.datasource.username", () -> "asanzeman");
+        registry.add("azs.db.schema", () -> "ASANZEMAN");
         registry.add("spring.datasource.password", () -> "test");
         TestKeys.register(registry);
     }

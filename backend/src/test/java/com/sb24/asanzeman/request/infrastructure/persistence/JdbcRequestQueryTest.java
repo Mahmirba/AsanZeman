@@ -42,12 +42,12 @@ class JdbcRequestQueryTest {
         agency(agency, "9001", "0042", "Sky Travel");
         agency(other, "9002", "0043", "Other Air");
         jdbc.sql("""
-                INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at)
+                INSERT INTO branch (branch_code, name, parent_branch, last_synced_at)
                 VALUES ('0123', 'Valiasr', '0123', CURRENT_TIMESTAMP)""").update();
     }
 
     private void agency(UUID id, String cif, String code, String name) {
-        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name) VALUES (:id, :cif, :code, :name)")
+        jdbc.sql("INSERT INTO agency (id, cif, code, name) VALUES (:id, :cif, :code, :name)")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("cif", cif).param("code", code)
                 .param("name", name).update();
     }
@@ -91,7 +91,7 @@ class JdbcRequestQueryTest {
     void aStatusFilterKeepsOnlyRequestsInThoseStatuses() {
         Request issued = save(agency, 1, "1000000011", "555", "Ali Rezaei", T0, List.of());
         save(agency, 2, "1000000028", "556", "Sara Karimi", T0.plusSeconds(60), List.of());
-        jdbc.sql("UPDATE azs.request SET status = 'ISSUED' WHERE id = :id")
+        jdbc.sql("UPDATE request SET status = 'ISSUED' WHERE id = :id")
                 .param("id", RawUuid.toBytes(issued.id()), Types.VARBINARY).update();
         RequestSearchCriteria all = criteria();
 
@@ -129,11 +129,11 @@ class JdbcRequestQueryTest {
     void aRowCarriesItsMilestonesTheRejectionAndTheLastInquiry() {
         Request saved = save(agency, 1, "1000000011", "555", "Ali Rezaei", T0, List.of());
         UUID reason = UUID.randomUUID();
-        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text, active, sort_order) "
+        jdbc.sql("INSERT INTO rejection_reason (id, kind, text, active, sort_order) "
                 + "VALUES (:id, 'ISSUANCE', 'Incomplete', 1, 1)").param("id", RawUuid.toBytes(reason), Types.VARBINARY)
                 .update();
         jdbc.sql("""
-                UPDATE azs.request SET submitted_at = :s, rejected_at = :r, issued_at = :i, revoked_at = :v,
+                UPDATE request SET submitted_at = :s, rejected_at = :r, issued_at = :i, revoked_at = :v,
                        revocation_requested_at = :q,
                        rejection_reason_id = :reason, rejection_comment = 'needs a stamp', last_inquiry = 'PASSED'
                  WHERE id = :id""")

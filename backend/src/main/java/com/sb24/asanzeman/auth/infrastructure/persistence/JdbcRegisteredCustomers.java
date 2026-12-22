@@ -8,13 +8,13 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * {@code AZS.request} read through plain JDBC (D72): the customer's newest request, in any status, gives their mobile.
+ * {@code request} read through plain JDBC (D72): the customer's newest request, in any status, gives their mobile.
  * Only a read: the request module owns the table, and it cannot be called from here, because it depends on this one.
  */
 @Component
 public class JdbcRegisteredCustomers implements RegisteredCustomerPort {
 
-    static final String SELECT = "SELECT customer_code, customer_mobile FROM azs.request WHERE customer_code = :code"
+    static final String SELECT = "SELECT customer_code, customer_mobile FROM request WHERE customer_code = :code"
             + " ORDER BY registered_at DESC FETCH FIRST 1 ROWS ONLY";
 
     private final JdbcClient jdbc;

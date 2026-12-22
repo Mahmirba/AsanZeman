@@ -1,6 +1,7 @@
 package com.sb24.asanzeman.shared.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sb24.asanzeman.shared.audit.domain.model.AuditEntry;
 import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
@@ -25,7 +26,8 @@ class AuditLogIT {
     @DynamicPropertySource
     static void oracle(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", OracleTestContainer::jdbcUrl);
-        registry.add("spring.datasource.username", () -> "azs_app");
+        registry.add("spring.datasource.username", () -> "asanzeman");
+        registry.add("azs.db.schema", () -> "ASANZEMAN");
         registry.add("spring.datasource.password", () -> "test");
         TestKeys.register(registry);
     }
@@ -45,7 +47,7 @@ class AuditLogIT {
                 entityId, "LOCK", "PENDING_BRANCH_REVIEW", "UNDER_ACTION", "تست", "10.0.0.1", "curl", "corr-it")));
 
         var row = jdbc.queryForMap("SELECT action, user_name, reason, new_value, correlation_id "
-                + "FROM azs.audit_log WHERE entity_id = ?", (Object) toRaw(entityId));
+                + "FROM audit_log WHERE entity_id = ?", (Object) toRaw(entityId));
         assertThat(row).containsEntry("ACTION", "LOCK").containsEntry("USER_NAME", "ali")
                 .containsEntry("REASON", "تست").containsEntry("CORRELATION_ID", "corr-it");
     }
@@ -59,9 +61,22 @@ class AuditLogIT {
             s.setRollbackOnly();
         });
 
-        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM azs.audit_log WHERE entity_id = ?",
+        Integer n = jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE entity_id = ?",
                 Integer.class, (Object) toRaw(entityId));
         assertThat(n).isZero();
+    }
+
+    @Test
+    void theTriggerRefusesToChangeOrDeleteARecordedRow() {
+        UUID entityId = UUID.randomUUID();
+        tx.executeWithoutResult(s -> audit.record(AuditEntry.system("REQUEST", entityId, "AUTO_RELEASE", null)));
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE audit_log SET reason = 'x' WHERE entity_id = ?", (Object) toRaw(entityId)))
+                .hasMessageContaining("ORA-20601");
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM audit_log WHERE entity_id = ?", (Object) toRaw(entityId)))
+                .hasMessageContaining("ORA-20601");
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM audit_log WHERE entity_id = ?", Integer.class,
+                (Object) toRaw(entityId))).isEqualTo(1);
     }
 
     private static byte[] toRaw(UUID id) {

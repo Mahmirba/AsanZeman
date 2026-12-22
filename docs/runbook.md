@@ -20,7 +20,7 @@ Oracle database.
   └─ /api ► BANK VMs, port 8080                          └─ /api ► PUBLIC VMs, port 8080
             azs.api.part=BANK                                      azs.api.part=PUBLIC
                   │                                                      │
-                  └──────────────► Oracle (schema AZS) ◄─────────────────┘
+                  └──────────────► Oracle (schema ASANZEMAN) ◄─────────────────┘
                                    bank services: Yaghut, AAA, Notifier, ARcaptcha, API gateway
  monitoring ──► port 8081 on every VM of both parts
 ```
@@ -123,7 +123,19 @@ no bank endpoint, but it does not belong in the DMZ.
 
 ## 4. The database
 
-Two accounts, so that the application cannot change the schema or the audit log (plan 6-5):
+**In the bank: one account, `ASANZEMAN`, which owns the schema (D75).** No other schema or user can be created there, so:
+
+* The application connects as `ASANZEMAN` and its tables are in that schema (`azs.db.schema=ASANZEMAN`). The SQL is not
+  schema-qualified; every connection starts with `ALTER SESSION SET CURRENT_SCHEMA`.
+* The account needs, in its own schema: `CREATE SESSION`, `CREATE TABLE`, `CREATE SEQUENCE`, `CREATE TRIGGER` and a quota
+  on its tablespace (indexes come with owning the tables). No `*ANY*` right. `db/dba/01` and `03` are not used.
+* Flyway runs in the application at start (`spring.flyway.enabled=true`): the first server to start applies a new
+  migration under Flyway's lock, and the others wait for it. The DBA still reviews every new `V*.sql` before the release.
+* The audit log stays append-only through the trigger `trg_audit_log_append_only` (created by V001), which refuses every
+  UPDATE and DELETE on `AUDIT_LOG`, the owner's included (plan 6-5). It is weaker than grants: the owner could drop or
+  disable the trigger, so the DBA should audit DDL on the account.
+
+**Where the DBA can create schemas: two accounts**, so that the application cannot change the schema or the audit log:
 
 * **The migration account** (DBA-owned) has the DDL rights and applies the Flyway scripts. It is never used by the application.
 * **`AZS_APP`**, the runtime account, has data rights only: `db/dba/03_runtime_grants.sql` gives it SELECT/INSERT/UPDATE/DELETE on
@@ -135,7 +147,7 @@ For every release that has migrations (the scripts are `backend/src/main/resourc
 
 1. The DBA reviews the new `V*.sql` files.
 2. In the maintenance window, with the Flyway command line and the migration account: `flyway validate`, then `flyway migrate`
-   (locations as the files, schema `AZS`, default schema `AZS`).
+   (locations as the files, schema and default schema `AZS`, and `azs.db.schema=AZS` in the application).
 3. Run `db/dba/03_runtime_grants.sql AZS_APP` again, so a new table gets its grants.
 4. `flyway info` shows every script as applied.
 
@@ -194,7 +206,7 @@ Log lines that need a person (they are written at ERROR):
 | `refused by the SMS centre, dead-lettered` | one SMS was rejected for good (a bad number) |
 | `could not be rejected` | the 7-day rule failed for one request; the others went on |
 
-Keep the statistics on `AZS.REQUEST` fresh (`docs/performance.md`): with stale ones the same load went from a 0.05 s to a 13 s P95 and requests failed.
+Keep the statistics on the `REQUEST` table fresh (`docs/performance.md`): with stale ones the same load went from a 0.05 s to a 13 s P95 and requests failed.
 
 ### 7.1 Which part a VM serves
 

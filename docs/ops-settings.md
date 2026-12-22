@@ -27,7 +27,7 @@ server.tomcat.remoteip.internal-proxies=10\.1\.2\.(3|4)
 
 * Default `(?!)` matches nothing, so no header is trusted and the audit shows the address the connection came from.
 * The proxy must **overwrite** `X-Forwarded-For` with the address it saw, not append to what the client sent.
-* Check it after setting: log in through the proxy and look at `ip_address` of the latest `LOGIN` row in `AZS.AUDIT_LOG`;
+* Check it after setting: log in through the proxy and look at `ip_address` of the latest `LOGIN` row in `AUDIT_LOG`;
   it must be the client's address, and a request that sets its own `X-Forwarded-For` straight at the application must not
   change it.
 

@@ -35,12 +35,12 @@ class JdbcReviewRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky Travel')")
+        jdbc.sql("INSERT INTO agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky Travel')")
                 .param("id", RawUuid.toBytes(agency), Types.VARBINARY).update();
         // 0123 was closed and is handled by 0456; 0456 is its own parent
-        jdbc.sql("INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at) "
+        jdbc.sql("INSERT INTO branch (branch_code, name, parent_branch, last_synced_at) "
                 + "VALUES ('0456', 'Saadi', '0456', CURRENT_TIMESTAMP)").update();
-        jdbc.sql("INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at) "
+        jdbc.sql("INSERT INTO branch (branch_code, name, parent_branch, last_synced_at) "
                 + "VALUES ('0123', 'Valiasr', '0456', CURRENT_TIMESTAMP)").update();
     }
 
@@ -55,7 +55,7 @@ class JdbcReviewRepositoryTest {
     }
 
     private String column(UUID id, String column) {
-        return jdbc.sql("SELECT " + column + " FROM azs.request WHERE id = :id")
+        return jdbc.sql("SELECT " + column + " FROM request WHERE id = :id")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).query(String.class).single();
     }
 
@@ -117,7 +117,7 @@ class JdbcReviewRepositoryTest {
     }
 
     private LocalDateTime at(UUID id, String column) {
-        return jdbc.sql("SELECT " + column + " FROM azs.request WHERE id = :id")
+        return jdbc.sql("SELECT " + column + " FROM request WHERE id = :id")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).query(LocalDateTime.class).optional().orElse(null);
     }
 
@@ -143,7 +143,7 @@ class JdbcReviewRepositoryTest {
 
         assertThat(column(id, "revocation_requested_by")).isEqualTo("ali.sky");
         assertThat(at(id, "revocation_requested_at")).isEqualTo(DbTime.toDb(T0.plusSeconds(40)));
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs.request WHERE id = :id AND rejection_reason_id IS NULL "
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM request WHERE id = :id AND rejection_reason_id IS NULL "
                 + "AND rejection_comment IS NULL").param("id", RawUuid.toBytes(id), Types.VARBINARY)
                 .query(Integer.class).single()).isEqualTo(1);
     }
@@ -170,7 +170,7 @@ class JdbcReviewRepositoryTest {
 
         Assertions.assertThatThrownBy(() -> reviews.recordIssue(second, "GT-001", T0))
                 .isInstanceOf(GuaranteeNumberTakenException.class);
-        assertThat(jdbc.sql("SELECT COUNT(*) FROM azs.request WHERE id = :id AND guarantee_number IS NULL")
+        assertThat(jdbc.sql("SELECT COUNT(*) FROM request WHERE id = :id AND guarantee_number IS NULL")
                 .param("id", RawUuid.toBytes(second), Types.VARBINARY).query(Integer.class).single()).isEqualTo(1);
         reviews.recordIssue(second, "GT-002", T0); // another number is fine
     }
@@ -226,7 +226,7 @@ class JdbcReviewRepositoryTest {
 
     private UUID reason(String kind, int active, int order, String text) {
         UUID id = UUID.randomUUID();
-        jdbc.sql("INSERT INTO azs.rejection_reason (id, kind, text, active, sort_order) "
+        jdbc.sql("INSERT INTO rejection_reason (id, kind, text, active, sort_order) "
                 + "VALUES (:id, :kind, :text, :active, :order)")
                 .param("id", RawUuid.toBytes(id), Types.VARBINARY).param("kind", kind).param("text", text)
                 .param("active", active).param("order", order).update();

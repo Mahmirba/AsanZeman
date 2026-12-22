@@ -36,10 +36,10 @@ class JdbcRequestRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky')")
+        jdbc.sql("INSERT INTO agency (id, cif, code, name) VALUES (:id, '9001', '0042', 'Sky')")
                 .param("id", RawUuid.toBytes(agency), Types.VARBINARY).update();
         jdbc.sql("""
-                INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at)
+                INSERT INTO branch (branch_code, name, parent_branch, last_synced_at)
                 VALUES ('0123', 'Main', '0123', CURRENT_TIMESTAMP)""").update();
     }
 
@@ -150,7 +150,7 @@ class JdbcRequestRepositoryTest {
 
         assertThat(repository.findById(saved.id()).orElseThrow().status())
                 .isEqualTo(RequestStatus.CANCELLED);
-        assertThat(jdbc.sql("SELECT version FROM azs.request WHERE tracking_code = :c")
+        assertThat(jdbc.sql("SELECT version FROM request WHERE tracking_code = :c")
                 .param("c", saved.trackingCode().value()).query(Integer.class).single()).isEqualTo(1);
     }
 
@@ -188,7 +188,7 @@ class JdbcRequestRepositoryTest {
     }
 
     private <T> T column(Request request, String column, Class<T> type) {
-        return jdbc.sql("SELECT " + column + " FROM azs.request WHERE id = :id")
+        return jdbc.sql("SELECT " + column + " FROM request WHERE id = :id")
                 .param("id", RawUuid.toBytes(request.id()), Types.VARBINARY).query(type).optional().orElse(null);
     }
 

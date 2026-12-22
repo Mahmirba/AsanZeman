@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D74**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D75**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.1.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -71,7 +71,8 @@ Resources: one `src/main/resources/application.properties` (D36) — no profile 
 - **National code** (D30): `@IranianNationalCode` — normalise Persian/Arabic digits, exactly 10 digits, reject repeated digits, checksum. Always on.
 - **Reports** (D42): CSV only (UTF-8 with BOM), streamed row by row from paged queries. No Excel, no POI.
 - **One migration** (D62): until the first deployment that keeps data, every schema change edits `V001__schema.sql` (the column goes into its `CREATE TABLE`); never add a `V002`. A database built before the change is dropped with `db/undo/U001__schema.sql` and rebuilt. After that deployment D62 ends: changes are new versioned migrations, forward-fix only (D20).
-- **Tables are not partitioned** (D43). `audit_log` is append-only; the app user has INSERT-only grants on it.
+- **Tables are not partitioned** (D43). `audit_log` is append-only: the trigger `trg_audit_log_append_only` refuses UPDATE and DELETE (D75); with a separate app account it also gets INSERT-only grants.
+- **Schema** (D75): never schema-qualify a table in SQL. The schema is `azs.db.schema` (`ASANZEMAN` in the bank and locally, where the app connects as the schema owner; default `AZS`); every connection starts in it.
 - **TLS** (D38): verify by default; `azs.integration.<service>.tls.skip-verify` per client only; never touch JVM-wide trust.
 - **Errors** (decided 1405/08/25): RFC 7807 Problem Details via `ProblemDetail` / `@RestControllerAdvice`; Persian messages from `messages_fa.properties` (SRS texts, «شماه» corrected to «شماره»). Technical failures are 503 "بعداً تلاش کنید", never 400.
 - **Coverage gate** (D50): every class gets a test in the same commit. JaCoCo `check` in `verify`: 100 % line + branch for `domain` and `application`, >= 90 % line for `infrastructure`; only `*Application`, `config/`, the AAA JAXB classes (generated once, kept in source, D74) and Lombok-generated code are excluded. By layer: domain -> plain JUnit; use cases -> Mockito on out-ports; web -> `@WebMvcTest` + `@MockitoBean` use cases; persistence -> `@DataJpaTest` on Testcontainers Oracle; external -> WireMock / `MockWebServiceServer`.

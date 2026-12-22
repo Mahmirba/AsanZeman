@@ -24,14 +24,14 @@ class JdbcRegisteredCustomersTest {
 
     @BeforeEach
     void setUp() {
-        jdbc.sql("INSERT INTO azs.agency (id, cif, code, name, active) VALUES (:id, '9001', '0042', 'Sky', 1)")
+        jdbc.sql("INSERT INTO agency (id, cif, code, name, active) VALUES (:id, '9001', '0042', 'Sky', 1)")
                 .param("id", RawUuid.toBytes(agency), Types.VARBINARY).update();
-        jdbc.sql("INSERT INTO azs.branch (branch_code, name, parent_branch, last_synced_at)"
+        jdbc.sql("INSERT INTO branch (branch_code, name, parent_branch, last_synced_at)"
                 + " VALUES ('0123', 'Valiasr', '0123', CURRENT_TIMESTAMP)").update();
     }
 
     private void request(String code, String mobile, String status, Instant registeredAt) {
-        jdbc.sql("INSERT INTO azs.request (id, tracking_code, status, agency_id, branch_code, amount,"
+        jdbc.sql("INSERT INTO request (id, tracking_code, status, agency_id, branch_code, amount,"
                         + " due_date, customer_code, customer_mobile, registered_by, registered_at)"
                         + " VALUES (:id, :tracking, :status, :agency, '0123', 1000, DATE '2027-03-01',"
                         + " :code, :mobile, 'agency1', :at)")

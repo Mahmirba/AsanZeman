@@ -27,7 +27,8 @@ class FlywayMigrationIT {
     @DynamicPropertySource
     static void oracle(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", OracleTestContainer::jdbcUrl);
-        registry.add("spring.datasource.username", () -> "azs_app");
+        registry.add("spring.datasource.username", () -> "asanzeman");
+        registry.add("azs.db.schema", () -> "ASANZEMAN");
         registry.add("spring.datasource.password", () -> "test");
         TestKeys.register(registry);
     }
@@ -56,26 +57,26 @@ class FlywayMigrationIT {
     @Test
     void referenceTablesExistWithTheirConstraints() {
         var jdbc = new JdbcTemplate(dataSource);
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'AZS' AND table_name IN "
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'ASANZEMAN' AND table_name IN "
                 + "('BRANCH','AGENCY','REJECTION_REASON','SCHEDULER_LOCK','TRACKING_COUNTER')")).isEqualTo(5);
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'AZS' AND table_name = 'AUDIT_LOG'")).isEqualTo(1);
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'ASANZEMAN' AND table_name = 'AUDIT_LOG'")).isEqualTo(1);
         // branch.parent_branch is a self-reference (D32)
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_constraints WHERE owner = 'AZS' "
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_constraints WHERE owner = 'ASANZEMAN' "
                 + "AND constraint_name = 'FK_BRANCH_PARENT' AND constraint_type = 'R'")).isEqualTo(1);
         // nothing is partitioned (D43)
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_part_tables WHERE owner LIKE 'AZS_%'")).isZero();
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_part_tables WHERE owner = 'ASANZEMAN'")).isZero();
     }
 
     @Test
     void authTablesExistAndTheRefreshTokenHashIsUnique() {
         var jdbc = new JdbcTemplate(dataSource);
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'AZS' AND table_name IN "
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'ASANZEMAN' AND table_name IN "
                 + "('APP_USER','REFRESH_TOKENS','JWT_BLACKLIST','YAGHUT_SESSION')")).isEqualTo(4);
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'AZS' AND table_name IN "
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'ASANZEMAN' AND table_name IN "
                 + "('REQUEST','REQUEST_COMPANION')")).isEqualTo(2);
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'AZS' AND table_name = 'OUTBOX_MESSAGE'"))
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_tables WHERE owner = 'ASANZEMAN' AND table_name = 'OUTBOX_MESSAGE'"))
                 .isEqualTo(1);
-        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_constraints WHERE owner = 'AZS' "
+        assertThat(count(jdbc, "SELECT COUNT(*) FROM all_constraints WHERE owner = 'ASANZEMAN' "
                 + "AND constraint_name IN ('UX_REFRESH_TOKENS_HASH','UX_APP_USER_ACCOUNT_NAME','CK_APP_USER_ROLE')"))
                 .isEqualTo(3);
     }
@@ -83,14 +84,14 @@ class FlywayMigrationIT {
     @Test
     void agencyCodeMustBeFourDigitsAndCifUnique() {
         var jdbc = new JdbcTemplate(dataSource);
-        jdbc.update("INSERT INTO azs.agency (cif, code, name) VALUES ('9001', '1234', 'Test Agency')");
+        jdbc.update("INSERT INTO agency (cif, code, name) VALUES ('9001', '1234', 'Test Agency')");
         Assertions.assertThatThrownBy(() ->
-                jdbc.update("INSERT INTO azs.agency (cif, code, name) VALUES ('9002', '12A4', 'Bad code')"))
+                jdbc.update("INSERT INTO agency (cif, code, name) VALUES ('9002', '12A4', 'Bad code')"))
                 .hasMessageContaining("CK_AGENCY_CODE_DIGITS");
         Assertions.assertThatThrownBy(() ->
-                jdbc.update("INSERT INTO azs.agency (cif, code, name) VALUES ('9001', '5678', 'Dup cif')"))
+                jdbc.update("INSERT INTO agency (cif, code, name) VALUES ('9001', '5678', 'Dup cif')"))
                 .hasMessageContaining("UX_AGENCY_CIF");
-        jdbc.update("DELETE FROM azs.agency WHERE cif = '9001'");
+        jdbc.update("DELETE FROM agency WHERE cif = '9001'");
     }
 
     private static int count(JdbcTemplate jdbc, String sql) {

@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The ownership lock, the revocation stage (D73) and the branch's records on {@code AZS.request} through plain JDBC
+ * The ownership lock, the revocation stage (D73) and the branch's records on {@code request} through plain JDBC
  * (4.1, 4.2). The row is read with {@code FOR UPDATE NOWAIT} by the request repository, so two users taking the same
  * request cannot both win; the lock columns then say who owns it between calls.
  */
@@ -46,7 +46,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
         Optional<Request> request = requests.findByIdForUpdate(requestId);
         return request.map(r -> jdbc.sql("""
                 SELECT q.locked_by, q.locked_by_name, q.locked_at, q.last_activity_at, b.parent_branch
-                  FROM azs.request q JOIN azs.branch b ON b.branch_code = q.branch_code
+                  FROM request q JOIN branch b ON b.branch_code = q.branch_code
                  WHERE q.id = :id
                 """).param("id", RawUuid.toBytes(requestId), Types.VARBINARY)
                 .query((rs, row) -> new Review(r, lock(rs), rs.getString("parent_branch"))).single());
@@ -63,7 +63,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void save(UUID requestId, RequestStatus status, ReviewLock lock, Instant at) {
         jdbc.sql("""
-                UPDATE azs.request
+                UPDATE request
                    SET status = :status, locked_by = :holder, locked_by_name = :holderName, locked_at = :lockedAt,
                        last_activity_at = :activity, version = version + 1, updated_at = :at,
                        rejected_at = CASE WHEN :status = 'REJECTED' THEN :at ELSE rejected_at END,
@@ -83,7 +83,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordRevocationRequest(UUID requestId, String requestedBy, Instant at) {
         jdbc.sql("""
-                UPDATE azs.request
+                UPDATE request
                    SET revocation_requested_by = :by, revocation_requested_at = :at,
                        rejection_reason_id = NULL, rejection_comment = NULL
                  WHERE id = :id
@@ -95,7 +95,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordRejection(UUID requestId, UUID reasonId, String comment) {
-        jdbc.sql("UPDATE azs.request SET rejection_reason_id = :reason, rejection_comment = :comment "
+        jdbc.sql("UPDATE request SET rejection_reason_id = :reason, rejection_comment = :comment "
                 + "WHERE id = :id")
                 .param("reason", RawUuid.toBytes(reasonId), Types.VARBINARY).param("comment", comment, Types.VARCHAR)
                 .param("id", RawUuid.toBytes(requestId), Types.VARBINARY).update();
@@ -105,7 +105,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordIssue(UUID requestId, String guaranteeNumber, Instant at) {
         try {
-            jdbc.sql("UPDATE azs.request SET guarantee_number = :number, issued_at = :at WHERE id = :id")
+            jdbc.sql("UPDATE request SET guarantee_number = :number, issued_at = :at WHERE id = :id")
                 .param("number", guaranteeNumber, Types.VARCHAR).param("at", DbTime.toDb(at), Types.TIMESTAMP)
                 .param("id", RawUuid.toBytes(requestId), Types.VARBINARY).update();
         } catch (DuplicateKeyException e) {
@@ -115,7 +115,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
 
     @Override
     public List<UUID> idleReviews(Instant before) {
-        return jdbc.sql("SELECT id FROM azs.request WHERE status IN ('UNDER_ACTION', 'REVOCATION_UNDER_ACTION') "
+        return jdbc.sql("SELECT id FROM request WHERE status IN ('UNDER_ACTION', 'REVOCATION_UNDER_ACTION') "
                 + "AND last_activity_at <= :before ORDER BY last_activity_at")
                 .param("before", DbTime.toDb(before), Types.TIMESTAMP)
                 .query((rs, row) -> RawUuid.fromBytes(rs.getBytes("id"))).list();
@@ -123,7 +123,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
 
     @Override
     public List<RejectionReason> reasons(String kind) {
-        return jdbc.sql("SELECT id, text FROM azs.rejection_reason "
+        return jdbc.sql("SELECT id, text FROM rejection_reason "
                 + "WHERE kind = :kind AND active = 1 ORDER BY sort_order, text")
                 .param("kind", kind, Types.VARCHAR)
                 .query((rs, row) -> new RejectionReason(RawUuid.fromBytes(rs.getBytes("id")), rs.getString("text")))
@@ -132,7 +132,7 @@ public class JdbcReviewRepository implements ReviewRepositoryPort {
 
     @Override
     public boolean reasonExists(UUID reasonId, String kind) {
-        return jdbc.sql("SELECT COUNT(*) FROM azs.rejection_reason "
+        return jdbc.sql("SELECT COUNT(*) FROM rejection_reason "
                 + "WHERE id = :id AND kind = :kind AND active = 1")
                 .param("id", RawUuid.toBytes(reasonId), Types.VARBINARY).param("kind", kind, Types.VARCHAR)
                 .query(Integer.class).single() > 0;

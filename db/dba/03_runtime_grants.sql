@@ -1,3 +1,5 @@
+-- OPTIONAL (D75): only with the two-account setup of 01_create_schemas.sql. Not used where the application connects as
+-- the schema owner (ASANZEMAN in the bank); there the trigger trg_audit_log_append_only keeps the audit log append-only.
 -- Production: the rights the RUNNING application needs, and nothing more (plan 6-5, D55).
 --
 -- Run by the DBA as a privileged user after every release that adds tables, once the Flyway migrations have been applied
@@ -19,7 +21,7 @@ BEGIN
                AND privilege IN ('CREATE ANY TABLE', 'ALTER ANY TABLE', 'DROP ANY TABLE', 'CREATE ANY INDEX',
                                  'DROP ANY INDEX', 'CREATE ANY SEQUENCE', 'DROP ANY SEQUENCE', 'SELECT ANY TABLE',
                                  'INSERT ANY TABLE', 'UPDATE ANY TABLE', 'DELETE ANY TABLE', 'LOCK ANY TABLE',
-                                 'COMMENT ANY TABLE')) LOOP
+                                 'COMMENT ANY TABLE', 'CREATE ANY TRIGGER')) LOOP
     EXECUTE IMMEDIATE 'REVOKE ' || p.privilege || ' FROM &runtime_user';
   END LOOP;
 END;
@@ -33,11 +35,11 @@ BEGIN
                       || '" TO &runtime_user';
   END LOOP;
   -- append only: the application writes audit entries and never reads, changes or deletes them
-  EXECUTE IMMEDIATE 'GRANT INSERT ON AZS.AUDIT_LOG TO &runtime_user';
+  EXECUTE IMMEDIATE 'GRANT INSERT ON AUDIT_LOG TO &runtime_user';
 END;
 /
 
--- Check: this must list INSERT as the only right on AZS.AUDIT_LOG, and no *ANY TABLE system right.
+-- Check: this must list INSERT as the only right on AUDIT_LOG, and no *ANY TABLE system right.
 SELECT table_name, privilege FROM dba_tab_privs
  WHERE grantee = UPPER('&runtime_user') AND owner = 'AZS';
 SELECT privilege FROM dba_sys_privs WHERE grantee = UPPER('&runtime_user');
