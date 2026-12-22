@@ -145,6 +145,14 @@
             <version>${oracle-jdbc.version}</version>
             <scope>runtime</scope>
         </dependency>
+        <!-- character sets other than AL32UTF8 and the like, such as the bank database's AR8MSWIN1256: without it the
+             thin driver fails with ORA-17056 -->
+        <dependency>
+            <groupId>com.oracle.database.nls</groupId>
+            <artifactId>orai18n</artifactId>
+            <version>${oracle-jdbc.version}</version>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-actuator</artifactId>
