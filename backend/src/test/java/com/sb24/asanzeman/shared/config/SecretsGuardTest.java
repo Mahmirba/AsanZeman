@@ -43,6 +43,21 @@ class SecretsGuardTest {
                 .hasMessageContaining("spring.datasource.password");
     }
 
+    @Test
+    @DisplayName("a JWT key left CHANGE_ME inline is set by its key file (D76)")
+    void aJwtKeyFileReplacesTheInlinePlaceholder() {
+        assertThat(SecretsGuard.unsetSecrets(Map.of(
+                "azs.security.jwt.private-key-pem", "CHANGE_ME",
+                "azs.security.jwt.private-key-location", "file:/etc/asanzeman/secrets/jwt-private.pem",
+                "azs.security.jwt.public-key-pem", "CHANGE_ME",
+                "azs.security.jwt.public-key-location", " ")))
+                .containsExactly("azs.security.jwt.public-key-pem");
+        assertThat(SecretsGuard.unsetSecrets(Map.of(
+                "azs.security.jwt.public-key-pem", "CHANGE_ME",
+                "azs.security.jwt.public-key-location", "CHANGE_ME")))
+                .containsExactly("azs.security.jwt.public-key-location", "azs.security.jwt.public-key-pem");
+    }
+
     /** One placeholder secret of each kind: bank-only, public-only and shared by both parts. */
     private static Map<String, String> oneOfEach() {
         return Map.of(

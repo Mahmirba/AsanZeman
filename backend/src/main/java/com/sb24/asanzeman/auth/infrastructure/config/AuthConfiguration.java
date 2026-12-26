@@ -5,6 +5,7 @@ import com.sb24.asanzeman.auth.application.OtpSettings;
 import com.sb24.asanzeman.auth.application.TokenSettings;
 import com.sb24.asanzeman.auth.domain.port.out.AccessTokenIssuerPort;
 import com.sb24.asanzeman.auth.domain.port.out.JwtBlacklistPort;
+import com.sb24.asanzeman.auth.infrastructure.security.JwtKeyText;
 import com.sb24.asanzeman.auth.infrastructure.security.JwtSupport;
 import com.sb24.asanzeman.auth.infrastructure.security.NimbusAccessTokenIssuer;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,7 +21,8 @@ public class AuthConfiguration {
 
     @Bean
     JwtEncoder jwtEncoder(JwtProperties p) {
-        return JwtSupport.encoder(p.privateKeyPem(), p.publicKeyPem());
+        return JwtSupport.encoder(JwtKeyText.privateKey(p.privateKeyPem(), p.privateKeyLocation()),
+                JwtKeyText.publicKey(p.publicKeyPem(), p.publicKeyLocation()));
     }
 
     @Bean
@@ -30,7 +32,7 @@ public class AuthConfiguration {
 
     @Bean
     JwtDecoder jwtDecoder(JwtProperties p, JwtBlacklistPort blacklist) {
-        return JwtSupport.decoder(p.publicKeyPem(), p.issuer(), blacklist);
+        return JwtSupport.decoder(JwtKeyText.publicKey(p.publicKeyPem(), p.publicKeyLocation()), p.issuer(), blacklist);
     }
 
     @Bean

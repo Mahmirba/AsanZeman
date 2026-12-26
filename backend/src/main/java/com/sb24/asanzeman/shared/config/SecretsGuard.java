@@ -31,6 +31,11 @@ public final class SecretsGuard {
             "azs.integration.arcaptcha.customer.",
             "azs.integration.inquiry.");
 
+    /** An inline secret that its alternative, a file location, replaces when that is set (D76). */
+    static final Map<String, String> ALTERNATIVES = Map.of(
+            "azs.security.jwt.private-key-pem", "azs.security.jwt.private-key-location",
+            "azs.security.jwt.public-key-pem", "azs.security.jwt.public-key-location");
+
     private SecretsGuard() {
     }
 
@@ -43,7 +48,8 @@ public final class SecretsGuard {
     public static List<String> unsetSecrets(Map<String, String> properties, ApiPart part) {
         var unset = new TreeMap<String, String>();
         properties.forEach((key, value) -> {
-            if (value != null && value.trim().equalsIgnoreCase(PLACEHOLDER) && neededBy(part, key)) {
+            if (value != null && value.trim().equalsIgnoreCase(PLACEHOLDER) && neededBy(part, key)
+                    && !replacedByAlternative(properties, key)) {
                 unset.put(key, value);
             }
         });
@@ -63,6 +69,16 @@ public final class SecretsGuard {
                     "Refusing to start: these configuration values are still " + PLACEHOLDER + ": "
                             + String.join(", ", unset));
         }
+    }
+
+    /** Whether {@code key} is given another way, as {@link #ALTERNATIVES} lists. */
+    static boolean replacedByAlternative(Map<String, String> properties, String key) {
+        String alternativeKey = ALTERNATIVES.get(key);
+        if (alternativeKey == null) {
+            return false;
+        }
+        String alternative = properties.get(alternativeKey);
+        return alternative != null && !alternative.isBlank() && !alternative.trim().equalsIgnoreCase(PLACEHOLDER);
     }
 
     /** Whether a server of {@code part} uses the setting {@code key}. */

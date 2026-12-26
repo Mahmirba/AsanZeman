@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D75**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D76**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.1.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -61,7 +61,7 @@ Resources: one `src/main/resources/application.properties` (D36) — no profile 
 - **Customer data** (D2, D21, D22): snapshot from Yaghut `customerDetailInfo` at registration, stored **plain text**, used for the request's whole life. **Nothing is masked anywhere** (there is no masking switch).
 - **Balances** are never stored and are read once, when the customer chooses collateral. No re-check at approval (D16 withdrawn).
 - **Collateral** (D14, D15, D18): cash ≥ 20 %; pledge = `(amount − cash) × factor`, cheap deposits first (×1.00) then expensive (×1.05, ≤ 95 % of balance); `BigDecimal`, round **up** to whole rials.
-- **Tokens** (D5, D7): RS256 JWT, `Authorization: Bearer` only, **no cookies, no CSRF**. Access 15 min; refresh 8 h with rotation + reuse detection (bank/agency); customer gets one 30-min session, no refresh.
+- **Tokens** (D5, D7, D76): RS256 JWT, `Authorization: Bearer` only, **no cookies, no CSRF**. Access 15 min; refresh 8 h with rotation + reuse detection (bank/agency); customer gets one 30-min session, no refresh. Keys inline (`*-key-pem`) or as files (`*-key-location`); the private key is only ever a `file:` on the server, never `classpath:`.
 - **OTP** (D34): Notifier generates and checks the 4-digit code (`SendOtp` / `OtpValidate`, synchronous, not through the outbox). We store only `sId`, attempts and lockout: 3 wrong attempts **per customer** → 15 min lock; 120 s validity.
 - **SMS** (D40): notification SMS only via the outbox and `SendSimpleSms`; numbers as `0989xxxxxxxxx` (stored as `09…`). 400 → dead-letter + alert; 403 → alert + long backoff; 5xx/timeout → retry with backoff.
 - **Yaghut** (D35): session-based; send **only** the `JSESSIONID` cookie. Technical account for `BranchSyncJob`, the admin's agency lookup (D61) and the customer's deposits (D72); the agency's own session for everything in the agency panel. Customers do not log in to Yaghut (D72). Never retry `InvalidCredentialsWSException` on the technical account. Errors are recognised by the `exception` field, never by HTTP status alone.

@@ -41,7 +41,7 @@ Oracle database.
   rebuilt from the jar and its configuration file.
 * **Two or more VMs per part** may run at once. The scheduled jobs run **only on the bank part's VMs** (D60), each on one
   of them at a time (ShedLock, D41), so no VM is "the primary". A public VM runs no job.
-* Every VM of **both** parts needs the same **JWT key pair** (`azs.security.jwt.*-key-pem`). A token from one part reaches no
+* Every VM of **both** parts needs the same **JWT key pair** (`azs.security.jwt.*-key-location` or `*-key-pem`, D76). A token from one part reaches no
   endpoint of the other, because those endpoints do not exist there, and a refresh token is refused outside its own part.
 * Every VM needs correct time (NTP). Token expiry uses the VM's clock; job locks use the database's.
 
@@ -100,7 +100,12 @@ no bank endpoint, but it does not belong in the DMZ.
 1. DBA: create the schemas and accounts, `db/dba/01_create_schemas.sql`; then follow section 4 for the tables.
 2. Generate the JWT key pair once and copy it to every VM:
    `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem` and
-   `openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem`. Put both PEM texts in the configuration file.
+   `openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem`. Copy both files to `/etc/asanzeman/secrets/` on every
+   VM (owner the service account, mode `600`) and set `azs.security.jwt.private-key-location=file:/etc/asanzeman/secrets/jwt-private.pem`
+   and `azs.security.jwt.public-key-location=file:/etc/asanzeman/secrets/jwt-public.pem` (D76). The public key may instead be
+   committed as `backend/src/main/resources/jwt/public-key.pem` and read with `classpath:jwt/public-key.pem`; the private
+   key never: the application refuses a `classpath:` private key, and git ignores `jwt/*private*`. Inline PEM text in
+   `*-key-pem` (one line, `\n` for each line break) still works.
 3. Fill in the configuration file, once per part: `azs.api.part=BANK` for the bank VMs and `PUBLIC` for the public VMs,
    each part's own proxy addresses, and the secrets **of that part only** (D60). A secret the part uses that is left as
    `CHANGE_ME` stops the application from starting and names the key; the other part's secrets are not checked and stay

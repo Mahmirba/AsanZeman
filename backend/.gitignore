@@ -6,3 +6,6 @@ target/
 .DS_Store
 # the real configuration with secrets never enters git (D13)
 application-local.properties
+# the JWT private key never enters git, not even under resources (D76)
+jwt/*private*
+*private*.pem
