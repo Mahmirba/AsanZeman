@@ -1,6 +1,7 @@
 package com.sb24.asanzeman.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -14,7 +15,8 @@ import org.yaml.snakeyaml.Yaml;
 
 /**
  * The OpenAPI contract is updated first (section 9), so it must at least be valid YAML and describe the agency panel
- * calls that exist. Run from the {@code backend} directory, as Maven does.
+ * calls that exist. Run from the {@code backend} directory, as Maven does. A checkout of the backend alone has no
+ * {@code ../docs}; there the test is skipped, not failed.
  */
 class OpenApiContractTest {
 
@@ -23,8 +25,9 @@ class OpenApiContractTest {
     @BeforeAll
     @SuppressWarnings("unchecked")
     static void load() throws IOException {
-        try (Reader reader = Files.newBufferedReader(Path.of("..", "docs", "api", "openapi.yaml"),
-                StandardCharsets.UTF_8)) {
+        Path file = Path.of("..", "docs", "api", "openapi.yaml");
+        assumeTrue(Files.exists(file), "no " + file.toAbsolutePath().normalize() + " in this checkout");
+        try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
             contract = new Yaml().load(reader);
         }
     }

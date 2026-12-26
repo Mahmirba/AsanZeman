@@ -5,7 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
 import com.sb24.asanzeman.support.H2Auth;
 import java.sql.Types;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -13,7 +16,9 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 class JdbcYaghutSessionStoreTest {
 
     private final JdbcClient jdbc = H2Auth.newDatabase();
-    private final JdbcYaghutSessionStore store = new JdbcYaghutSessionStore(jdbc);
+    private static final Instant NOW = Instant.parse("2026-11-17T12:00:00Z");
+    private final JdbcYaghutSessionStore store =
+            new JdbcYaghutSessionStore(jdbc, Clock.fixed(NOW, ZoneOffset.ofHoursMinutes(3, 30)));
 
     private String sessionOf(UUID family) {
         return jdbc.sql("SELECT jsession_id FROM yaghut_session WHERE family_id = :f")
@@ -78,8 +83,20 @@ class JdbcYaghutSessionStoreTest {
 
         assertThat(store.find(ended)).isEmpty();
         assertThat(store.find(running)).isPresent();
-        assertThat(store.find(unknownEnd)).isPresent(); // counted from when it was made, which is now
-        assertThat(store.deleteExpiredBefore(Instant.now().plusSeconds(3600))).isEqualTo(2);
+        assertThat(store.find(unknownEnd)).isPresent(); // counted from when it was made, which is NOW
+        assertThat(store.deleteExpiredBefore(NOW.plusSeconds(1))).isEqualTo(1);
+        assertThat(store.find(unknownEnd)).isEmpty();
+        assertThat(store.find(running)).isPresent();
+    }
+
+    @Test
+    void theCreationTimeIsStoredInUtcWhateverTheTimeZone() {
+        UUID family = UUID.randomUUID();
+        store.save(family, "j-4", null);
+
+        assertThat(jdbc.sql("SELECT created_at FROM yaghut_session WHERE family_id = :f")
+                .param("f", RawUuid.toBytes(family), Types.VARBINARY).query(LocalDateTime.class).single())
+                .isEqualTo(LocalDateTime.of(2026, 11, 17, 12, 0));
     }
 
     @Test

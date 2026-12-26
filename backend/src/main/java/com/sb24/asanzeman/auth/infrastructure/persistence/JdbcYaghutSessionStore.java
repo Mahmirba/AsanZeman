@@ -5,6 +5,7 @@ import com.sb24.asanzeman.auth.domain.port.out.YaghutSessionStorePort;
 import com.sb24.asanzeman.shared.persistence.DbTime;
 import com.sb24.asanzeman.shared.persistence.RawUuid;
 import java.sql.Types;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Optional;
@@ -12,19 +13,25 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** {@code yaghut_session}: the user's own Yaghut {@code JSESSIONID}, one row per Asan Zeman session. */
+/**
+ * {@code yaghut_session}: the user's own Yaghut {@code JSESSIONID}, one row per Asan Zeman session. {@code created_at}
+ * is written here in UTC like {@code expires_at}; the column default is the database server's local time, which would
+ * keep a session without an end time hours longer on a server east of UTC.
+ */
 @Component
 public class JdbcYaghutSessionStore implements YaghutSessionStorePort {
 
     static final String INSERT = """
-            INSERT INTO yaghut_session (family_id, jsession_id, expires_at)
-            VALUES (:familyId, :jsessionId, :expiresAt)
+            INSERT INTO yaghut_session (family_id, jsession_id, expires_at, created_at)
+            VALUES (:familyId, :jsessionId, :expiresAt, :createdAt)
             """;
 
     private final JdbcClient jdbc;
+    private final Clock clock;
 
-    public JdbcYaghutSessionStore(JdbcClient jdbc) {
+    public JdbcYaghutSessionStore(JdbcClient jdbc, Clock clock) {
         this.jdbc = jdbc;
+        this.clock = clock;
     }
 
     @Override
@@ -33,6 +40,7 @@ public class JdbcYaghutSessionStore implements YaghutSessionStorePort {
                 .param("familyId", RawUuid.toBytes(familyId), Types.VARBINARY)
                 .param("jsessionId", jsessionId, Types.VARCHAR)
                 .param("expiresAt", DbTime.toDb(expiresAt), Types.TIMESTAMP)
+                .param("createdAt", DbTime.toDb(clock.instant()), Types.TIMESTAMP)
                 .update();
     }
 
