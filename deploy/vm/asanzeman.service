@@ -15,8 +15,10 @@ WorkingDirectory=/opt/asanzeman
 
 # JAVA_OPTS (heap size and so on) are optional and kept in the second file, so a size change needs no edit of this unit
 EnvironmentFile=-/etc/asanzeman/java.env
+# D77: the jar holds no configuration. The defaults are the release's backend/config/application.properties, copied to
+# /opt/asanzeman/config/; this server's own values (/etc/asanzeman) override them. A missing file stops the start.
 ExecStart=/usr/bin/java $JAVA_OPTS --enable-preview -jar /opt/asanzeman/asanzeman.jar \
-    --spring.config.additional-location=file:/etc/asanzeman/application.properties
+    --spring.config.location=file:/opt/asanzeman/config/application.properties,file:/etc/asanzeman/application.properties
 
 # Spring's graceful shutdown lets requests in flight finish (server.shutdown=graceful); 143 is the JVM's normal exit on SIGTERM
 SuccessExitStatus=143

@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D76**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D77**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.1.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -50,7 +50,7 @@ Inside a module, use **hexagonal architecture** (D49, ADR-017):
 
 Rules enforced by ArchUnit and the Modulith verification test (build fails otherwise): `domain` imports only `domain` and the JDK; `application` never imports `infrastructure`; another module is reached only through its `port/in`; `JpaRepository` is injected only inside `persistence`. JPA entities and domain models are separate classes with a mapper.
 
-Resources: one `src/main/resources/application.properties` (D36) — no profile files; secrets are `CHANGE_ME` in git. The schema is one Flyway migration, `src/main/resources/db/migration/oracle/V001__schema.sql` (D62); DBA-only scripts (schema users, grants, branch replacement) in `db/dba/`; manual undo scripts in `db/undo/`.
+Configuration: one `backend/config/application.properties` (D36, D77) — **not** in `src/main/resources`, so not inside the jar; Spring reads it as `./config/application.properties`, so run from `backend/`. No profile files; secrets are `CHANGE_ME` in git. The schema is one Flyway migration, `src/main/resources/db/migration/oracle/V001__schema.sql` (D62); DBA-only scripts (schema users, grants, branch replacement) in `db/dba/`; manual undo scripts in `db/undo/`.
 
 ## Conventions that are easy to get wrong
 
@@ -95,7 +95,7 @@ cd backend
 ./mvnw clean verify                      # unit tests + Modulith/ArchUnit boundary tests + JaCoCo gate
 ./mvnw verify -Dintegration=true         # + *IT on Testcontainers Oracle Free (Docker required)
 ci/scan-dependencies.sh                  # Trivy scan of the runtime dependencies (Docker + network; CI runs the same script)
-./mvnw spring-boot:run                   # needs application.properties with real values
+./mvnw spring-boot:run                   # reads config/application.properties (D77); real values via --spring.config.additional-location
 cd ../deploy && docker compose up -d     # local Oracle Free only (needs deploy/.env); the app runs on the host
 java deploy/fake/FakeServices.java       # fake external services on :8089 (config: copy deploy/application.local.example.properties)
 cd ui && npm install && npm start        # the public UI (agency, customer) on :4200, /api proxied to :8080 (ui/README.md); npm run start:bank for the bank UI on :4300; npm test; npm run lint; npm run e2e

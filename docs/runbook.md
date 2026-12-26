@@ -50,7 +50,8 @@ Oracle database.
 | What | Where |
 |---|---|
 | The jar | `/opt/asanzeman/asanzeman.jar`: the `backend/target/asanzeman-<version>.jar` that `./mvnw verify` builds, installed under this name |
-| Its configuration | `/etc/asanzeman/application.properties`, owner `asanzeman`, mode `600`. Template: `deploy/vm/application.server.example.properties` |
+| The defaults | `/opt/asanzeman/config/application.properties`: the release's `backend/config/application.properties`, copied with the jar. The jar holds no configuration (D77) |
+| Its configuration | `/etc/asanzeman/application.properties`, owner `asanzeman`, mode `600`, overriding the defaults. Template: `deploy/vm/application.server.example.properties` |
 | Java options | `/etc/asanzeman/java.env`, optional (`JAVA_OPTS=-Xmx...`) |
 | The service | `deploy/vm/asanzeman.service` (systemd; **To agree:** the servers' operating system) |
 | Logs | standard output, one JSON line each (ECS format): the journal, or whatever collects it |
@@ -116,7 +117,8 @@ no bank endpoint, but it does not belong in the DMZ.
    | datasource password, JWT key pair, API gateway, Yaghut base URL and technical account (`yaghut.technical-user.*`, D72), Notifier | yes | yes |
    | `azs.integration.aaa.*`, `personnel-info.*`, `arcaptcha.bank.*` | yes | **no** |
    | `azs.integration.arcaptcha.agency.*`, `arcaptcha.customer.*`, `inquiry.*` | no | yes |
-4. Install the jar and the unit on every VM of both parts, and start the service. Check on each VM:
+4. Install the jar, `backend/config/application.properties` (as `/opt/asanzeman/config/application.properties`) and the
+   unit on every VM of both parts, and start the service. Check on each VM:
    * `curl -s localhost:8081/actuator/health` answers `{"status":"UP"}`;
    * the VM serves its own part and not the other (section 7.1).
 5. Load the branches: the nightly job does it at 02:00, or when the first **bank** VM starts with the table empty (D32).
@@ -170,8 +172,8 @@ database and the tokens' signing key, so they must not stay on different version
 
 1. Database steps from section 4, if the release has migrations.
 2. For each VM in turn, the bank part's VMs first, then the public part's: take it out of its proxy;
-   `systemctl stop asanzeman` (requests in flight finish, up to 30 s: Spring's graceful-shutdown wait); replace the jar;
-   `systemctl start asanzeman`; wait for `:8081/actuator/health` to be `UP`; check its part (section 7.1); put it back in
+   `systemctl stop asanzeman` (requests in flight finish, up to 30 s: Spring's graceful-shutdown wait); replace the jar and
+   `/opt/asanzeman/config/application.properties` from the same commit; `systemctl start asanzeman`; wait for `:8081/actuator/health` to be `UP`; check its part (section 7.1); put it back in
    its proxy. Keep at least one VM of each part in its proxy the whole time; on the bank part this also keeps the
    scheduled jobs running.
 3. Replace each part's UI files with the new build. Put `index.html` last, so a browser never loads an `index.html` whose

@@ -10,5 +10,6 @@ cd ../deploy && cp application.local.example.properties application.local.proper
 curl http://localhost:8080/actuator/health
 ```
 
-Configuration is one `application.properties` (D36). Secrets are `CHANGE_ME` in git; the app refuses to start
+Configuration is one `config/application.properties` (D36), outside the jar (D77): start from `backend/` (in the IDE, set
+the working directory to `backend/`). Secrets are `CHANGE_ME` in git; the app refuses to start
 until every one is set (`SecretsGuard`). `--enable-preview` is required everywhere (D25).
