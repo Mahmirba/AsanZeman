@@ -36,9 +36,9 @@ class JwtKeysTest {
     @Test
     void garbageIsRefusedWithAClearMessage() {
         assertThatThrownBy(() -> JwtKeys.privateKey("CHANGE_ME")).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("azs.security.jwt.private-key-pem").hasMessageContaining("PKCS#8");
+                .hasMessageContaining("jwt/private-key.pem").hasMessageContaining("PKCS#8");
         assertThatThrownBy(() -> JwtKeys.publicKey("not base64 !!!")).isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("azs.security.jwt.public-key-pem").hasMessageContaining("X.509");
+                .hasMessageContaining("jwt/public-key.pem").hasMessageContaining("X.509");
     }
 
     @Test

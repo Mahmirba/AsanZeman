@@ -3,7 +3,6 @@ package com.sb24.asanzeman.web;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sb24.asanzeman.support.OracleTestContainer;
-import com.sb24.asanzeman.support.TestKeys;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.resttestclient.TestRestTemplate;
@@ -30,7 +29,6 @@ class HealthEndpointIT {
         registry.add("spring.datasource.username", () -> "asanzeman");
         registry.add("azs.db.schema", () -> "ASANZEMAN");
         registry.add("spring.datasource.password", () -> "test");
-        TestKeys.register(registry);
     }
 
     @Autowired

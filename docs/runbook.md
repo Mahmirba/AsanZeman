@@ -41,7 +41,7 @@ Oracle database.
   rebuilt from the jar and its configuration file.
 * **Two or more VMs per part** may run at once. The scheduled jobs run **only on the bank part's VMs** (D60), each on one
   of them at a time (ShedLock, D41), so no VM is "the primary". A public VM runs no job.
-* Every VM of **both** parts needs the same **JWT key pair** (`azs.security.jwt.*-key-location` or `*-key-pem`, D76). A token from one part reaches no
+* Every VM of **both** parts needs the same **JWT key pair**; it is inside the jar (`jwt/private-key.pem`, `jwt/public-key.pem`, D78), so both parts run the same build. A token from one part reaches no
   endpoint of the other, because those endpoints do not exist there, and a refresh token is refused outside its own part.
 * Every VM needs correct time (NTP). Token expiry uses the VM's clock; job locks use the database's.
 
@@ -50,7 +50,7 @@ Oracle database.
 | What | Where |
 |---|---|
 | The jar | `/opt/asanzeman/asanzeman.jar`: the `backend/target/asanzeman-<version>.jar` that `./mvnw verify` builds, installed under this name |
-| The defaults | `/opt/asanzeman/config/application.properties`: the release's `backend/config/application.properties`, copied with the jar. The jar holds no configuration (D77) |
+| The defaults | `/opt/asanzeman/config/application.properties`: the release's `config/application.properties` (repository root), copied with the jar. The jar holds no configuration (D77) |
 | Its configuration | `/etc/asanzeman/application.properties`, owner `asanzeman`, mode `600`, overriding the defaults. Template: `deploy/vm/application.server.example.properties` |
 | Java options | `/etc/asanzeman/java.env`, optional (`JAVA_OPTS=-Xmx...`) |
 | The service | `deploy/vm/asanzeman.service` (systemd; **To agree:** the servers' operating system) |
@@ -99,14 +99,11 @@ no bank endpoint, but it does not belong in the DMZ.
 ## 3. First installation
 
 1. DBA: create the schemas and accounts, `db/dba/01_create_schemas.sql`; then follow section 4 for the tables.
-2. Generate the JWT key pair once and copy it to every VM:
-   `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt-private.pem` and
-   `openssl pkey -in jwt-private.pem -pubout -out jwt-public.pem`. Copy both files to `/etc/asanzeman/secrets/` on every
-   VM (owner the service account, mode `600`) and set `azs.security.jwt.private-key-location=file:/etc/asanzeman/secrets/jwt-private.pem`
-   and `azs.security.jwt.public-key-location=file:/etc/asanzeman/secrets/jwt-public.pem` (D76). The public key may instead be
-   committed as `backend/src/main/resources/jwt/public-key.pem` and read with `classpath:jwt/public-key.pem`; the private
-   key never: the application refuses a `classpath:` private key, and git ignores `jwt/*private*`. Inline PEM text in
-   `*-key-pem` (one line, `\n` for each line break) still works.
+2. Generate the bank's own JWT key pair once, in the bank's repository (D78):
+   `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out private-key.pem` and
+   `openssl pkey -in private-key.pem -pubout -out public-key.pem`, then replace the two files in
+   `backend/src/main/resources/jwt/` and commit them there. The pair travels inside the jar; there is no key setting.
+   Never push the bank's pair to a shared repository: whoever reads it can sign tokens.
 3. Fill in the configuration file, once per part: `azs.api.part=BANK` for the bank VMs and `PUBLIC` for the public VMs,
    each part's own proxy addresses, and the secrets **of that part only** (D60). A secret the part uses that is left as
    `CHANGE_ME` stops the application from starting and names the key; the other part's secrets are not checked and stay
@@ -117,10 +114,19 @@ no bank endpoint, but it does not belong in the DMZ.
    | datasource password, JWT key pair, API gateway, Yaghut base URL and technical account (`yaghut.technical-user.*`, D72), Notifier | yes | yes |
    | `azs.integration.aaa.*`, `personnel-info.*`, `arcaptcha.bank.*` | yes | **no** |
    | `azs.integration.arcaptcha.agency.*`, `arcaptcha.customer.*`, `inquiry.*` | no | yes |
-4. Install the jar, `backend/config/application.properties` (as `/opt/asanzeman/config/application.properties`) and the
+4. Install the jar, `config/application.properties` (as `/opt/asanzeman/config/application.properties`) and the
    unit on every VM of both parts, and start the service. Check on each VM:
+   * the log has one `ASAN ZEMAN IS READY` line with the addresses, the database and the schema (D80); a start that
+     failed never writes it, and the cause is in the lines before it;
    * `curl -s localhost:8081/actuator/health` answers `{"status":"UP"}`;
    * the VM serves its own part and not the other (section 7.1).
+   * The Swagger page is `http://<vm>:8080/swagger-ui.html`, the JSON `/v3/api-docs` (D80). They are open without a
+     token while `springdoc.api-docs.enabled=true`; set it to `false` in `/etc/asanzeman/application.properties` to
+     turn them off on a part where nobody may read them. Set `spring.main.banner-mode=off` there too if the log
+     collector accepts only JSON lines.
+   * A user who reports an error can quote its `correlationId` (in every error body); search the log for it.
+   * If a UI is published on another address than the API (its `environment.ts` has a full `apiUrl`), list that
+     address in `azs.cors.allowed-origins` (D81), e.g. `https://panel.bank.ir`; otherwise the browser blocks its calls.
 5. Load the branches: the nightly job does it at 02:00, or when the first **bank** VM starts with the table empty (D32).
    A public VM does not load them, so start the bank part first.
 6. Add the agencies through the admin API of the **bank part** (`POST /api/admin/agencies`) and set the rejection reasons.

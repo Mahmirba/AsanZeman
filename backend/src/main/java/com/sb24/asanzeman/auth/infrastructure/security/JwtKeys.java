@@ -23,7 +23,7 @@ public final class JwtKeys {
             return (RSAPrivateKey) KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(der(pem)));
         } catch (GeneralSecurityException | IllegalArgumentException | ClassCastException e) {
             throw new IllegalStateException(
-                    "azs.security.jwt.private-key-pem is not a PKCS#8 RSA private key (-----BEGIN PRIVATE KEY-----)", e);
+                    "jwt/private-key.pem is not a PKCS#8 RSA private key (-----BEGIN PRIVATE KEY-----)", e);
         }
     }
 
@@ -32,7 +32,7 @@ public final class JwtKeys {
             return (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(der(pem)));
         } catch (GeneralSecurityException | IllegalArgumentException | ClassCastException e) {
             throw new IllegalStateException(
-                    "azs.security.jwt.public-key-pem is not an X.509 RSA public key (-----BEGIN PUBLIC KEY-----)", e);
+                    "jwt/public-key.pem is not an X.509 RSA public key (-----BEGIN PUBLIC KEY-----)", e);
         }
     }
 

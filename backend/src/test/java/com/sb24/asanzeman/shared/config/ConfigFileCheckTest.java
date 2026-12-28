@@ -39,8 +39,8 @@ class ConfigFileCheckTest {
 
     @Test
     void theFileIsBesideTheSourceNotInsideTheJar() {
-        // D77: Surefire runs in backend/, as the developer does
-        assertThat(Path.of("config/application.properties")).exists();
+        // D77, D78: Surefire runs in backend/, and the file is at the repository root
+        assertThat(Path.of("../config/application.properties")).exists();
         assertThat(Files.exists(Path.of("src/main/resources/application.properties"))).isFalse();
         assertThat(getClass().getResource("/application.properties")).isNull();
     }

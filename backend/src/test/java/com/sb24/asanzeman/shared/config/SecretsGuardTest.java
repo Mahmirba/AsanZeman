@@ -37,25 +37,10 @@ class SecretsGuardTest {
     void verifyFailsNamingKeys() {
         assertThatThrownBy(() -> SecretsGuard.verify(Map.of(
                 "spring.datasource.password", "CHANGE_ME",
-                "azs.security.jwt.private-key-pem", "CHANGE_ME")))
+                "azs.integration.notifier.pass", "CHANGE_ME")))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("azs.security.jwt.private-key-pem")
+                .hasMessageContaining("azs.integration.notifier.pass")
                 .hasMessageContaining("spring.datasource.password");
-    }
-
-    @Test
-    @DisplayName("a JWT key left CHANGE_ME inline is set by its key file (D76)")
-    void aJwtKeyFileReplacesTheInlinePlaceholder() {
-        assertThat(SecretsGuard.unsetSecrets(Map.of(
-                "azs.security.jwt.private-key-pem", "CHANGE_ME",
-                "azs.security.jwt.private-key-location", "file:/etc/asanzeman/secrets/jwt-private.pem",
-                "azs.security.jwt.public-key-pem", "CHANGE_ME",
-                "azs.security.jwt.public-key-location", " ")))
-                .containsExactly("azs.security.jwt.public-key-pem");
-        assertThat(SecretsGuard.unsetSecrets(Map.of(
-                "azs.security.jwt.public-key-pem", "CHANGE_ME",
-                "azs.security.jwt.public-key-location", "CHANGE_ME")))
-                .containsExactly("azs.security.jwt.public-key-location", "azs.security.jwt.public-key-pem");
     }
 
     /** One placeholder secret of each kind: bank-only, public-only and shared by both parts. */

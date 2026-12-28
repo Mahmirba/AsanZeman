@@ -857,6 +857,7 @@ components:
         instance: { type: string }
         code: { type: string, description: stable machine-readable code }
         violations: { type: object, additionalProperties: { type: string } }
+        correlationId: { type: string, description: "The request's X-Correlation-Id; also on every server log line of the request (D80)" }
     BankLoginRequest:
       type: object
       required: [username, password, arcaptchaToken]

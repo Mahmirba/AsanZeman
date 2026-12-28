@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.sb24.asanzeman.shared.audit.domain.model.AuditEntry;
 import com.sb24.asanzeman.shared.audit.domain.port.in.RecordAuditUseCase;
 import com.sb24.asanzeman.support.OracleTestContainer;
-import com.sb24.asanzeman.support.TestKeys;
 import java.nio.ByteBuffer;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -29,7 +28,6 @@ class AuditLogIT {
         registry.add("spring.datasource.username", () -> "asanzeman");
         registry.add("azs.db.schema", () -> "ASANZEMAN");
         registry.add("spring.datasource.password", () -> "test");
-        TestKeys.register(registry);
     }
 
     @Autowired

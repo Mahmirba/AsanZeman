@@ -1,1 +1,3 @@
-org.springframework.boot.EnvironmentPostProcessor=com.sb24.asanzeman.shared.config.ConfigFileCheck
+org.springframework.boot.EnvironmentPostProcessor=\
+com.sb24.asanzeman.shared.config.ConfigFileLocation,\
+com.sb24.asanzeman.shared.config.ConfigFileCheck

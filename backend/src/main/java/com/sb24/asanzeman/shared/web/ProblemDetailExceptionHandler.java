@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.context.MessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -47,9 +48,11 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
     public ResponseEntity<ProblemDetail> handleDomain(DomainException ex, HttpServletRequest request) {
         HttpStatus status = statusOf(ex.kind());
         if (ex.kind() == DomainException.Kind.TEMPORARILY_UNAVAILABLE) {
-            log.warn("bank service unavailable [{}]: {}", ex.code(), ex.args(), ex);
+            log.warn("{} {} -> {} [{}]: {}", request.getMethod(), request.getRequestURI(), status.value(), ex.code(),
+                    ex.getMessage(), ex);
         } else {
-            log.info("business error [{}] {}", ex.code(), ex.args());
+            log.info("{} {} -> {} business error [{}] {}", request.getMethod(), request.getRequestURI(), status.value(),
+                    ex.code(), ex.args());
         }
         ProblemDetail body = problem(status, ex.code(), message(ex.code(), ex.args().toArray()), request);
         return ResponseEntity.status(status).body(body);
@@ -63,7 +66,8 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ProblemDetail> handleUnexpected(Exception ex, HttpServletRequest request) {
-        log.error("unexpected error on {} {}", request.getMethod(), request.getRequestURI(), ex);
+        log.error("{} {} -> 500 unexpected {}: {}", request.getMethod(), request.getRequestURI(),
+                ex.getClass().getName(), ex.getMessage(), ex);
         ProblemDetail body = problem(HttpStatus.INTERNAL_SERVER_ERROR, "internal.error", message("internal.error"), request);
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body);
     }
@@ -93,7 +97,9 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         detail.setType(URI.create(TYPE_PREFIX + code));
         detail.setDetail(message(code));
         detail.setProperty("code", code);
-        log.info("framework error {} on request: {}", code, ex.getMessage());
+        withCorrelationId(detail);
+        log.info("{} -> {} framework error {}: {}", request.getDescription(false), status.value(),
+                ex.getClass().getSimpleName(), ex.getMessage());
         return ResponseEntity.status(status).headers(headers).body(detail);
     }
 
@@ -103,6 +109,18 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         body.setTitle(status.getReasonPhrase());
         body.setInstance(URI.create(request.getRequestURI()));
         body.setProperty("code", code);
+        return withCorrelationId(body);
+    }
+
+    /**
+     * The request's correlation ID, also on every log line of the request: a user who reports an error can quote it,
+     * and ops find the cause in the log, which the body never shows.
+     */
+    private static ProblemDetail withCorrelationId(ProblemDetail body) {
+        String id = MDC.get(CorrelationIdFilter.MDC_KEY);
+        if (id != null) {
+            body.setProperty("correlationId", id);
+        }
         return body;
     }
 
@@ -133,6 +151,6 @@ public class ProblemDetailExceptionHandler extends ResponseEntityExceptionHandle
         body.setTitle(status.getReasonPhrase());
         body.setInstance(URI.create(path));
         body.setProperty("code", code);
-        return body;
+        return withCorrelationId(body);
     }
 }

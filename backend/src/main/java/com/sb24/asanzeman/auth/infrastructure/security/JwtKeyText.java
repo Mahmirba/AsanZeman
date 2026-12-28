@@ -7,39 +7,33 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
 /**
- * Picks the PEM text of one JWT key (D13, D76): from {@code azs.security.jwt.<name>-location} when it is set, else from
- * {@code azs.security.jwt.<name>-pem}. A location is a Spring resource: {@code file:/etc/...} or, for the public key
- * only, {@code classpath:...}. The private key may never come from the classpath, so it never travels inside the jar.
+ * The PEM text of the JWT keys (D13, D78). Both files are fixed resources inside the jar, {@code jwt/private-key.pem}
+ * (PKCS#8) and {@code jwt/public-key.pem} (X.509), and are not configured.
  */
 public final class JwtKeyText {
+
+    public static final String PRIVATE_KEY = "jwt/private-key.pem";
+    public static final String PUBLIC_KEY = "jwt/public-key.pem";
 
     private JwtKeyText() {
     }
 
-    public static String privateKey(String pem, Resource location) {
-        if (location instanceof ClassPathResource) {
-            throw new IllegalStateException("azs.security.jwt.private-key-location must be a file: location, never "
-                    + "classpath: (the private key must not be inside the jar)");
-        }
-        return text("private-key", pem, location);
+    public static String privateKey() {
+        return read(new ClassPathResource(PRIVATE_KEY));
     }
 
-    public static String publicKey(String pem, Resource location) {
-        return text("public-key", pem, location);
+    public static String publicKey() {
+        return read(new ClassPathResource(PUBLIC_KEY));
     }
 
-    private static String text(String name, String pem, Resource location) {
-        if (location == null) {
-            return pem;
-        }
-        String property = "azs.security.jwt." + name + "-location";
-        if (!location.exists()) {
-            throw new IllegalStateException(property + " does not exist: " + location.getDescription());
+    static String read(Resource key) {
+        if (!key.exists()) {
+            throw new IllegalStateException("the JWT key " + key.getDescription() + " is missing from the jar");
         }
         try {
-            return location.getContentAsString(StandardCharsets.US_ASCII);
+            return key.getContentAsString(StandardCharsets.US_ASCII);
         } catch (IOException e) {
-            throw new UncheckedIOException(property + " cannot be read: " + location.getDescription(), e);
+            throw new UncheckedIOException("the JWT key " + key.getDescription() + " cannot be read", e);
         }
     }
 }

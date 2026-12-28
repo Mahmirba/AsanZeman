@@ -1,0 +1,10 @@
+
+     _                         _____
+    / \   ___  __ _ _ __      |__  /___ _ __ ___   __ _ _ __
+   / _ \ / __|/ _` | '_ \       / // _ \ '_ ` _ \ / _` | '_ \
+  / ___ \\__ \ (_| | | | |     / /|  __/ | | | | | (_| | | | |
+ /_/   \_\___/\__,_|_| |_|    /____\___|_| |_| |_|\__,_|_| |_|
+
+ Asan Zeman backend${application.formatted-version}  |  Spring Boot${spring-boot.formatted-version}  |  Java ${java.version}
+ Starting... the start is complete when the log says the application is ready (StartupReport).
+

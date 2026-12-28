@@ -10,7 +10,7 @@ AsanZeman (آسان ضمان) is a bank system for issuing *travel-return guaran
 
 ## Sources of truth, in order
 
-1. `plan.md` — the implementation plan and the **decision log D1–D77**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
+1. `plan.md` — the implementation plan and the **decision log D1–D78**. When anything below, a skill, or a sample project disagrees with it, `plan.md` wins.
 2. `docs/architecture/AsanZeman_Architecture_Document_v1.1.docx` — the architecture document (Persian). Section references like §4-3-4 point here. Diagram sources are in `docs/architecture/diagrams/` and `docs/architecture/sequence/`.
 3. SRS-AZS v1.0 — business rules the architecture doesn't spell out (collateral formulas, rejection messages).
 
@@ -50,7 +50,7 @@ Inside a module, use **hexagonal architecture** (D49, ADR-017):
 
 Rules enforced by ArchUnit and the Modulith verification test (build fails otherwise): `domain` imports only `domain` and the JDK; `application` never imports `infrastructure`; another module is reached only through its `port/in`; `JpaRepository` is injected only inside `persistence`. JPA entities and domain models are separate classes with a mapper.
 
-Configuration: one `backend/config/application.properties` (D36, D77) — **not** in `src/main/resources`, so not inside the jar; Spring reads it as `./config/application.properties`, so run from `backend/`. No profile files; secrets are `CHANGE_ME` in git. The schema is one Flyway migration, `src/main/resources/db/migration/oracle/V001__schema.sql` (D62); DBA-only scripts (schema users, grants, branch replacement) in `db/dba/`; manual undo scripts in `db/undo/`.
+Configuration: one `config/application.properties` at the repository root, beside `backend/` (D36, D77, D78) — **not** in `src/main/resources`, so not inside the jar; it is found from the root or from `backend/` (`ConfigFileLocation`). No profile files; secrets are `CHANGE_ME` in git. The schema is one Flyway migration, `src/main/resources/db/migration/oracle/V001__schema.sql` (D62); DBA-only scripts (schema users, grants, branch replacement) in `db/dba/`; manual undo scripts in `db/undo/`.
 
 ## Conventions that are easy to get wrong
 
@@ -61,7 +61,7 @@ Configuration: one `backend/config/application.properties` (D36, D77) — **not*
 - **Customer data** (D2, D21, D22): snapshot from Yaghut `customerDetailInfo` at registration, stored **plain text**, used for the request's whole life. **Nothing is masked anywhere** (there is no masking switch).
 - **Balances** are never stored and are read once, when the customer chooses collateral. No re-check at approval (D16 withdrawn).
 - **Collateral** (D14, D15, D18): cash ≥ 20 %; pledge = `(amount − cash) × factor`, cheap deposits first (×1.00) then expensive (×1.05, ≤ 95 % of balance); `BigDecimal`, round **up** to whole rials.
-- **Tokens** (D5, D7, D76): RS256 JWT, `Authorization: Bearer` only, **no cookies, no CSRF**. Access 15 min; refresh 8 h with rotation + reuse detection (bank/agency); customer gets one 30-min session, no refresh. Keys inline (`*-key-pem`) or as files (`*-key-location`); the private key is only ever a `file:` on the server, never `classpath:`.
+- **Tokens** (D5, D7, D78): RS256 JWT, `Authorization: Bearer` only, **no cookies, no CSRF**. Access 15 min; refresh 8 h with rotation + reuse detection (bank/agency); customer gets one 30-min session, no refresh. The key pair is `backend/src/main/resources/jwt/private-key.pem` and `public-key.pem`, committed and read from the jar; there is no key setting. The bank keeps its own pair in its own repository.
 - **OTP** (D34): Notifier generates and checks the 4-digit code (`SendOtp` / `OtpValidate`, synchronous, not through the outbox). We store only `sId`, attempts and lockout: 3 wrong attempts **per customer** → 15 min lock; 120 s validity.
 - **SMS** (D40): notification SMS only via the outbox and `SendSimpleSms`; numbers as `0989xxxxxxxxx` (stored as `09…`). 400 → dead-letter + alert; 403 → alert + long backoff; 5xx/timeout → retry with backoff.
 - **Yaghut** (D35): session-based; send **only** the `JSESSIONID` cookie. Technical account for `BranchSyncJob`, the admin's agency lookup (D61) and the customer's deposits (D72); the agency's own session for everything in the agency panel. Customers do not log in to Yaghut (D72). Never retry `InvalidCredentialsWSException` on the technical account. Errors are recognised by the `exception` field, never by HTTP status alone.
@@ -95,7 +95,7 @@ cd backend
 ./mvnw clean verify                      # unit tests + Modulith/ArchUnit boundary tests + JaCoCo gate
 ./mvnw verify -Dintegration=true         # + *IT on Testcontainers Oracle Free (Docker required)
 ci/scan-dependencies.sh                  # Trivy scan of the runtime dependencies (Docker + network; CI runs the same script)
-./mvnw spring-boot:run                   # reads config/application.properties (D77); real values via --spring.config.additional-location
+./mvnw spring-boot:run                   # reads ../config/application.properties (D77, D78); real values via --spring.config.additional-location
 cd ../deploy && docker compose up -d     # local Oracle Free only (needs deploy/.env); the app runs on the host
 java deploy/fake/FakeServices.java       # fake external services on :8089 (config: copy deploy/application.local.example.properties)
 cd ui && npm install && npm start        # the public UI (agency, customer) on :4200, /api proxied to :8080 (ui/README.md); npm run start:bank for the bank UI on :4300; npm test; npm run lint; npm run e2e

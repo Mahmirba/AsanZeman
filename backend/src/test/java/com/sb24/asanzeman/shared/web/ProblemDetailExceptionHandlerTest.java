@@ -132,6 +132,21 @@ class ProblemDetailExceptionHandlerTest {
     }
 
     @Test
+    @DisplayName("every problem carries the request's correlation ID, so a reported error can be found in the log")
+    void problemsCarryTheCorrelationId() throws Exception {
+        mvc.perform(get("/api/auth/down/login").header(CorrelationIdFilter.HEADER, "trace-42"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.correlationId").value("trace-42"))
+                // the cause stays in the log only
+                .andExpect(content().string(Matchers.not(Matchers.containsString("boom"))));
+        mvc.perform(get("/api/auth/npe/login").header(CorrelationIdFilter.HEADER, "trace-43"))
+                .andExpect(jsonPath("$.correlationId").value("trace-43"));
+        mvc.perform(post("/api/auth/form/login").contentType(MediaType.APPLICATION_JSON).content("{not json")
+                        .header(CorrelationIdFilter.HEADER, "trace-44"))
+                .andExpect(jsonPath("$.correlationId").value("trace-44"));
+    }
+
+    @Test
     void methodSecurityDenialIs403() throws Exception {
         mvc.perform(get("/api/auth/denied/login"))
                 .andExpect(status().isForbidden())

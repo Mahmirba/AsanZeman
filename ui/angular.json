@@ -8,6 +8,12 @@
           "builder": "@angular/build:application",
           "configurations": {
             "development": {
+              "fileReplacements": [
+                {
+                  "replace": "projects/public/src/environments/environment.ts",
+                  "with": "projects/public/src/environments/environment.development.ts"
+                }
+              ],
               "extractLicenses": false,
               "optimization": false,
               "sourceMap": true
@@ -59,6 +65,7 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/public/tsconfig.spec.json",
+            "providersFile": "projects/public/src/test-providers.ts",
             "runner": "vitest",
             "runnerConfig": "vitest.config.ts",
             "buildTarget": "public:build:development",
@@ -80,6 +87,12 @@
           "builder": "@angular/build:application",
           "configurations": {
             "development": {
+              "fileReplacements": [
+                {
+                  "replace": "projects/bank/src/environments/environment.ts",
+                  "with": "projects/bank/src/environments/environment.development.ts"
+                }
+              ],
               "extractLicenses": false,
               "optimization": false,
               "sourceMap": true
@@ -131,6 +144,7 @@
           "builder": "@angular/build:unit-test",
           "options": {
             "tsConfig": "projects/bank/tsconfig.spec.json",
+            "providersFile": "projects/bank/src/test-providers.ts",
             "runner": "vitest",
             "runnerConfig": "vitest.config.ts",
             "buildTarget": "bank:build:development"

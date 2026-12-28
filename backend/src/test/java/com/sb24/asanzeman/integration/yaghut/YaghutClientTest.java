@@ -140,6 +140,28 @@ class YaghutClientTest {
     // ---- faults, whatever the HTTP status ----------------------------------------------------------------------
 
     @Test
+    void anUnknownFaultSaysWhichCallFailedAndWhy() {
+        // what the bank saw with a base-url that lacked Yaghut's context path
+        server.expect(requestTo(LOGIN_URL)).andRespond(fault(HttpStatus.INTERNAL_SERVER_ERROR,
+                "NoResourceFoundException", "No static resource user/loginStatic."));
+
+        assertThatThrownBy(() -> client.login("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class)
+                .hasMessageStartingWith("Yaghut is temporarily unavailable: Yaghut fault NoResourceFoundException on POST "
+                        + LOGIN_URL + ": No static resource user/loginStatic.")
+                .hasMessageContaining("check azs.integration.yaghut.base-url");
+    }
+
+    @Test
+    void anHttpErrorWithoutAFaultNamesTheAddress() {
+        server.expect(requestTo(BRANCHES_URL)).andRespond(withStatus(HttpStatus.BAD_GATEWAY)
+                .contentType(MediaType.APPLICATION_JSON).body("{\"error\":\"upstream\"}"));
+
+        assertThatThrownBy(() -> client.branches(new YaghutSession("S1", null), 0, 10))
+                .isInstanceOf(TemporarilyUnavailableException.class)
+                .hasMessage("Yaghut is temporarily unavailable: POST " + BRANCHES_URL + " answered HTTP 502");
+    }
+
+    @Test
     void successFalseIsAFaultEvenOnAServerErrorStatus() {
         server.expect(requestTo(BRANCHES_URL)).andRespond(
                 fault(HttpStatus.INTERNAL_SERVER_ERROR, "InvalidSessionWSException", "session ended"));

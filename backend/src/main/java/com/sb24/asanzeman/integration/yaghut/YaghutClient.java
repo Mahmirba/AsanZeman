@@ -38,7 +38,8 @@ public class YaghutClient {
     private static final JsonMapper JSON = JsonMapper.builder()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).build();
 
-    private record Reply(int status, String body, List<String> setCookies) {
+    /** One answer, with the address it came from, so every error names the call that failed. */
+    private record Reply(String url, int status, String body, List<String> setCookies) {
     }
 
     private final RestClient restClient;
@@ -170,18 +171,21 @@ public class YaghutClient {
     // ---- transport ---------------------------------------------------------------------------------------------
 
     private Reply post(String path, Object body, YaghutSession session) {
+        String url = baseUrl + path;
         try {
-            return restClient.post().uri(baseUrl + path).contentType(MediaType.APPLICATION_JSON)
+            return restClient.post().uri(url).contentType(MediaType.APPLICATION_JSON)
                     .headers(headers -> {
                         if (session != null) {
                             headers.set(HttpHeaders.COOKIE, SESSION_COOKIE + "=" + session.jsessionId());
                         }
                     }).body(body)
-                    .exchange((request, response) -> new Reply(response.getStatusCode().value(),
+                    .exchange((request, response) -> new Reply(url, response.getStatusCode().value(),
                             new String(response.getBody().readAllBytes(), StandardCharsets.UTF_8),
                             response.getHeaders().getOrEmpty(HttpHeaders.SET_COOKIE)));
         } catch (RestClientException e) {
-            throw technical(e);
+            // no answer at all: wrong host or port, connection refused, timeout, TLS
+            log.warn("Yaghut call POST {} got no answer: {}", url, e.getMessage());
+            throw technical(new IllegalStateException("POST " + url + " got no answer: " + e.getMessage(), e));
         }
     }
 
@@ -198,16 +202,17 @@ public class YaghutClient {
             throw fault(json, reply);
         }
         if (reply.status() >= 400) {
-            log.warn("Yaghut answered HTTP {}: {}", reply.status(), reply.body());
-            throw technical(new IllegalStateException("Yaghut answered HTTP " + reply.status()));
+            log.warn("Yaghut POST {} answered HTTP {}: {}", reply.url(), reply.status(), reply.body());
+            throw technical(new IllegalStateException("POST " + reply.url() + " answered HTTP " + reply.status()));
         }
         return json.containsKey("result") ? json.get("result") : json;
     }
 
     private Map<String, Object> parse(Reply reply) {
         if (reply.body().isBlank()) {
-            log.warn("Yaghut answered HTTP {} with an empty body", reply.status());
-            throw technical(new IllegalStateException("empty answer, HTTP " + reply.status()));
+            log.warn("Yaghut POST {} answered HTTP {} with an empty body", reply.url(), reply.status());
+            throw technical(new IllegalStateException(
+                    "POST " + reply.url() + " gave an empty answer, HTTP " + reply.status()));
         }
         try {
             if (JSON.readValue(reply.body(), Object.class) instanceof Map<?, ?> map) {
@@ -216,8 +221,10 @@ public class YaghutClient {
         } catch (JacksonException e) {
             // not JSON at all, e.g. a proxy's HTML page: handled below
         }
-        log.warn("Yaghut answered HTTP {} with a body that is not a JSON object: {}", reply.status(), reply.body());
-        throw technical(new IllegalStateException("unreadable answer, HTTP " + reply.status()));
+        log.warn("Yaghut POST {} answered HTTP {} with a body that is not a JSON object: {}", reply.url(),
+                reply.status(), reply.body());
+        throw technical(new IllegalStateException(
+                "POST " + reply.url() + " gave an answer that is not JSON, HTTP " + reply.status()));
     }
 
     private RuntimeException fault(Map<String, Object> json, Reply reply) {
@@ -226,14 +233,22 @@ public class YaghutClient {
         YaghutException.Fault fault = YaghutException.Fault.from(name);
         if (fault == null) {
             // WebserviceException or a fault we do not know yet: technical, and the full body shows up in the logs
-            log.warn("Yaghut fault {} (HTTP {}): {}", name, reply.status(), reply.body());
-            return technical(new IllegalStateException("Yaghut fault " + name));
+            log.warn("Yaghut fault {} on POST {} (HTTP {}): {}", name, reply.url(), reply.status(), reply.body());
+            return technical(new IllegalStateException("Yaghut fault " + name + " on POST " + reply.url()
+                    + (message == null ? "" : ": " + message) + hint(name)));
         }
         if (fault == YaghutException.Fault.SERVICE_ACCESS_DENIED) {
             // ops alert: the message names the service and channel IDs that are not active
             log.error("Yaghut denies access to the service, not retried: {}", message);
         }
         return new YaghutException(fault, message);
+    }
+
+    /** The likely cause of a fault that is a set-up mistake rather than an outage. */
+    private static String hint(String fault) {
+        return "NoResourceFoundException".equals(fault)
+                ? " (Yaghut has no such address: check azs.integration.yaghut.base-url, it may lack a context path)"
+                : "";
     }
 
     private static TemporarilyUnavailableException technical(Throwable cause) {

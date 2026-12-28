@@ -3,7 +3,6 @@ package com.sb24.asanzeman.db;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.sb24.asanzeman.support.OracleTestContainer;
-import com.sb24.asanzeman.support.TestKeys;
 import java.util.Arrays;
 import javax.sql.DataSource;
 import org.assertj.core.api.Assertions;
@@ -30,7 +29,6 @@ class FlywayMigrationIT {
         registry.add("spring.datasource.username", () -> "asanzeman");
         registry.add("azs.db.schema", () -> "ASANZEMAN");
         registry.add("spring.datasource.password", () -> "test");
-        TestKeys.register(registry);
     }
 
     @Autowired

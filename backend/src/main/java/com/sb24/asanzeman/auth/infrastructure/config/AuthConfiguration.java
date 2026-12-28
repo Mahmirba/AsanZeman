@@ -20,9 +20,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 public class AuthConfiguration {
 
     @Bean
-    JwtEncoder jwtEncoder(JwtProperties p) {
-        return JwtSupport.encoder(JwtKeyText.privateKey(p.privateKeyPem(), p.privateKeyLocation()),
-                JwtKeyText.publicKey(p.publicKeyPem(), p.publicKeyLocation()));
+    JwtEncoder jwtEncoder() {
+        return JwtSupport.encoder(JwtKeyText.privateKey(), JwtKeyText.publicKey());
     }
 
     @Bean
@@ -32,7 +31,7 @@ public class AuthConfiguration {
 
     @Bean
     JwtDecoder jwtDecoder(JwtProperties p, JwtBlacklistPort blacklist) {
-        return JwtSupport.decoder(JwtKeyText.publicKey(p.publicKeyPem(), p.publicKeyLocation()), p.issuer(), blacklist);
+        return JwtSupport.decoder(JwtKeyText.publicKey(), p.issuer(), blacklist);
     }
 
     @Bean

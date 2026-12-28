@@ -146,9 +146,23 @@ class SecurityConfigurationTest {
     }
 
     @Test
-    void theApiDocsAndTheSwaggerPageAreNotPublic() throws Exception {
-        mvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
-        mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isUnauthorized());
+    void theApiDocsAndTheSwaggerPageArePublicWhileTheDocsAreOn() throws Exception {
+        // the probe app has no springdoc, so the answer is a 404: the point is that it is not 401
+        for (String path : new String[] {"/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui.html",
+                "/swagger-ui/index.html"}) {
+            mvc.perform(get(path)).andExpect(status().isNotFound())
+                    // the page may load its own scripts and styles, and nothing from elsewhere
+                    .andExpect(header().string("Content-Security-Policy", "default-src 'self'; img-src 'self' data:; "
+                            + "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"))
+                    .andExpect(header().exists("Strict-Transport-Security"));
+        }
+    }
+
+    @Test
+    void theOpenDocsChainDoesNotOpenAnythingElse() throws Exception {
+        mvc.perform(get("/api/probe/admin")).andExpect(status().isUnauthorized())
+                .andExpect(header().string("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'"));
+        mvc.perform(get("/v3/other")).andExpect(status().isUnauthorized());
     }
 
     @Test

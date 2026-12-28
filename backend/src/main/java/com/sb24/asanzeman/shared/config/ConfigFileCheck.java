@@ -22,7 +22,8 @@ public class ConfigFileCheck implements EnvironmentPostProcessor, Ordered {
     static void verify(String marker) {
         if (marker == null || marker.isBlank()) {
             throw new IllegalStateException("No application.properties was found (D77: it is not inside the jar). "
-                    + "Run from backend/, which reads config/application.properties, or pass "
+                    + "It is config/application.properties at the repository root (D78), found from the root or from "
+                    + "backend/; else pass "
                     + "--spring.config.location=file:<path>/application.properties");
         }
     }
