@@ -16,20 +16,20 @@ class SecretsGuardTest {
     @DisplayName("lists every key still set to CHANGE_ME, sorted, ignoring case and whitespace")
     void listsUnsetSecrets() {
         Map<String, String> props = new HashMap<>();
-        props.put("azs.integration.yaghut.technical-user.password", "CHANGE_ME");
-        props.put("azs.integration.gateway.client-secret", " change_me ");
-        props.put("azs.integration.notifier.user", "azs-user");
+        props.put("azs.yaghut.technical-user.password", "CHANGE_ME");
+        props.put("azs.gateway.client-secret", " change_me ");
+        props.put("azs.notifier.user", "azs-user");
         props.put("azs.otp.validity", null);
 
         assertThat(SecretsGuard.unsetSecrets(props))
-                .containsExactly("azs.integration.gateway.client-secret",
-                        "azs.integration.yaghut.technical-user.password");
+                .containsExactly("azs.gateway.client-secret",
+                        "azs.yaghut.technical-user.password");
     }
 
     @Test
     @DisplayName("verify passes when nothing is CHANGE_ME")
     void verifyPassesWhenAllSet() {
-        SecretsGuard.verify(Map.of("azs.integration.notifier.pass", "s3cret"));
+        SecretsGuard.verify(Map.of("azs.notifier.pass", "s3cret"));
     }
 
     @Test
@@ -37,41 +37,41 @@ class SecretsGuardTest {
     void verifyFailsNamingKeys() {
         assertThatThrownBy(() -> SecretsGuard.verify(Map.of(
                 "spring.datasource.password", "CHANGE_ME",
-                "azs.integration.notifier.pass", "CHANGE_ME")))
+                "azs.notifier.pass", "CHANGE_ME")))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("azs.integration.notifier.pass")
+                .hasMessageContaining("azs.notifier.pass")
                 .hasMessageContaining("spring.datasource.password");
     }
 
     /** One placeholder secret of each kind: bank-only, public-only and shared by both parts. */
     private static Map<String, String> oneOfEach() {
         return Map.of(
-                "azs.integration.aaa.password", "CHANGE_ME",
-                "azs.integration.arcaptcha.bank.secret-key", "CHANGE_ME",
-                "azs.integration.yaghut.technical-user.password", "CHANGE_ME",
-                "azs.integration.arcaptcha.customer.secret-key", "CHANGE_ME",
-                "azs.integration.inquiry.shahkar.fields.user-name", "CHANGE_ME",
-                "azs.integration.notifier.pass", "CHANGE_ME");
+                "azs.aaa.password", "CHANGE_ME",
+                "azs.arcaptcha.bank.secret-key", "CHANGE_ME",
+                "azs.yaghut.technical-user.password", "CHANGE_ME",
+                "azs.arcaptcha.customer.secret-key", "CHANGE_ME",
+                "azs.inquiry.shahkar.fields.user-name", "CHANGE_ME",
+                "azs.notifier.pass", "CHANGE_ME");
     }
 
     @Test
     @DisplayName("D60: a public server is not asked for the bank's secrets, but for Yaghut's technical account (D72)")
     void publicSkipsBankSecrets() {
         assertThat(SecretsGuard.unsetSecrets(oneOfEach(), ApiPart.PUBLIC)).containsExactly(
-                "azs.integration.arcaptcha.customer.secret-key",
-                "azs.integration.inquiry.shahkar.fields.user-name",
-                "azs.integration.notifier.pass",
-                "azs.integration.yaghut.technical-user.password");
+                "azs.arcaptcha.customer.secret-key",
+                "azs.inquiry.shahkar.fields.user-name",
+                "azs.notifier.pass",
+                "azs.yaghut.technical-user.password");
     }
 
     @Test
     @DisplayName("D60: a bank server is not asked for the agency, customer and inquiry secrets")
     void bankSkipsPublicSecrets() {
         assertThat(SecretsGuard.unsetSecrets(oneOfEach(), ApiPart.BANK)).containsExactly(
-                "azs.integration.aaa.password",
-                "azs.integration.arcaptcha.bank.secret-key",
-                "azs.integration.notifier.pass",
-                "azs.integration.yaghut.technical-user.password");
+                "azs.aaa.password",
+                "azs.arcaptcha.bank.secret-key",
+                "azs.notifier.pass",
+                "azs.yaghut.technical-user.password");
     }
 
     @Test
@@ -84,10 +84,10 @@ class SecretsGuardTest {
     @Test
     @DisplayName("D60: a server still fails for a secret of its own part, and passes with only the other part's unset")
     void verifyByPart() {
-        assertThatThrownBy(() -> SecretsGuard.verify(Map.of("azs.integration.arcaptcha.agency.secret-key", "CHANGE_ME"), ApiPart.PUBLIC))
+        assertThatThrownBy(() -> SecretsGuard.verify(Map.of("azs.arcaptcha.agency.secret-key", "CHANGE_ME"), ApiPart.PUBLIC))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("azs.integration.arcaptcha.agency.secret-key");
-        SecretsGuard.verify(Map.of("azs.integration.arcaptcha.agency.secret-key", "CHANGE_ME"), ApiPart.BANK);
+                .hasMessageContaining("azs.arcaptcha.agency.secret-key");
+        SecretsGuard.verify(Map.of("azs.arcaptcha.agency.secret-key", "CHANGE_ME"), ApiPart.BANK);
     }
 
     @Test
@@ -100,23 +100,23 @@ class SecretsGuardTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(SecretsGuardConfiguration.class)
-            .withPropertyValues("azs.integration.aaa.password=CHANGE_ME", "azs.integration.inquiry.sepad.path=CHANGE_ME");
+            .withPropertyValues("azs.aaa.password=CHANGE_ME", "azs.inquiry.sepad.path=CHANGE_ME");
 
     @Test
     @DisplayName("D60: at startup, each part refuses only for its own unset secrets")
     void startupByPart() {
         runner.withPropertyValues("azs.api.part=PUBLIC").run(context -> assertThat(context).hasFailed()
-                .getFailure().rootCause().hasMessageContaining("azs.integration.inquiry.sepad.path")
-                .hasMessageNotContaining("azs.integration.aaa.password"));
+                .getFailure().rootCause().hasMessageContaining("azs.inquiry.sepad.path")
+                .hasMessageNotContaining("azs.aaa.password"));
         runner.withPropertyValues("azs.api.part=BANK").run(context -> assertThat(context).hasFailed()
-                .getFailure().rootCause().hasMessageContaining("azs.integration.aaa.password")
-                .hasMessageNotContaining("azs.integration.inquiry.sepad.path"));
+                .getFailure().rootCause().hasMessageContaining("azs.aaa.password")
+                .hasMessageNotContaining("azs.inquiry.sepad.path"));
         runner.withPropertyValues("azs.api.part=CHANGE_ME").run(context -> assertThat(context).hasFailed()
                 .getFailure().rootCause().hasMessageContaining("azs.api.part")
-                .hasMessageContaining("azs.integration.aaa.password")
-                .hasMessageContaining("azs.integration.inquiry.sepad.path"));
+                .hasMessageContaining("azs.aaa.password")
+                .hasMessageContaining("azs.inquiry.sepad.path"));
         new ApplicationContextRunner().withUserConfiguration(SecretsGuardConfiguration.class)
-                .withPropertyValues("azs.api.part=PUBLIC", "azs.integration.aaa.password=CHANGE_ME")
+                .withPropertyValues("azs.api.part=PUBLIC", "azs.aaa.password=CHANGE_ME")
                 .run(context -> assertThat(context).hasSingleBean(SecretsGuardConfiguration.SecretsGuardRunner.class));
     }
 }

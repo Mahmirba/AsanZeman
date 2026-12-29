@@ -1,0 +1,24 @@
+<!--
+  D83: the parts of $CATALINA_BASE/conf/server.xml that Asan Zeman needs. Inside Tomcat these replace the
+  server.* settings of application.properties (server.port, server.shutdown, server.tomcat.remoteip.*), which only
+  apply to a java -jar start.
+-->
+
+<!-- 1. The HTTP connector on 8080, on virtual threads (as spring.threads.virtual.enabled does for java -jar, D24).
+        Only the part's own reverse proxy may reach this port. -->
+<Connector port="8080" protocol="HTTP/1.1"
+           useVirtualThreads="true"
+           connectionTimeout="20000"
+           maxPostSize="2097152"
+           URIEncoding="UTF-8" />
+
+<!-- 2. Inside <Host name="localhost" ...>: the client address for the audit log comes from X-Forwarded-For, trusted
+        ONLY from the proxy's own addresses (replace the regex). Without this valve every request looks as if it came
+        from the proxy. -->
+<Valve className="org.apache.catalina.valves.RemoteIpValve"
+       internalProxies="10\.1\.2\.(3|4)"
+       remoteIpHeader="X-Forwarded-For"
+       protocolHeader="X-Forwarded-Proto" />
+
+<!-- 3. Also inside <Host>: let Tomcat unpack and start the WAR, and do not start the sample applications.
+        Remove webapps/ROOT, docs, examples, manager and host-manager before installing ROOT.war. -->

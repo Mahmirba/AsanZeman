@@ -1,6 +1,6 @@
 # Deployment and operations runbook
 
-For the runtime decided in D55: the executable jar on VMs, in two parts (D59) each behind its own reverse proxy, against one Oracle database.
+For the runtime decided in D55 and D83: a WAR in Tomcat 11 on VMs (it also starts on its own with `java -jar`), in two parts (D59) each behind its own reverse proxy, against one Oracle database.
 Items marked **To agree** are proposals that need the ops team's or the DBA's answer.
 
 ## 1. What runs where
@@ -49,9 +49,8 @@ Oracle database.
 
 | What | Where |
 |---|---|
-| The jar | `/opt/asanzeman/asanzeman.jar`: the `backend/target/asanzeman-<version>.jar` that `./mvnw verify` builds, installed under this name |
-| The defaults | `/opt/asanzeman/config/application.properties`: the release's `config/application.properties` (repository root), copied with the jar. The jar holds no configuration (D77) |
-| Its configuration | `/etc/asanzeman/application.properties`, owner `asanzeman`, mode `600`, overriding the defaults. Template: `deploy/vm/application.server.example.properties` |
+| The application | `backend/target/asanzeman.war`, which `./mvnw verify` builds (D83). In **Tomcat 11** (the operations setup, section 2.2) it is `$CATALINA_BASE/webapps/ROOT.war`; without Tomcat it is `/opt/asanzeman/asanzeman.war`, started by the unit below with `java -jar` |
+| Its configuration | **one file**, `/etc/asanzeman/application.properties`, owner `asanzeman`, mode `600`, named by the environment variable **`ASANZEMAN_CONFIG`** (D84; set in the unit and in Tomcat's `setenv.sh`). Template: `config/application.properties` (repository root). It holds only what differs per server; everything else is built into the war (`asanzeman-defaults.properties`), and any of those keys can be overridden by adding it to the file |
 | Java options | `/etc/asanzeman/java.env`, optional (`JAVA_OPTS=-Xmx...`) |
 | The service | `deploy/vm/asanzeman.service` (systemd; **To agree:** the servers' operating system) |
 | Logs | standard output, one JSON line each (ECS format): the journal, or whatever collects it |
@@ -96,6 +95,29 @@ Each part's web server (**To agree:** the reverse proxy itself or a web server b
 The bank app must never be published on the public proxy: it would only show the bank login, since the public part has
 no bank endpoint, but it does not belong in the DMZ.
 
+### 2.2 Tomcat 11 (D83, the operations setup)
+
+One Tomcat 11 on Java 26 per VM, running only Asan Zeman; a BANK VM and a PUBLIC VM differ only in their
+`/etc/asanzeman/application.properties`, as above.
+
+1. **Java and options**: copy `deploy/tomcat/setenv.sh` to `$CATALINA_BASE/bin/setenv.sh`. It sets Java 26,
+   `--enable-preview` (without it Tomcat cannot load the application) and `ASANZEMAN_CONFIG`, the configuration
+   file (D84). The application stops at start, with a message saying so, if it does not find it.
+2. **`conf/server.xml`**: apply `deploy/tomcat/server.xml.snippet`: the connector on 8080 with virtual threads, and the
+   `RemoteIpValve` with the proxy's addresses. In Tomcat these replace the `server.*` settings
+   (`server.tomcat.remoteip.internal-proxies` and the built-in `server.shutdown`), which only apply to `java -jar`.
+3. **Install**: remove `webapps/ROOT`, `docs`, `examples`, `manager` and `host-manager`, then copy `asanzeman.war` as
+   **`webapps/ROOT.war`**, so the addresses stay `/api/...`, `/actuator/health`, `/swagger-ui.html` and the UI's
+   `apiUrl: '/api'` needs no change. (Installed as `asanzeman.war` everything moves under `/asanzeman/`.)
+4. **Start and check**: `bin/startup.sh`; `logs/catalina.out` has the `ASAN ZEMAN IS READY` line, with the addresses.
+5. **Health and metrics move to port 8080** (`/actuator/health`, `/actuator/prometheus`): Tomcat owns the ports, so the
+   application cannot open 8081, and it ignores `management.server.port` there. Point the monitoring system and the
+   proxy's health probe at 8080, and **let the proxy forward only `/api/`** (and `/swagger-ui`, `/v3/api-docs` where the
+   docs are wanted): `/actuator/prometheus` answers without a token, so it must not be reachable through the proxy,
+   least of all in the DMZ.
+6. **A release**: stop Tomcat, replace `webapps/ROOT.war` (remove the unpacked `webapps/ROOT/`), start it. The
+   migrations run at start as before (section 4).
+
 ## 3. First installation
 
 1. DBA: create the schemas and accounts, `db/dba/01_create_schemas.sql`; then follow section 4 for the tables.
@@ -112,22 +134,22 @@ no bank endpoint, but it does not belong in the DMZ.
    | Secrets | Bank VMs | Public VMs |
    |---|---|---|
    | datasource password, JWT key pair, API gateway, Yaghut base URL and technical account (`yaghut.technical-user.*`, D72), Notifier | yes | yes |
-   | `azs.integration.aaa.*`, `personnel-info.*`, `arcaptcha.bank.*` | yes | **no** |
-   | `azs.integration.arcaptcha.agency.*`, `arcaptcha.customer.*`, `inquiry.*` | no | yes |
-4. Install the jar, `config/application.properties` (as `/opt/asanzeman/config/application.properties`) and the
-   unit on every VM of both parts, and start the service. Check on each VM:
+   | `azs.aaa.*`, `personnel-info.*`, `arcaptcha.bank.*` | yes | **no** |
+   | `azs.arcaptcha.agency.*`, `arcaptcha.customer.*`, `inquiry.*` | no | yes |
+4. Install the war, the filled-in configuration file (as `/etc/asanzeman/application.properties`) and the unit (or
+   Tomcat, section 2.2) on every VM of both parts, and start the service. Check on each VM:
    * the log has one `ASAN ZEMAN IS READY` line with the addresses, the database and the schema (D80); a start that
      failed never writes it, and the cause is in the lines before it;
    * `curl -s localhost:8081/actuator/health` answers `{"status":"UP"}`;
    * the VM serves its own part and not the other (section 7.1).
    * The Swagger page is `http://<vm>:8080/swagger-ui.html`, the JSON `/v3/api-docs` (D80). They are open without a
      token while `springdoc.api-docs.enabled=true`; set it to `false` in `/etc/asanzeman/application.properties` to
-     turn them off on a part where nobody may read them. Set `spring.main.banner-mode=off` there too if the log
+     turn them off on a part where nobody may read them. Add `spring.main.banner-mode=off` there too if the log
      collector accepts only JSON lines.
    * A user who reports an error can quote its `correlationId` (in every error body); search the log for it.
    * Yaghut has two addresses on the same host (D82):
-     `azs.integration.yaghut.thirdparty-base-url=https://<host>/saman` (third-party login and the business calls) and
-     `azs.integration.yaghut.mobilet-base-url=https://<host>/samanIB` (mobilet login of agencies). A
+     `azs.yaghut.thirdparty-base-url=https://<host>/saman` (third-party login and the business calls) and
+     `azs.yaghut.mobilet-base-url=https://<host>/samanIB` (mobilet login of agencies). A
      `NoResourceFoundException` from Yaghut means one of them lacks its context path.
    * If a UI is published on another address than the API (its `environment.ts` has a full `apiUrl`), list that
      address in `azs.cors.allowed-origins` (D81), e.g. `https://panel.bank.ir`; otherwise the browser blocks its calls.
@@ -182,8 +204,8 @@ database and the tokens' signing key, so they must not stay on different version
 
 1. Database steps from section 4, if the release has migrations.
 2. For each VM in turn, the bank part's VMs first, then the public part's: take it out of its proxy;
-   `systemctl stop asanzeman` (requests in flight finish, up to 30 s: Spring's graceful-shutdown wait); replace the jar and
-   `/opt/asanzeman/config/application.properties` from the same commit; `systemctl start asanzeman`; wait for `:8081/actuator/health` to be `UP`; check its part (section 7.1); put it back in
+   `systemctl stop asanzeman` (requests in flight finish, up to 30 s: Spring's graceful-shutdown wait); replace the war
+   (the configuration file stays; add a key only if the release notes name a new per-server setting); `systemctl start asanzeman`; wait for `:8081/actuator/health` to be `UP`; check its part (section 7.1); put it back in
    its proxy. Keep at least one VM of each part in its proxy the whole time; on the bank part this also keeps the
    scheduled jobs running.
 3. Replace each part's UI files with the new build. Put `index.html` last, so a browser never loads an `index.html` whose

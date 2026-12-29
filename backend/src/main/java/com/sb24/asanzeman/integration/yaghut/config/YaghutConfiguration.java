@@ -27,7 +27,7 @@ public class YaghutConfiguration {
 
     private static void required(String value, String name, String what) {
         if (value == null || value.isBlank()) {
-            throw new IllegalStateException("azs.integration.yaghut." + name + " is not set: Yaghut's address for "
+            throw new IllegalStateException("azs.yaghut." + name + " is not set: Yaghut's address for "
                     + what + " (D82; it replaces base-url and login-base-url)");
         }
     }

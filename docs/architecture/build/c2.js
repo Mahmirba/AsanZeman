@@ -139,7 +139,7 @@ module.exports = () => [
   H3('۶-۳-۲ داده در حال انتقال (In Transit)'),
   ...BUL([
     'همه ارتباطات با TLS 1.2 یا 1.3 و HSTS. گواهی‌ها به‌طور پیش‌فرض بررسی می‌شوند.',
-    '**کلید بررسی گواهی برای هر سرویس (D38):** `azs.integration.<service>.tls.skip-verify` (پیش‌فرض `false`) بررسی گواهی را فقط برای همان کلاینت غیرفعال می‌کند و هرگز تنظیمات کل JVM را تغییر نمی‌دهد. در حالت `true`، در هر شروع یک WARN ثبت و یک متریک منتشر می‌شود.',
+    '**کلید بررسی گواهی برای هر سرویس (D38):** `azs.<service>.tls.skip-verify` (پیش‌فرض `false`) بررسی گواهی را فقط برای همان کلاینت غیرفعال می‌کند و هرگز تنظیمات کل JVM را تغییر نمی‌دهد. در حالت `true`، در هر شروع یک WARN ثبت و یک متریک منتشر می‌شود.',
     'یک Truststore اختیاری (`azs.tls.truststore.*`) پیکربندی‌پذیر است تا بانک بتواند با CA داخلی به اعتماد صحیح منتقل شود.',
   ]),
   H3('۶-۳-۳ فایل‌ها'),
@@ -148,19 +148,19 @@ module.exports = () => [
   P('**یک فایل پیکربندی (D36):** کل پروژه فقط یک `application.properties` دارد و فایل Profile (مانند `application-dev.properties`) وجود ندارد. هر سرور نسخه خود را با مقادیر واقعی دارد. تست‌ها مقادیر لازم را با `@DynamicPropertySource` جایگزین می‌کنند.'),
   P('**اسرار (D13):** این مقادیر در همان فایل هستند: حساب فنی یاقوت، `client_id` و `client_secret` گیت‌وی، `user` و `pass` نوتیفایر، حساب فنی AAA، کلیدهای ARcaptcha هر پنل، رمز پایگاه داده و کلید امضای JWT. نسخه مخزن فقط مقدار `CHANGE_ME` دارد و نسخه هر سرور فقط برای تیم عملیات قابل خواندن است (`chmod 600`). اگر هر سری هنوز `CHANGE_ME` باشد، برنامه شروع نمی‌شود.'),
   P('**اسرار هر بخش (D60، D72):** هر سرور فقط برای اسرار بخش خود بررسی می‌شود و اسرار بخش دیگر می‌تواند `CHANGE_ME` بماند. فقط بانک: AAA، personnelInfo و ARcaptcha بانک. فقط عمومی: ARcaptcha آژانس و مشتری و استعلام‌ها. هر دو: پایگاه داده، کلیدهای JWT، Gateway، آدرس یاقوت و **حساب فنی یاقوت** (برای سپرده‌های مشتری در بخش عمومی) و Notifier. حالت `ALL` همه را بررسی می‌کند.'),
-  CODE(`azs.integration.yaghut.base-url=CHANGE_ME
-azs.integration.yaghut.technical-user.username=CHANGE_ME
-azs.integration.yaghut.technical-user.password=CHANGE_ME
-azs.integration.gateway.client-id=CHANGE_ME
-azs.integration.gateway.client-secret=CHANGE_ME
-azs.integration.notifier.base-url=https://10.0.41.24:8012
-azs.integration.notifier.user=CHANGE_ME
-azs.integration.notifier.pass=CHANGE_ME
-azs.integration.aaa.url=https://biservice:8101/SB.SecrityService.DomainVer2/AuthorizationSrv.svc
-azs.integration.arcaptcha.bank.site-key=CHANGE_ME
-azs.integration.arcaptcha.bank.secret-key=CHANGE_ME
-azs.integration.arcaptcha.verify-enabled=true
-azs.integration.<service>.tls.skip-verify=false
+  CODE(`azs.yaghut.base-url=CHANGE_ME
+azs.yaghut.technical-user.username=CHANGE_ME
+azs.yaghut.technical-user.password=CHANGE_ME
+azs.gateway.client-id=CHANGE_ME
+azs.gateway.client-secret=CHANGE_ME
+azs.notifier.base-url=https://10.0.41.24:8012
+azs.notifier.user=CHANGE_ME
+azs.notifier.pass=CHANGE_ME
+azs.aaa.url=https://biservice:8101/SB.SecrityService.DomainVer2/AuthorizationSrv.svc
+azs.arcaptcha.bank.site-key=CHANGE_ME
+azs.arcaptcha.bank.secret-key=CHANGE_ME
+azs.arcaptcha.verify-enabled=true
+azs.<service>.tls.skip-verify=false
 azs.privacy.masking-enabled=false
 azs.otp.validity=120s
 azs.api.part=CHANGE_ME
@@ -345,9 +345,9 @@ Stage 2: [SHAHKAR, SEPAD, BLACKLIST, SAMA_CHEQUE, SAMAT, BOARD_RELATION,
   ], [0.5, 2.2, 1.6, 4.7]),
   H2('۷-۶ AAAService'),
   ...BUL([
-    '**نشانی:** `azs.integration.aaa.url`، پیش‌فرض `https://biservice:8101/SB.SecrityService.DomainVer2/AuthorizationSrv.svc`. SOAP 1.1، document/literal، SOAPAction برابر `http://www.sb24.com/Services/Security/AuthorizationSrv/GetRoleWindows/Request`.',
+    '**نشانی:** `azs.aaa.url`، پیش‌فرض `https://biservice:8101/SB.SecrityService.DomainVer2/AuthorizationSrv.svc`. SOAP 1.1، document/literal، SOAPAction برابر `http://www.sb24.com/Services/Security/AuthorizationSrv/GetRoleWindows/Request`.',
     '**کلاینت (D39):** Spring Web Services با کلاس‌های Jakarta JAXB که در زمان Build از WSDL کامل (`xsd0` تا `xsd28`) تولید می‌شوند. Stub قدیمی Axis2 استفاده نمی‌شود.',
-    '**هدر امنیتی:** `Wss4jSecurityInterceptor` یک `wsse:Security` با `mustUnderstand="0"` و `UsernameToken` از نوع `PasswordText` با حساب فنی AAA اضافه می‌کند؛ **بدون Timestamp**، مطابق کلاینت فعلی بانک. در صورت نیاز با `azs.integration.aaa.wss.timestamp` قابل افزودن است.',
+    '**هدر امنیتی:** `Wss4jSecurityInterceptor` یک `wsse:Security` با `mustUnderstand="0"` و `UsernameToken` از نوع `PasswordText` با حساب فنی AAA اضافه می‌کند؛ **بدون Timestamp**، مطابق کلاینت فعلی بانک. در صورت نیاز با `azs.aaa.wss.timestamp` قابل افزودن است.',
     '**درخواست:** `storageparam {ApplicationName, StoreName}` از پیکربندی و `param {UserName, Password}` واردشده توسط کاربر. **پاسخ:** `GetRoleWindowsResult {DetailError[], UserRoles[]}`؛ این پاسخ فیلدی برای انقضای رمز ندارد.',
     'SOAP Fault، Timeout یا خطای اتصال: خطای فنی و «بعداً تلاش کنید» (503).',
   ]),
@@ -362,7 +362,7 @@ Stage 2: [SHAHKAR, SEPAD, BLACKLIST, SAMA_CHEQUE, SAMAT, BOARD_RELATION,
     '`POST https://challenge.sb24.ir/api/arcaptcha/api/verify` با بدنه JSON `{ "challenge_id": <token>, "site_key": …, "secret_key": … }` و پاسخ `{ "success": true|false, "error-codes": [...] }`. **مستقیم و بدون توکن Gateway** (اصلاح نسخه ۱.۰).',
     'کلیدها برای هر پنل جداگانه پیکربندی می‌شوند. هر توکن فقط یک‌بار استفاده می‌شود. Timeout اتصال ۲ و خواندن ۵ ثانیه.',
     '`timeout-or-duplicate`، `invalid-input-response`، `missing-input-response`: 400 و «لطفاً کپچا را دوباره حل کنید.» خطاهای کلید (`invalid-input-secret` و مانند آن): خطای پیکربندی و هشدار.',
-    '**Fail Closed:** اگر ARcaptcha در دسترس نباشد، ورود رد می‌شود. پرچم `azs.integration.arcaptcha.verify-enabled` امکان دور زدن بررسی را فراهم می‌کند (مثلاً برای محیط تست)؛ در محیط عملیاتی باید `true` بماند.',
+    '**Fail Closed:** اگر ARcaptcha در دسترس نباشد، ورود رد می‌شود. پرچم `azs.arcaptcha.verify-enabled` امکان دور زدن بررسی را فراهم می‌کند (مثلاً برای محیط تست)؛ در محیط عملیاتی باید `true` بماند.',
   ]),
   H2('۷-۹ سامانه امضای دیجیتال و فرانگین — عملیات دستی'),
   P('امضای دیجیتال قراردادها و صدور و ابطال ضمانتنامه در فرانگین خارج از آسان ضمان و به‌صورت دستی توسط کاربر شعبه انجام می‌شود و هیچ یکپارچه‌سازی API وجود ندارد (ADR-005 و ADR-006).'),

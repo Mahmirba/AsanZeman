@@ -4,11 +4,11 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code azs.integration.arcaptcha.*} (D36, D37, D38). Keys are per panel. The CAPTCHA is the only brute-force defence of the
+ * {@code azs.arcaptcha.*} (D36, D37, D38). Keys are per panel. The CAPTCHA is the only brute-force defence of the
  * logins (D23), so switching it off ({@code verify-enabled=false}, for local mocks) also needs
  * {@code allow-disabled=true}; without it the application refuses to start.
  */
-@ConfigurationProperties("azs.integration.arcaptcha")
+@ConfigurationProperties("azs.arcaptcha")
 public record ArcaptchaProperties(
         String verifyUrl,
         boolean verifyEnabled,
@@ -22,8 +22,8 @@ public record ArcaptchaProperties(
 
     public ArcaptchaProperties {
         if (!verifyEnabled && !allowDisabled) {
-            throw new IllegalStateException("azs.integration.arcaptcha.verify-enabled=false switches the login CAPTCHA off; "
-                    + "that is for local mocks only and needs azs.integration.arcaptcha.allow-disabled=true");
+            throw new IllegalStateException("azs.arcaptcha.verify-enabled=false switches the login CAPTCHA off; "
+                    + "that is for local mocks only and needs azs.arcaptcha.allow-disabled=true");
         }
     }
 

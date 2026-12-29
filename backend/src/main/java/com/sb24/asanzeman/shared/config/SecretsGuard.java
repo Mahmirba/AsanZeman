@@ -21,15 +21,15 @@ public final class SecretsGuard {
 
     /** Used only by the bank part: bank login (AAA, personnelInfo, ARcaptcha). */
     static final List<String> BANK_ONLY = List.of(
-            "azs.integration.aaa.",
-            "azs.integration.personnel-info.",
-            "azs.integration.arcaptcha.bank.");
+            "azs.aaa.",
+            "azs.personnel-info.",
+            "azs.arcaptcha.bank.");
 
     /** Used only by the public part: agency and customer logins, and the inquiries the customer runs. */
     static final List<String> PUBLIC_ONLY = List.of(
-            "azs.integration.arcaptcha.agency.",
-            "azs.integration.arcaptcha.customer.",
-            "azs.integration.inquiry.");
+            "azs.arcaptcha.agency.",
+            "azs.arcaptcha.customer.",
+            "azs.inquiry.");
 
     private SecretsGuard() {
     }

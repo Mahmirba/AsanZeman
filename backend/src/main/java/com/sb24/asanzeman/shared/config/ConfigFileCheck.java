@@ -6,13 +6,14 @@ import org.springframework.core.Ordered;
 import org.springframework.core.env.ConfigurableEnvironment;
 
 /**
- * D77: the jar holds no configuration, so a start that found no {@code application.properties} stops at once with a
- * message that says where the file is looked for, instead of failing later on some unresolved placeholder. The file is
- * recognised by {@code spring.application.name}, which it always sets. Runs after Spring has read the config files.
+ * D77, D84: the jar holds only the built-in defaults, so a start that found no {@code application.properties} stops at
+ * once with a message that says where the file is looked for, instead of failing later on some missing setting. The
+ * file is recognised by {@code azs.api.part}, which it always sets and the defaults never do. Runs after Spring has
+ * read the config files.
  */
 public class ConfigFileCheck implements EnvironmentPostProcessor, Ordered {
 
-    static final String MARKER = "spring.application.name";
+    static final String MARKER = "azs.api.part";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
@@ -21,10 +22,11 @@ public class ConfigFileCheck implements EnvironmentPostProcessor, Ordered {
 
     static void verify(String marker) {
         if (marker == null || marker.isBlank()) {
-            throw new IllegalStateException("No application.properties was found (D77: it is not inside the jar). "
-                    + "It is config/application.properties at the repository root (D78), found from the root or from "
-                    + "backend/; else pass "
-                    + "--spring.config.location=file:<path>/application.properties");
+            throw new IllegalStateException("No application.properties was found, or it does not set " + MARKER
+                    + ". Set the environment variable " + ConfigFileLocation.VARIABLE
+                    + " to the file (D84), e.g. " + ConfigFileLocation.VARIABLE
+                    + "=/etc/asanzeman/application.properties (in Tomcat: bin/setenv.sh). Without it, "
+                    + "config/application.properties at the repository root is read, from the root or from backend/");
         }
     }
 

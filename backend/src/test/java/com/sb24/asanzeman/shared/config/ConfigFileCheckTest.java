@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.SpringApplication;
 import org.springframework.core.Ordered;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.env.MockEnvironment;
 
 class ConfigFileCheckTest {
@@ -17,19 +18,26 @@ class ConfigFileCheckTest {
 
     @Test
     void passesWhenTheConfigurationFileWasRead() {
-        var environment = new MockEnvironment().withProperty("spring.application.name", "asanzeman");
+        var environment = new MockEnvironment().withProperty("azs.api.part", "ALL");
 
         assertThatCode(() -> check.postProcessEnvironment(environment, new SpringApplication())).doesNotThrowAnyException();
     }
 
     @Test
-    void stopsTheStartNamingWhereTheFileIsLookedFor() {
+    void stopsTheStartNamingTheEnvironmentVariable() {
         assertThatThrownBy(() -> check.postProcessEnvironment(new MockEnvironment(), new SpringApplication()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("No application.properties was found")
-                .hasMessageContaining("config/application.properties")
-                .hasMessageContaining("--spring.config.location");
+                .hasMessageContaining("ASANZEMAN_CONFIG=/etc/asanzeman/application.properties")
+                .hasMessageContaining("config/application.properties");
         assertThatThrownBy(() -> ConfigFileCheck.verify(" ")).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void theBuiltInDefaultsDoNotSetTheMarker() {
+        // otherwise a start without the external file would not be noticed
+        assertThat(ConfigDefaults.load(new ClassPathResource(ConfigDefaults.FILE))
+                .containsProperty(ConfigFileCheck.MARKER)).isFalse();
     }
 
     @Test

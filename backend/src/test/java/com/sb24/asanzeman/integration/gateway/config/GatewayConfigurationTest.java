@@ -18,15 +18,15 @@ class GatewayConfigurationTest {
 
     private static String[] properties(boolean skipVerify) {
         return new String[] {
-                "azs.integration.gateway.token-url=https://gw.test/connect/token",
-                "azs.integration.gateway.client-id=id",
-                "azs.integration.gateway.client-secret=secret",
-                "azs.integration.gateway.refresh-before-expiry=5m",
-                "azs.integration.gateway.connect-timeout=3s",
-                "azs.integration.gateway.read-timeout=10s",
-                "azs.integration.gateway.token-retries=2",
-                "azs.integration.gateway.retry-backoff=500ms",
-                "azs.integration.gateway.tls.skip-verify=" + skipVerify};
+                "azs.gateway.token-url=https://gw.test/connect/token",
+                "azs.gateway.client-id=id",
+                "azs.gateway.client-secret=secret",
+                "azs.gateway.refresh-before-expiry=5m",
+                "azs.gateway.connect-timeout=3s",
+                "azs.gateway.read-timeout=10s",
+                "azs.gateway.token-retries=2",
+                "azs.gateway.retry-backoff=500ms",
+                "azs.gateway.tls.skip-verify=" + skipVerify};
     }
 
     @Test

@@ -164,7 +164,7 @@ class YaghutClientTest {
         assertThatThrownBy(() -> client.thirdpartyLogin("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class)
                 .hasMessageStartingWith("Yaghut is temporarily unavailable: Yaghut fault NoResourceFoundException on POST "
                         + LOGIN_URL + ": No static resource user/loginStatic.")
-                .hasMessageContaining("check azs.integration.yaghut.thirdparty-base-url");
+                .hasMessageContaining("check azs.yaghut.thirdparty-base-url");
     }
 
     @Test

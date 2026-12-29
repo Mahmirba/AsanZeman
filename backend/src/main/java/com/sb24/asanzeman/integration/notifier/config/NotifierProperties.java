@@ -4,8 +4,8 @@ import java.time.Duration;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-/** {@code azs.integration.notifier.*} (D34, D36, D38, D40): the SMS centre, called directly without a gateway token. */
-@ConfigurationProperties("azs.integration.notifier")
+/** {@code azs.notifier.*} (D34, D36, D38, D40): the SMS centre, called directly without a gateway token. */
+@ConfigurationProperties("azs.notifier")
 public record NotifierProperties(
         String baseUrl,
         String user,

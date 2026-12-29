@@ -16,17 +16,17 @@ class AaaConfigurationTest {
         new ApplicationContextRunner().withUserConfiguration(AaaConfiguration.class)
                 .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
                 .withPropertyValues(
-                        "azs.integration.aaa.url=https://aaa.test/AuthorizationSrv.svc",
-                        "azs.integration.aaa.application-name=app",
-                        "azs.integration.aaa.store-name=store",
-                        "azs.integration.aaa.username=tech",
-                        "azs.integration.aaa.password=pw",
-                        "azs.integration.aaa.role-map.Branch=BRANCH",
-                        "azs.integration.aaa.role-map.Admin=ADMIN",
-                        "azs.integration.aaa.wss.timestamp=false",
-                        "azs.integration.aaa.connect-timeout=3s",
-                        "azs.integration.aaa.read-timeout=10s",
-                        "azs.integration.aaa.tls.skip-verify=false")
+                        "azs.aaa.url=https://aaa.test/AuthorizationSrv.svc",
+                        "azs.aaa.application-name=app",
+                        "azs.aaa.store-name=store",
+                        "azs.aaa.username=tech",
+                        "azs.aaa.password=pw",
+                        "azs.aaa.role-map.Branch=BRANCH",
+                        "azs.aaa.role-map.Admin=ADMIN",
+                        "azs.aaa.wss.timestamp=false",
+                        "azs.aaa.connect-timeout=3s",
+                        "azs.aaa.read-timeout=10s",
+                        "azs.aaa.tls.skip-verify=false")
                 .run(context -> {
                     assertThat(context).hasSingleBean(AaaClient.class);
                     assertThat(context.getBean(AaaProperties.class).roleMap())

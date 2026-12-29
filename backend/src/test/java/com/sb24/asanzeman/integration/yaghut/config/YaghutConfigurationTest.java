@@ -17,13 +17,13 @@ class YaghutConfigurationTest {
         new ApplicationContextRunner().withUserConfiguration(YaghutConfiguration.class)
                 .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
                 .withPropertyValues(
-                        "azs.integration.yaghut.thirdparty-base-url=https://yaghut.test/saman",
-                        "azs.integration.yaghut.mobilet-base-url=https://yaghut.test/samanIB",
-                        "azs.integration.yaghut.technical-user.username=svc",
-                        "azs.integration.yaghut.technical-user.password=pw",
-                        "azs.integration.yaghut.connect-timeout=3s",
-                        "azs.integration.yaghut.read-timeout=10s",
-                        "azs.integration.yaghut.tls.skip-verify=false")
+                        "azs.yaghut.thirdparty-base-url=https://yaghut.test/saman",
+                        "azs.yaghut.mobilet-base-url=https://yaghut.test/samanIB",
+                        "azs.yaghut.technical-user.username=svc",
+                        "azs.yaghut.technical-user.password=pw",
+                        "azs.yaghut.connect-timeout=3s",
+                        "azs.yaghut.read-timeout=10s",
+                        "azs.yaghut.tls.skip-verify=false")
                 .run(context -> {
                     assertThat(context).hasSingleBean(YaghutClient.class);
                     assertThat(context).hasSingleBean(YaghutSessionManager.class);
@@ -36,9 +36,9 @@ class YaghutConfigurationTest {
     void aStartWithoutTheMobiletAddressStopsAndSaysWhichSetting() {
         new ApplicationContextRunner().withUserConfiguration(YaghutConfiguration.class)
                 .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
-                .withPropertyValues("azs.integration.yaghut.thirdparty-base-url=https://yaghut.test/saman",
-                        "azs.integration.yaghut.tls.skip-verify=false")
+                .withPropertyValues("azs.yaghut.thirdparty-base-url=https://yaghut.test/saman",
+                        "azs.yaghut.tls.skip-verify=false")
                 .run(context -> assertThat(context).getFailure().rootCause()
-                        .hasMessageContaining("azs.integration.yaghut.mobilet-base-url").hasMessageContaining("samanIB"));
+                        .hasMessageContaining("azs.yaghut.mobilet-base-url").hasMessageContaining("samanIB"));
     }
 }

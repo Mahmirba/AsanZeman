@@ -39,6 +39,21 @@ class StartupReportTest {
     }
 
     @Test
+    void inTomcatTheAddressesCarryTheContextPathAndHealthIsOnTheMainPort() {
+        // D83: what ServletContainerSettings leaves in the environment for asanzeman.war
+        MockEnvironment tomcat = new MockEnvironment()
+                .withProperty("server.address", "app1")
+                .withProperty("server.port", "8080")
+                .withProperty("management.server.port", "8080")
+                .withProperty(ServletContainerSettings.CONTEXT_PATH, "/asanzeman");
+
+        assertThat(new StartupReport(tomcat).report(Duration.ZERO))
+                .contains("API http://app1:8080/asanzeman/api")
+                .contains("health http://app1:8080/asanzeman/actuator/health")
+                .contains("Swagger http://app1:8080/asanzeman/swagger-ui.html");
+    }
+
+    @Test
     void aUserOrPasswordInTheJdbcUrlIsHidden() {
         assertThat(StartupReport.jdbcUrl("jdbc:oracle:thin:scott/tiger@//db:1521/x"))
                 .isEqualTo("jdbc:oracle:thin:***@//db:1521/x");

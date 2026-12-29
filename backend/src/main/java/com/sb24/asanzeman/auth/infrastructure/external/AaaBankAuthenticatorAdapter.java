@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * 6.2: any {@code DetailError} means AAA refused the user name or password; its code, description and inner exception
- * are logged in full (D22). Otherwise the AAA role names are mapped with {@code azs.integration.aaa.role-map} (default
+ * are logged in full (D22). Otherwise the AAA role names are mapped with {@code azs.aaa.role-map} (default
  * {@code Branch -> BRANCH}, {@code Admin -> ADMIN}); any other role is ignored.
  */
 @Component
@@ -55,7 +55,7 @@ public class AaaBankAuthenticatorAdapter implements BankAuthenticatorPort {
         try {
             return Optional.of(BankRole.valueOf(mapped.trim().toUpperCase(Locale.ROOT)));
         } catch (IllegalArgumentException e) {
-            log.error("azs.integration.aaa.role-map.{}={} is not an Asan Zeman role (BRANCH or ADMIN): ignored",
+            log.error("azs.aaa.role-map.{}={} is not an Asan Zeman role (BRANCH or ADMIN): ignored",
                     aaaRole, mapped);
             return Optional.empty();
         }

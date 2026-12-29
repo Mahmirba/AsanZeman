@@ -10,12 +10,12 @@ import org.springframework.core.env.Environment;
 import org.springframework.web.client.RestClient;
 
 /**
- * Builds the client of one inquiry from {@code azs.integration.inquiry.<name>.*} (5.3): its own timeout, retries and
+ * Builds the client of one inquiry from {@code azs.inquiry.<name>.*} (5.3): its own timeout, retries and
  * fixed fields, the shared host and TLS setting, and the gateway bearer token. A missing {@code path} stops the startup.
  */
 public class InquiryClients {
 
-    private static final String PREFIX = "azs.integration.inquiry";
+    private static final String PREFIX = "azs.inquiry";
 
     private final Binder binder;
     private final GatewayBearerInterceptor bearer;

@@ -112,7 +112,7 @@ public class NotifierClient {
             throw new NotifierRejectedException(reply.body());
         }
         if (reply.status() == 403) {
-            log.error("Notifier refused our credentials (403), check azs.integration.notifier: {}", reply.body());
+            log.error("Notifier refused our credentials (403), check azs.notifier: {}", reply.body());
             throw new NotifierCredentialsException(reply.body());
         }
         if (reply.status() < 200 || reply.status() >= 300) {

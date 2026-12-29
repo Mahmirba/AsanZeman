@@ -24,9 +24,9 @@ class NotifierConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withUserConfiguration(Meters.class, NotifierConfiguration.class)
-            .withPropertyValues("azs.integration.notifier.base-url=https://notifier.test",
-                    "azs.integration.notifier.user=u", "azs.integration.notifier.pass=p",
-                    "azs.integration.notifier.client-name=AZS");
+            .withPropertyValues("azs.notifier.base-url=https://notifier.test",
+                    "azs.notifier.user=u", "azs.notifier.pass=p",
+                    "azs.notifier.client-name=AZS");
 
     @Test
     void buildsTheClientAndBindsTheSettings() {

@@ -274,7 +274,7 @@ public class YaghutClient {
     /** The likely cause of a fault that is a set-up mistake rather than an outage. */
     private static String hint(String fault) {
         return "NoResourceFoundException".equals(fault)
-                ? " (Yaghut has no such address: check azs.integration.yaghut.thirdparty-base-url (…/saman) and "
+                ? " (Yaghut has no such address: check azs.yaghut.thirdparty-base-url (…/saman) and "
                         + "mobilet-base-url (…/samanIB), they may lack their context path)"
                 : "";
     }

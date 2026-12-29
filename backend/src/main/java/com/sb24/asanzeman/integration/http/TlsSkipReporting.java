@@ -16,7 +16,7 @@ public final class TlsSkipReporting {
 
     public static void report(String service, boolean skipVerify, MeterRegistry meters) {
         if (skipVerify) {
-            log.warn("TLS certificate checking is OFF for {} (azs.integration.{}.tls.skip-verify=true)", service,
+            log.warn("TLS certificate checking is OFF for {} (azs.{}.tls.skip-verify=true)", service,
                     service);
         }
         Gauge.builder(METRIC, () -> skipVerify ? 1 : 0).tag("service", service).register(meters);

@@ -13,6 +13,8 @@
     <groupId>com.sb24</groupId>
     <artifactId>asanzeman</artifactId>
     <version>0.1.0-SNAPSHOT</version>
+    <!-- D83: a WAR for Tomcat 11 in operations; it still starts with java -jar (IDE, mvnw, the systemd unit) -->
+    <packaging>war</packaging>
     <name>asanzeman</name>
     <description>Asan Zeman - travel-return guarantee issuance (modular monolith)</description>
 
@@ -77,6 +79,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
+        </dependency>
+        <!-- D83: Tomcat comes from the server, so it is not in WEB-INF/lib; java -jar finds it in WEB-INF/lib-provided -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-tomcat</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -270,6 +278,8 @@
     </dependencies>
 
     <build>
+        <!-- target/asanzeman.war; installed in Tomcat as webapps/ROOT.war, so the addresses stay /api/... (D83) -->
+        <finalName>asanzeman</finalName>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>

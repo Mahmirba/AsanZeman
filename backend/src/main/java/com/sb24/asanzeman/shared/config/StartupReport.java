@@ -41,12 +41,15 @@ public class StartupReport {
         String host = host();
         String port = env.getProperty("local.server.port", env.getProperty("server.port", "8080"));
         String managementPort = env.getProperty("local.management.port", env.getProperty("management.server.port"));
-        String context = env.getProperty("server.servlet.context-path", "");
+        // in Tomcat (D83) the context path is the WAR's name, not a property: ServletContainerSettings passes it on
+        String context = env.getProperty(ServletContainerSettings.CONTEXT_PATH,
+                env.getProperty("server.servlet.context-path", ""));
         String api = "http://" + host + ":" + port + context;
+        boolean ownPort = managementPort != null && !managementPort.equals(port);
         StringBuilder line = new StringBuilder(READY)
                 .append(" in ").append(seconds(took))
                 .append(" | API ").append(api).append("/api")
-                .append(" | health ").append(managementPort == null ? api : "http://" + host + ":" + managementPort)
+                .append(" | health ").append(ownPort ? "http://" + host + ":" + managementPort : api)
                 .append("/actuator/health")
                 .append(" | Swagger ").append(swagger(api))
                 .append(" | database ").append(jdbcUrl(env.getProperty("spring.datasource.url")))

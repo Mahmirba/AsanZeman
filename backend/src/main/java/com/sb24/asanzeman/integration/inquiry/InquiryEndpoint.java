@@ -4,10 +4,10 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * {@code azs.integration.inquiry.<name>.*} (5.3, D4): where one inquiry lives, how long it may take, how often a
+ * {@code azs.inquiry.<name>.*} (5.3, D4): where one inquiry lives, how long it may take, how often a
  * failed call is repeated, and the fixed request fields that differ per environment ({@code fields}).
  *
- * @param baseUrl overrides {@code azs.integration.inquiry.base-url} for services on another host
+ * @param baseUrl overrides {@code azs.inquiry.base-url} for services on another host
  */
 public record InquiryEndpoint(String baseUrl, String path, Duration timeout, Integer retries,
         Map<String, String> fields) {
@@ -28,7 +28,7 @@ public record InquiryEndpoint(String baseUrl, String path, Duration timeout, Int
     public String field(String name) {
         String value = fields.get(name);
         if (value == null || value.isBlank()) {
-            throw new IllegalStateException("azs.integration.inquiry.<name>.fields." + name + " is not set");
+            throw new IllegalStateException("azs.inquiry.<name>.fields." + name + " is not set");
         }
         return value;
     }

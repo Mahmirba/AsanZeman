@@ -5,10 +5,10 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * {@code azs.integration.aaa.*} (6.2, D39). {@code username} and {@code password} are the AAA <em>technical account</em>
+ * {@code azs.aaa.*} (6.2, D39). {@code username} and {@code password} are the AAA <em>technical account</em>
  * (secrets, D13). {@code roleMap} maps an AAA role name to an Asan Zeman role, for example {@code Branch -> BRANCH}.
  */
-@ConfigurationProperties("azs.integration.aaa")
+@ConfigurationProperties("azs.aaa")
 public record AaaProperties(
         String url,
         String applicationName,

@@ -95,7 +95,7 @@ public class YaghutSessionManager {
         try {
             return client.thirdpartyLogin(username, password).session();
         } catch (YaghutException e) {
-            log.error("Yaghut refused the technical account, check azs.integration.yaghut.technical-user: {}",
+            log.error("Yaghut refused the technical account, check azs.yaghut.technical-user: {}",
                     e.getMessage());
             throw new TemporarilyUnavailableException(YaghutClient.SERVICE, e);
         }
