@@ -29,7 +29,9 @@ import org.springframework.web.client.RestClient;
 
 class YaghutClientTest {
 
-    private static final String BASE = "https://yaghut.test";
+    private static final String BASE = "https://yaghut.test/saman";
+    private static final String LOGIN_BASE = "https://yaghut.test/samanIB";
+    private static final String USER_LOGIN_URL = LOGIN_BASE + "/user/loginStatic";
     private static final String LOGIN_URL = BASE + "/user/loginStatic";
     private static final String BRANCHES_URL = BASE + "/branches";
 
@@ -49,7 +51,7 @@ class YaghutClientTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new YaghutClient(builder.build(), BASE);
+        client = new YaghutClient(builder.build(), BASE, LOGIN_BASE);
     }
 
     private static DefaultResponseCreator json(String body) {
@@ -71,7 +73,7 @@ class YaghutClientTest {
                 .andRespond(json(LOGIN_JSON).header(HttpHeaders.SET_COOKIE, "BIGipServerPool=123; path=/")
                         .header(HttpHeaders.SET_COOKIE, "JSESSIONID=ABC123; Path=/; HttpOnly"));
 
-        YaghutLogin login = client.login("svc", "pw");
+        YaghutLogin login = client.thirdpartyLogin("svc", "pw");
 
         // the body's sessionId is ignored: only the JSESSIONID cookie counts
         assertThat(login.session().jsessionId()).isEqualTo("ABC123");
@@ -85,14 +87,28 @@ class YaghutClientTest {
     }
 
     @Test
+    void theMobiletLoginGoesToSamanIbAndTheThirdpartyLoginToSaman() {
+        // D82: the same loginStatic, under two context paths
+        server.expect(requestTo("https://yaghut.test/samanIB/user/loginStatic"))
+                .andExpect(content().json("{\"username\":\"agency\",\"password\":\"pw\"}"))
+                .andRespond(json(LOGIN_JSON).header(HttpHeaders.SET_COOKIE, "JSESSIONID=U1"));
+        server.expect(requestTo("https://yaghut.test/saman/user/loginStatic"))
+                .andRespond(json(LOGIN_JSON).header(HttpHeaders.SET_COOKIE, "JSESSIONID=T1"));
+
+        assertThat(client.mobiletLogin("agency", "pw").session().jsessionId()).isEqualTo("U1");
+        assertThat(client.thirdpartyLogin("svc", "pw").session().jsessionId()).isEqualTo("T1");
+        server.verify();
+    }
+
+    @Test
     void loginReadsAnAgencyAndKeepsTheRawPasswordExpiration() {
-        server.expect(requestTo(LOGIN_URL)).andRespond(json("""
+        server.expect(requestTo(USER_LOGIN_URL)).andRespond(json("""
                 {"result": {"cif": "9001", "code": "0012345678", "name": "Agency", "temporarySessionId": "T1",
                  "temporaryCause": "TICKET_LOGIN", "sessionExpirationDate": null,
                  "passwordExpirationBean": {"expired": true}}}""")
                 .header(HttpHeaders.SET_COOKIE, "JSESSIONID=S9"));
 
-        YaghutLogin login = client.login("agency", "pw");
+        YaghutLogin login = client.mobiletLogin("agency", "pw");
 
         assertThat(login.cif()).isEqualTo("9001");
         assertThat(login.code()).isEqualTo("0012345678");
@@ -107,7 +123,7 @@ class YaghutClientTest {
         server.expect(requestTo(LOGIN_URL)).andRespond(json(LOGIN_JSON)
                 .header(HttpHeaders.SET_COOKIE, "other=1; path=/").header(HttpHeaders.SET_COOKIE, "JSESSIONID=; Path=/"));
 
-        assertThatThrownBy(() -> client.login("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class);
+        assertThatThrownBy(() -> client.thirdpartyLogin("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class);
     }
 
     @Test
@@ -116,7 +132,7 @@ class YaghutClientTest {
                 json("{\"result\":{\"sessionExpirationDate\":\"soon\"}}")
                         .header(HttpHeaders.SET_COOKIE, "JSESSIONID=S1"));
 
-        assertThatThrownBy(() -> client.login("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class);
+        assertThatThrownBy(() -> client.thirdpartyLogin("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class);
     }
 
     @Test
@@ -124,7 +140,7 @@ class YaghutClientTest {
         server.expect(requestTo(LOGIN_URL))
                 .andRespond(fault(HttpStatus.OK, "InvalidCredentialsWSException", "bad password"));
 
-        assertThatThrownBy(() -> client.login("svc", "bad")).isInstanceOfSatisfying(YaghutException.class,
+        assertThatThrownBy(() -> client.thirdpartyLogin("svc", "bad")).isInstanceOfSatisfying(YaghutException.class,
                 ex -> assertThat(ex.fault()).isEqualTo(YaghutException.Fault.INVALID_CREDENTIALS));
     }
 
@@ -133,7 +149,7 @@ class YaghutClientTest {
         server.expect(requestTo(LOGIN_URL))
                 .andRespond(fault(HttpStatus.OK, "SuspectedCustomerWSException", "suspected"));
 
-        assertThatThrownBy(() -> client.login("c", "pw")).isInstanceOfSatisfying(YaghutException.class,
+        assertThatThrownBy(() -> client.thirdpartyLogin("c", "pw")).isInstanceOfSatisfying(YaghutException.class,
                 ex -> assertThat(ex.fault()).isEqualTo(YaghutException.Fault.SUSPECTED_CUSTOMER));
     }
 
@@ -145,10 +161,10 @@ class YaghutClientTest {
         server.expect(requestTo(LOGIN_URL)).andRespond(fault(HttpStatus.INTERNAL_SERVER_ERROR,
                 "NoResourceFoundException", "No static resource user/loginStatic."));
 
-        assertThatThrownBy(() -> client.login("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class)
+        assertThatThrownBy(() -> client.thirdpartyLogin("svc", "pw")).isInstanceOf(TemporarilyUnavailableException.class)
                 .hasMessageStartingWith("Yaghut is temporarily unavailable: Yaghut fault NoResourceFoundException on POST "
                         + LOGIN_URL + ": No static resource user/loginStatic.")
-                .hasMessageContaining("check azs.integration.yaghut.base-url");
+                .hasMessageContaining("check azs.integration.yaghut.thirdparty-base-url");
     }
 
     @Test

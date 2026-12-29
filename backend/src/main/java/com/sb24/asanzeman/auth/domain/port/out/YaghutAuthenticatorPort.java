@@ -2,7 +2,10 @@ package com.sb24.asanzeman.auth.domain.port.out;
 
 import com.sb24.asanzeman.auth.domain.model.YaghutAccount;
 
-/** Logs a user in at Yaghut ({@code loginStatic}, 5.4). Agencies and customers use their own credentials. */
+/**
+ * Logs an agency in at Yaghut ({@code loginStatic}, 5.4) with its own credentials. Customers never log in this way:
+ * they use an SMS code.
+ */
 public interface YaghutAuthenticatorPort {
 
     /**

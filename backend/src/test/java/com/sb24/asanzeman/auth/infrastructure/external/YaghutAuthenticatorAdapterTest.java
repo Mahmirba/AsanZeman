@@ -29,7 +29,7 @@ class YaghutAuthenticatorAdapterTest {
     private YaghutClient client;
 
     private YaghutAccount account(String temporaryId, String expiration) {
-        when(client.login("u", "p")).thenReturn(new YaghutLogin(new YaghutSession("S1", END), "Agency", "9001",
+        when(client.mobiletLogin("u", "p")).thenReturn(new YaghutLogin(new YaghutSession("S1", END), "Agency", "9001",
                 "0012345678", temporaryId, null, expiration));
         return adapter().login("u", "p");
     }
@@ -67,19 +67,19 @@ class YaghutAuthenticatorAdapterTest {
 
     @Test
     void businessFaultsBecomeLoginRefusals() {
-        doThrow(new YaghutException(YaghutException.Fault.INVALID_CREDENTIALS, "m")).when(client).login("u", "p");
+        doThrow(new YaghutException(YaghutException.Fault.INVALID_CREDENTIALS, "m")).when(client).mobiletLogin("u", "p");
         assertThatThrownBy(() -> adapter().login("u", "p")).isInstanceOf(InvalidYaghutCredentialsException.class);
 
-        doThrow(new YaghutException(YaghutException.Fault.SUSPECTED_CUSTOMER, "m")).when(client).login("u", "p");
+        doThrow(new YaghutException(YaghutException.Fault.SUSPECTED_CUSTOMER, "m")).when(client).mobiletLogin("u", "p");
         assertThatThrownBy(() -> adapter().login("u", "p")).isInstanceOf(SuspectedCustomerException.class);
 
-        doThrow(new YaghutException(YaghutException.Fault.SERVICE_ACCESS_DENIED, "m")).when(client).login("u", "p");
+        doThrow(new YaghutException(YaghutException.Fault.SERVICE_ACCESS_DENIED, "m")).when(client).mobiletLogin("u", "p");
         assertThatThrownBy(() -> adapter().login("u", "p")).isInstanceOf(YaghutAccessDeniedException.class);
     }
 
     @Test
     void anyOtherFaultIsTechnical() {
-        doThrow(new YaghutException(YaghutException.Fault.INVALID_SESSION, "m")).when(client).login("u", "p");
+        doThrow(new YaghutException(YaghutException.Fault.INVALID_SESSION, "m")).when(client).mobiletLogin("u", "p");
 
         assertThatThrownBy(() -> adapter().login("u", "p")).isInstanceOf(TemporarilyUnavailableException.class);
     }
@@ -87,7 +87,7 @@ class YaghutAuthenticatorAdapterTest {
     @Test
     void technicalFailuresPassThrough() {
         var down = new TemporarilyUnavailableException("Yaghut", new RuntimeException("timeout"));
-        doThrow(down).when(client).login("u", "p");
+        doThrow(down).when(client).mobiletLogin("u", "p");
 
         assertThatThrownBy(() -> adapter().login("u", "p")).isSameAs(down);
     }

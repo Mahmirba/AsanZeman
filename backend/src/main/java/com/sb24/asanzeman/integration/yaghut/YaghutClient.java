@@ -43,22 +43,45 @@ public class YaghutClient {
     }
 
     private final RestClient restClient;
-    private final String baseUrl;
+    private final String thirdpartyBaseUrl;
+    private final String mobiletBaseUrl;
 
-    public YaghutClient(RestClient restClient, String baseUrl) {
+    /**
+     * D82: Yaghut serves the same {@code loginStatic} under two context paths.
+     *
+     * @param thirdpartyBaseUrl {@code …/saman}: the third-party login (the technical account) and every call made
+     *        with a session ({@code branches}, {@code customerDetailInfo}, {@code deposit})
+     * @param mobiletBaseUrl {@code …/samanIB}: the mobilet login, an agency with its own credentials (customers never
+     *        log in at Yaghut: they use an SMS code)
+     */
+    public YaghutClient(RestClient restClient, String thirdpartyBaseUrl, String mobiletBaseUrl) {
         this.restClient = restClient;
-        this.baseUrl = baseUrl;
+        this.thirdpartyBaseUrl = thirdpartyBaseUrl;
+        this.mobiletBaseUrl = mobiletBaseUrl;
     }
 
     /**
-     * {@code POST /user/loginStatic}.
+     * {@code POST …/saman/user/loginStatic}: the third-party login of the technical account, whose session the
+     * business calls use.
      *
      * @throws YaghutException for {@code InvalidCredentialsWSException} and {@code SuspectedCustomerWSException}
      * @throws TemporarilyUnavailableException on a technical failure, or when no {@code JSESSIONID} comes back (the
      *         old session is never reused instead)
      */
-    public YaghutLogin login(String username, String password) {
-        Reply reply = post("/user/loginStatic", Map.of("username", username, "password", password), null);
+    public YaghutLogin thirdpartyLogin(String username, String password) {
+        return loginAt(thirdpartyBaseUrl, username, password);
+    }
+
+    /**
+     * {@code POST …/samanIB/user/loginStatic}: the mobilet login, an agency with its own credentials (D82). The call
+     * and its answer are the same as {@link #thirdpartyLogin}; only the address differs.
+     */
+    public YaghutLogin mobiletLogin(String username, String password) {
+        return loginAt(mobiletBaseUrl, username, password);
+    }
+
+    private YaghutLogin loginAt(String base, String username, String password) {
+        Reply reply = post(base, "/user/loginStatic", Map.of("username", username, "password", password), null);
         Map<String, Object> result = result(reply);
         String jsessionId = jsessionId(reply.setCookies());
         if (jsessionId == null) {
@@ -171,7 +194,11 @@ public class YaghutClient {
     // ---- transport ---------------------------------------------------------------------------------------------
 
     private Reply post(String path, Object body, YaghutSession session) {
-        String url = baseUrl + path;
+        return post(thirdpartyBaseUrl, path, body, session);
+    }
+
+    private Reply post(String base, String path, Object body, YaghutSession session) {
+        String url = base + path;
         try {
             return restClient.post().uri(url).contentType(MediaType.APPLICATION_JSON)
                     .headers(headers -> {
@@ -247,7 +274,8 @@ public class YaghutClient {
     /** The likely cause of a fault that is a set-up mistake rather than an outage. */
     private static String hint(String fault) {
         return "NoResourceFoundException".equals(fault)
-                ? " (Yaghut has no such address: check azs.integration.yaghut.base-url, it may lack a context path)"
+                ? " (Yaghut has no such address: check azs.integration.yaghut.thirdparty-base-url (…/saman) and "
+                        + "mobilet-base-url (…/samanIB), they may lack their context path)"
                 : "";
     }
 

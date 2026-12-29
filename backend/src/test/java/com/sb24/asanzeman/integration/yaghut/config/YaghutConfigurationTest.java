@@ -17,7 +17,8 @@ class YaghutConfigurationTest {
         new ApplicationContextRunner().withUserConfiguration(YaghutConfiguration.class)
                 .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
                 .withPropertyValues(
-                        "azs.integration.yaghut.base-url=https://yaghut.test",
+                        "azs.integration.yaghut.thirdparty-base-url=https://yaghut.test/saman",
+                        "azs.integration.yaghut.mobilet-base-url=https://yaghut.test/samanIB",
                         "azs.integration.yaghut.technical-user.username=svc",
                         "azs.integration.yaghut.technical-user.password=pw",
                         "azs.integration.yaghut.connect-timeout=3s",
@@ -29,5 +30,15 @@ class YaghutConfigurationTest {
                     assertThat(context.getBean(MeterRegistry.class).get("azs.tls.skip.verify")
                             .tag("service", "yaghut").gauge().value()).isEqualTo(0.0);
                 });
+    }
+
+    @Test
+    void aStartWithoutTheMobiletAddressStopsAndSaysWhichSetting() {
+        new ApplicationContextRunner().withUserConfiguration(YaghutConfiguration.class)
+                .withBean(MeterRegistry.class, SimpleMeterRegistry::new)
+                .withPropertyValues("azs.integration.yaghut.thirdparty-base-url=https://yaghut.test/saman",
+                        "azs.integration.yaghut.tls.skip-verify=false")
+                .run(context -> assertThat(context).getFailure().rootCause()
+                        .hasMessageContaining("azs.integration.yaghut.mobilet-base-url").hasMessageContaining("samanIB"));
     }
 }

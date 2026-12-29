@@ -44,17 +44,17 @@ class YaghutSessionManagerTest {
 
     @Test
     void logsInOnceAndReusesTheSession() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", clock.instant().plus(Duration.ofHours(1))));
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", clock.instant().plus(Duration.ofHours(1))));
 
         assertThat(manager.withTechnicalSession(YaghutSession::jsessionId)).isEqualTo("S1");
         assertThat(manager.withTechnicalSession(YaghutSession::jsessionId)).isEqualTo("S1");
 
-        verify(client, times(1)).login("svc", "pw");
+        verify(client, times(1)).thirdpartyLogin("svc", "pw");
     }
 
     @Test
     void logsInAgainOnceTheEndTimeHasPassed() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", clock.instant().plus(Duration.ofHours(1))),
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", clock.instant().plus(Duration.ofHours(1))),
                 login("S2", clock.instant().plus(Duration.ofHours(5))));
         manager.withTechnicalSession(YaghutSession::jsessionId);
 
@@ -65,18 +65,18 @@ class YaghutSessionManagerTest {
 
     @Test
     void aSessionWithoutAnEndTimeIsKeptUntilYaghutRefusesIt() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", null));
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", null));
         manager.withTechnicalSession(YaghutSession::jsessionId);
 
         clock.advance(Duration.ofDays(30));
         manager.withTechnicalSession(YaghutSession::jsessionId);
 
-        verify(client, times(1)).login("svc", "pw");
+        verify(client, times(1)).thirdpartyLogin("svc", "pw");
     }
 
     @Test
     void anInvalidSessionLogsInAgainAndRepeatsTheCallOnce() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", null), login("S2", null));
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", null), login("S2", null));
         List<String> used = new ArrayList<>();
 
         String result = manager.withTechnicalSession(session -> {
@@ -89,23 +89,23 @@ class YaghutSessionManagerTest {
 
         assertThat(result).isEqualTo("done");
         assertThat(used).containsExactly("S1", "S2");
-        verify(client, times(2)).login("svc", "pw");
+        verify(client, times(2)).thirdpartyLogin("svc", "pw");
     }
 
     @Test
     void aSessionRefusedAgainAfterAFreshLoginIsTechnical() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", null), login("S2", null));
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", null), login("S2", null));
 
         assertThatThrownBy(() -> manager.withTechnicalSession(session -> {
             throw fault(YaghutException.Fault.INVALID_SESSION);
         })).isInstanceOf(TemporarilyUnavailableException.class);
 
-        verify(client, times(2)).login("svc", "pw");
+        verify(client, times(2)).thirdpartyLogin("svc", "pw");
     }
 
     @Test
     void accessDeniedIsTechnicalAndNotRetried() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", null));
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", null));
         AtomicInteger calls = new AtomicInteger();
 
         assertThatThrownBy(() -> manager.withTechnicalSession(session -> {
@@ -114,12 +114,12 @@ class YaghutSessionManagerTest {
         })).isInstanceOf(TemporarilyUnavailableException.class);
 
         assertThat(calls.get()).isEqualTo(1);
-        verify(client, times(1)).login("svc", "pw");
+        verify(client, times(1)).thirdpartyLogin("svc", "pw");
     }
 
     @Test
     void otherFaultsReachTheCallerUnchanged() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", null));
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", null));
 
         assertThatThrownBy(() -> manager.withTechnicalSession(session -> {
             throw fault(YaghutException.Fault.INVALID_CUSTOMER);
@@ -129,7 +129,7 @@ class YaghutSessionManagerTest {
 
     @Test
     void anOtherFaultOnTheRepeatedCallReachesTheCallerToo() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", null), login("S2", null));
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", null), login("S2", null));
 
         assertThatThrownBy(() -> manager.withTechnicalSession(session -> {
             if (session.jsessionId().equals("S1")) {
@@ -142,27 +142,27 @@ class YaghutSessionManagerTest {
 
     @Test
     void aRefusedTechnicalAccountIsAConfigurationErrorAndNothingIsCalled() {
-        when(client.login("svc", "pw")).thenThrow(fault(YaghutException.Fault.INVALID_CREDENTIALS));
+        when(client.thirdpartyLogin("svc", "pw")).thenThrow(fault(YaghutException.Fault.INVALID_CREDENTIALS));
         AtomicInteger calls = new AtomicInteger();
 
         assertThatThrownBy(() -> manager.withTechnicalSession(session -> calls.incrementAndGet()))
                 .isInstanceOf(TemporarilyUnavailableException.class);
 
         assertThat(calls.get()).isZero();
-        verify(client, times(1)).login("svc", "pw"); // no retry, so the account is not locked
+        verify(client, times(1)).thirdpartyLogin("svc", "pw"); // no retry, so the account is not locked
     }
 
     @Test
     void aTechnicalLoginFailureReachesTheCaller() {
         var down = new TemporarilyUnavailableException("Yaghut", new RuntimeException("timeout"));
-        when(client.login("svc", "pw")).thenThrow(down);
+        when(client.thirdpartyLogin("svc", "pw")).thenThrow(down);
 
         assertThatThrownBy(() -> manager.withTechnicalSession(YaghutSession::jsessionId)).isSameAs(down);
     }
 
     @Test
     void aNewerSessionOfAnotherCallerIsNotDiscarded() {
-        when(client.login("svc", "pw")).thenReturn(login("S1", clock.instant().plus(Duration.ofMinutes(1))),
+        when(client.thirdpartyLogin("svc", "pw")).thenReturn(login("S1", clock.instant().plus(Duration.ofMinutes(1))),
                 login("S2", null));
         List<String> used = new ArrayList<>();
 
@@ -180,13 +180,13 @@ class YaghutSessionManagerTest {
         // the repeat uses S2 and does not send a third login
         assertThat(result).isEqualTo("S2");
         assertThat(used).containsExactly("S1", "S2");
-        verify(client, times(2)).login("svc", "pw");
+        verify(client, times(2)).thirdpartyLogin("svc", "pw");
     }
 
     @Test
     void manyCallersAtOnceSendOneLogin() throws Exception {
         AtomicInteger logins = new AtomicInteger();
-        when(client.login("svc", "pw")).thenAnswer(invocation -> {
+        when(client.thirdpartyLogin("svc", "pw")).thenAnswer(invocation -> {
             logins.incrementAndGet();
             Thread.sleep(150);
             return login("SHARED", null);

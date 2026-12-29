@@ -93,7 +93,7 @@ public class YaghutSessionManager {
 
     private YaghutSession login() {
         try {
-            return client.login(username, password).session();
+            return client.thirdpartyLogin(username, password).session();
         } catch (YaghutException e) {
             log.error("Yaghut refused the technical account, check azs.integration.yaghut.technical-user: {}",
                     e.getMessage());

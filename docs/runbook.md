@@ -125,6 +125,10 @@ no bank endpoint, but it does not belong in the DMZ.
      turn them off on a part where nobody may read them. Set `spring.main.banner-mode=off` there too if the log
      collector accepts only JSON lines.
    * A user who reports an error can quote its `correlationId` (in every error body); search the log for it.
+   * Yaghut has two addresses on the same host (D82):
+     `azs.integration.yaghut.thirdparty-base-url=https://<host>/saman` (third-party login and the business calls) and
+     `azs.integration.yaghut.mobilet-base-url=https://<host>/samanIB` (mobilet login of agencies). A
+     `NoResourceFoundException` from Yaghut means one of them lacks its context path.
    * If a UI is published on another address than the API (its `environment.ts` has a full `apiUrl`), list that
      address in `azs.cors.allowed-origins` (D81), e.g. `https://panel.bank.ir`; otherwise the browser blocks its calls.
 5. Load the branches: the nightly job does it at 02:00, or when the first **bank** VM starts with the table empty (D32).
