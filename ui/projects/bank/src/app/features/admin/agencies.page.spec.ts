@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
+import { Subject, firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { AdminAgency, AdminAgencyBody, AdminAgencyProfile, AdminAgencyRegistration, AdminApi } from '../../api/admin.api';
 import { AgenciesPage, agencyColumns } from './agencies.page';
 
@@ -169,5 +169,34 @@ describe('AgenciesPage', () => {
     expect(failing.page.failed()).toContain('ممکن نشد');
     failing.page.startRegister();
     expect(failing.page.failed()).toBe('');
+  });
+
+  it('drops the answer of a search for a national ID the admin has changed meanwhile', () => {
+    const answer = new Subject<AdminAgencyProfile>();
+    const { page, registrations } = setup({ lookup: () => answer });
+    page.startRegister();
+    page.setNationalId('10101234560');
+    page.search();
+
+    page.setNationalId('10101234578');
+    answer.next(profile);
+
+    expect(page.searching()).toBe(false);
+    expect(page.found()).toBeNull();
+    page.register(); // nothing was found for the national ID on screen
+    expect(registrations).toEqual([]);
+  });
+
+  it('drops the failure of a search for an older national ID too', () => {
+    const answer = new Subject<AdminAgencyProfile>();
+    const { page } = setup({ lookup: () => answer });
+    page.startRegister();
+    page.setNationalId('10101234560');
+    page.search();
+
+    page.setNationalId('10101234578');
+    answer.error(new HttpErrorResponse({ status: 404, error: { detail: 'آژانسی یافت نشد.' } }));
+
+    expect(page.problem()).toBe('');
   });
 });

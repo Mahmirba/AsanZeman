@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { BankSessionStore, type BankUser } from '../../auth/bank-session.store';
 import { BranchRequestDetails, BranchRequestsApi } from '../../api/branch-requests.api';
 import { ReviewDialog } from './review.dialog';
@@ -209,5 +209,29 @@ describe('ReviewDialog', () => {
     dialog.working.set(false);
     dialog.close();
     expect(closed).toHaveBeenCalled();
+  });
+
+  it('drops a late answer for a request the dialog no longer shows', () => {
+    const first = new Subject<BranchRequestDetails>();
+    const second = details('ISSUED');
+    const { dialog, fixture } = setup({ details: (id: string) => (id === 'r1' ? first : of(second)) });
+
+    fixture.componentRef.setInput('requestId', 'r2');
+    fixture.detectChanges();
+    first.next(details('PENDING_BRANCH_REVIEW'));
+
+    expect(dialog.request()?.status).toBe('ISSUED');
+  });
+
+  it('does not offer the reasons of an earlier request while the new list loads', () => {
+    const reasons = new Subject<{ id: string; text: string }[]>();
+    const { dialog } = setup({ details: () => of(details('UNDER_ACTION', 'ali')), reasons: () => reasons });
+    dialog.reasonOptions.set([{ label: 'old', value: 'x' }]);
+
+    dialog.start('reject');
+
+    expect(dialog.reasonOptions()).toEqual([]);
+    reasons.next([{ id: 'n1', text: 'new' }]);
+    expect(dialog.reasonOptions()).toEqual([{ label: 'new', value: 'n1' }]);
   });
 });

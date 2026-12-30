@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CollateralResult, CustomerRequestsApi, Deposit } from '../../../api/customer-requests.api';
 import { CollateralPanel } from './collateral.panel';
 
@@ -142,5 +142,33 @@ describe('CollateralPanel', () => {
     panel.send();
     expect(panel.problem()).toBe('درخواست قابل ارسال نیست.');
     expect(panel.submitting()).toBe(false);
+  });
+
+  it('drops a calculation made for a choice the customer changed meanwhile', () => {
+    const answer = new Subject<CollateralResult>();
+    const panel = setup({ deposits: () => of(deposits), chooseCollateral: () => answer });
+    panel.toggleCash(deposits[0]);
+    panel.togglePledge(deposits[1]);
+    panel.calculate();
+
+    panel.setPercent(30); // changed while the calculation is on its way
+    answer.next(result);
+
+    expect(panel.calculating()).toBe(false);
+    expect(panel.result()).toBeNull(); // nothing to send until the new choice is calculated
+  });
+
+  it('drops the failure of a calculation for an older choice too', () => {
+    const answer = new Subject<CollateralResult>();
+    const panel = setup({ deposits: () => of(deposits), chooseCollateral: () => answer });
+    panel.toggleCash(deposits[0]);
+    panel.togglePledge(deposits[1]);
+    panel.calculate();
+
+    panel.togglePledge(deposits[1]);
+    answer.error(new HttpErrorResponse({ status: 400, error: { detail: 'موجودی کافی نیست.' } }));
+
+    expect(panel.calculating()).toBe(false);
+    expect(panel.problem()).toBe('');
   });
 });

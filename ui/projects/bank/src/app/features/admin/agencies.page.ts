@@ -111,14 +111,19 @@ export class AgenciesPage {
     this.problem.set('');
     this.found.set(null);
     this.searching.set(true);
+    // the admin may type another national ID while this one is searched: its answer is then dropped
+    const current = (): boolean => {
+      const now = nationalIdOf(this.nationalId());
+      return typeof now !== 'string' && now.nationalId === id.nationalId;
+    };
     this.api.lookupAgency(id.nationalId).subscribe({
       next: (profile) => {
         this.searching.set(false);
-        this.found.set(profile);
+        if (current()) this.found.set(profile);
       },
       error: (error: unknown) => {
         this.searching.set(false);
-        this.problem.set(problemDetail(error) ?? 'جستجوی آژانس ممکن نشد. بعداً دوباره تلاش کنید.');
+        if (current()) this.problem.set(problemDetail(error) ?? 'جستجوی آژانس ممکن نشد. بعداً دوباره تلاش کنید.');
       },
     });
   }

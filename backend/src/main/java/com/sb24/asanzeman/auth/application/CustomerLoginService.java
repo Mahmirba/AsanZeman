@@ -89,18 +89,28 @@ public class CustomerLoginService implements CustomerLoginUseCase {
         Instant now = clock.instant();
         OtpChallenge challenge = challenges.find(challengeId).filter(c -> !c.verified())
                 .orElseThrow(OtpExpiredException::new);
-        if (challenges.isLocked(challenge.nationalCode(), now)) {
-            throw new OtpLockedException();
-        }
         if (!challenge.sentAt().plus(settings.validity()).isAfter(now)) {
             throw new OtpExpiredException();
         }
-        if (!gateway.validate(challenge.mobile(), challenge.otpId(), code)) {
-            boolean locked = challenges.recordWrong(challenge.nationalCode(), now, settings.maxWrongAttempts(),
+        String nationalCode = challenge.nationalCode();
+        // the attempt is counted before the code is checked, so guesses sent in parallel cannot get past the limit
+        if (!challenges.reserveAttempt(nationalCode, now, settings.maxWrongAttempts())) {
+            throw new OtpLockedException();
+        }
+        boolean right;
+        try {
+            right = gateway.validate(challenge.mobile(), challenge.otpId(), code);
+        } catch (RuntimeException e) {
+            challenges.releaseAttempt(nationalCode); // the code was not checked, so it is not a wrong one
+            throw e;
+        }
+        if (!right) {
+            boolean locked = challenges.lockIfReached(nationalCode, now, settings.maxWrongAttempts(),
                     settings.lockout());
             throw locked ? new OtpLockedException() : new OtpWrongException();
         }
         if (!challenges.markVerified(challenge.id())) {
+            challenges.releaseAttempt(nationalCode);
             throw new OtpExpiredException(); // the same code was used by another request at the same time
         }
         challenges.clearWrong(challenge.nationalCode());

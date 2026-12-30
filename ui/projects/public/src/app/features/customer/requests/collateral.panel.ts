@@ -112,6 +112,9 @@ export class CollateralPanel implements OnInit {
 
   formatRials = formatRials;
 
+  /** Goes up with every change to the choice, so a calculation sent for an older choice is dropped. */
+  private choice = 0;
+
   ngOnInit(): void {
     this.load();
   }
@@ -139,6 +142,7 @@ export class CollateralPanel implements OnInit {
 
   /** Any change to the choice makes an earlier calculation stale: it has to be calculated again before sending. */
   private changed(): void {
+    this.choice++;
     this.result.set(null);
     this.problem.set('');
   }
@@ -174,6 +178,7 @@ export class CollateralPanel implements OnInit {
     if (!this.ready() || this.calculating()) return;
     this.problem.set('');
     this.calculating.set(true);
+    const choice = this.choice;
     this.api
       .chooseCollateral(this.requestId(), {
         cashPercent: this.percent(),
@@ -182,10 +187,15 @@ export class CollateralPanel implements OnInit {
       })
       .subscribe({
         next: (result) => {
-          this.result.set(result);
           this.calculating.set(false);
+          // the customer changed the choice meanwhile: this result is not for what is on screen
+          if (choice === this.choice) this.result.set(result);
         },
         error: (error: unknown) => {
+          if (choice !== this.choice) {
+            this.calculating.set(false);
+            return;
+          }
           this.result.set(null);
           this.problem.set(problemDetail(error) ?? 'محاسبهٔ وثیقه ممکن نشد. بعداً دوباره تلاش کنید.');
           this.calculating.set(false);

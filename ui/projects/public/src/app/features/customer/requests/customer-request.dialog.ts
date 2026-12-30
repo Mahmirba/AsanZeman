@@ -75,6 +75,8 @@ export class CustomerRequestDialog {
   readonly details = signal<CustomerRequestDetails | null>(null);
   readonly run = signal<InquiryRun | null>(null);
   readonly starting = signal(false);
+  /** Following a running inquiry failed (a lost connection): it is not shown as running, so it can be started again. */
+  readonly followFailed = signal(false);
   readonly problem = signal('');
   /** The request was sent to the branch from this dialog. */
   readonly sent = signal<SubmitResult | null>(null);
@@ -104,7 +106,7 @@ export class CustomerRequestDialog {
   readonly amount = computed(() => formatRials(this.request()?.amount));
   readonly inquirable = computed(() => this.mode() === 'continue' && canInquire(this.request()));
   readonly rows = computed(() => inquiryRows(this.run()));
-  readonly running = computed(() => this.starting() || (this.run() !== null && !runIsOver(this.run())));
+  readonly running = computed(() => this.starting() || (this.run() !== null && !runIsOver(this.run()) && !this.followFailed()));
   readonly finished = computed(() => runIsOver(this.run()));
   readonly message = computed(() => runMessage(this.run()));
   readonly decision = computed(() => this.run()?.decision ?? null);
@@ -167,6 +169,7 @@ export class CustomerRequestDialog {
         this.stopPolling();
         this.stopCountdown();
         this.run.set(null);
+        this.followFailed.set(false);
         this.problem.set('');
         this.starting.set(false);
         this.sent.set(null);
@@ -188,11 +191,16 @@ export class CustomerRequestDialog {
     if (!quiet) this.state.set('loading');
     this.api.details(id).subscribe({
       next: (details) => {
+        // the answer for a request the dialog no longer shows is dropped
+        if (this.requestId() !== id) return;
         this.details.set(details);
         this.state.set('ready');
         if (this.inquirable() && this.fee() === null) this.loadFee();
       },
-      error: (error: unknown) => this.state.set(error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error'),
+      error: (error: unknown) => {
+        if (this.requestId() !== id) return;
+        this.state.set(error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error');
+      },
     });
   }
 
@@ -226,12 +234,14 @@ export class CustomerRequestDialog {
     this.starting.set(true);
     this.api.startInquiries(id).subscribe({
       next: (run) => {
+        if (this.requestId() !== id) return;
         this.starting.set(false);
         this.show(run);
         if (runIsOver(run)) this.runEnded(run);
         else this.poll(id, run.runId);
       },
       error: (error: unknown) => {
+        if (this.requestId() !== id) return;
         this.starting.set(false);
         this.problem.set(problemDetail(error) ?? 'شروع استعلام ممکن نشد. بعداً دوباره تلاش کنید.');
         // not inquirable any more (for example rejected meanwhile): show the request as it is now
@@ -255,6 +265,7 @@ export class CustomerRequestDialog {
 
   private poll(requestId: string, runId: string): void {
     this.stopPolling();
+    this.followFailed.set(false);
     this.polling = timer(POLL_MILLISECONDS, POLL_MILLISECONDS)
       .pipe(
         switchMap(() => this.api.inquiryRun(requestId, runId)),
@@ -266,6 +277,8 @@ export class CustomerRequestDialog {
           if (runIsOver(run)) this.runEnded(run);
         },
         error: (error: unknown) => {
+          // the run may still be going on the server: «شروع استعلام» picks it up again instead of starting another
+          this.followFailed.set(true);
           this.problem.set(problemDetail(error) ?? 'دریافت نتیجهٔ استعلام ممکن نشد. بعداً دوباره تلاش کنید.');
         },
       });

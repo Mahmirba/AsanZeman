@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { Observable, of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { CustomerRequestDetails, CustomerRequestsApi, InquiryRun } from '../../../api/customer-requests.api';
 import { CustomerRequestDialog, POLL_MILLISECONDS, termsParagraphs } from './customer-request.dialog';
 
@@ -256,5 +256,59 @@ describe('CustomerRequestDialog', () => {
     dialog.close();
     vi.advanceTimersByTime(POLL_MILLISECONDS * 4);
     expect(inquiryRun).not.toHaveBeenCalled();
+  });
+
+  it('drops a late answer for a request the dialog no longer shows', () => {
+    const first = new Subject<CustomerRequestDetails>();
+    const firstStart = new Subject<InquiryRun>();
+    const second = { ...details('ISSUED'), request: { ...details('ISSUED').request, id: 'r2', trackingCode: '0456' } };
+    TestBed.configureTestingModule({
+      providers: [{
+        provide: CustomerRequestsApi,
+        useValue: {
+          details: (id: string) => (id === 'r1' ? first : of(second)),
+          latestInquiryRun: () => of(null),
+          startInquiries: () => firstStart,
+          terms: () => of({ issuanceFee: 1 }),
+        },
+      }],
+    });
+    const fixture = TestBed.createComponent(CustomerRequestDialog);
+    fixture.componentRef.setInput('requestId', 'r1');
+    fixture.detectChanges();
+    const dialog = fixture.componentInstance;
+    first.next(details('REGISTERED_AT_AGENCY'));
+    dialog.start(); // the start of r1 is still on its way
+
+    fixture.componentRef.setInput('requestId', 'r2');
+    fixture.detectChanges();
+    first.next(details('REGISTERED_AT_AGENCY'));
+    firstStart.next(running);
+
+    expect(dialog.request()?.trackingCode).toBe('0456');
+    expect(dialog.run()).toBeNull();
+    expect(dialog.running()).toBe(false);
+  });
+
+  it('when following a run fails, lets the customer pick it up again with «شروع استعلام»', () => {
+    const lost = new HttpErrorResponse({ status: 0 });
+    const inquiryRun = vi.fn<(...args: unknown[]) => Observable<InquiryRun>>()
+      .mockReturnValueOnce(throwError(() => lost))
+      .mockReturnValueOnce(of(finished('PROCEED')));
+    const startInquiries = vi.fn(() => of(running));
+    const dialog = setup({ details: () => of(details('REGISTERED_AT_AGENCY')), startInquiries, inquiryRun });
+    dialog.start();
+    vi.advanceTimersByTime(POLL_MILLISECONDS);
+
+    expect(dialog.running()).toBe(false);
+    expect(dialog.problem()).toContain('دریافت نتیجهٔ استعلام ممکن نشد');
+    expect(dialog.startLabel()).toBe('شروع استعلام');
+
+    // the server answers a start while the run goes on with that same run, which is then followed to its end
+    dialog.start();
+    expect(dialog.running()).toBe(true);
+    vi.advanceTimersByTime(POLL_MILLISECONDS);
+    expect(startInquiries).toHaveBeenCalledTimes(2);
+    expect(dialog.decision()).toBe('PROCEED');
   });
 });

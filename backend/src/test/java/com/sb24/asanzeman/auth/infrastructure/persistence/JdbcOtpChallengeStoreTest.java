@@ -64,42 +64,88 @@ class JdbcOtpChallengeStoreTest {
         assertThat(store.markVerified(UUID.randomUUID())).isFalse();
     }
 
+    /** One checked code that was wrong: its attempt is counted first, then the lockout is decided. */
+    private boolean wrongCode(String code) {
+        assertThat(store.reserveAttempt(code, NOW, 3)).isTrue();
+        return store.lockIfReached(code, NOW, 3, LOCKOUT);
+    }
+
+    private int attempts(String code) {
+        return jdbc.sql("SELECT wrong_attempts FROM otp_lockout WHERE national_code = :c")
+                .param("c", code).query(Integer.class).single();
+    }
+
     @Test
     void wrongCodesLockTheCustomerAtTheLimitAndTheCountStartsAgain() {
-        assertThat(store.recordWrong(CODE, NOW, 3, LOCKOUT)).isFalse();
-        assertThat(store.recordWrong(CODE, NOW, 3, LOCKOUT)).isFalse();
+        assertThat(wrongCode(CODE)).isFalse();
+        assertThat(wrongCode(CODE)).isFalse();
         assertThat(store.isLocked(CODE, NOW)).isFalse();
 
-        assertThat(store.recordWrong(CODE, NOW, 3, LOCKOUT)).isTrue();
+        assertThat(wrongCode(CODE)).isTrue();
 
         assertThat(store.isLocked(CODE, NOW)).isTrue();
         assertThat(store.isLocked(CODE, NOW.plus(LOCKOUT).minusSeconds(1))).isTrue();
         assertThat(store.isLocked(CODE, NOW.plus(LOCKOUT))).isFalse();
-        assertThat(jdbc.sql("SELECT wrong_attempts FROM otp_lockout WHERE national_code = :c")
-                .param("c", CODE).query(Integer.class).single()).isZero();
+        assertThat(attempts(CODE)).isZero();
+    }
+
+    @Test
+    void aLockedCustomerGetsNoAttemptUntilTheLockoutEnds() {
+        wrongCode(CODE);
+        wrongCode(CODE);
+        wrongCode(CODE);
+
+        assertThat(store.reserveAttempt(CODE, NOW, 3)).isFalse();
+        assertThat(store.reserveAttempt(CODE, NOW.plus(LOCKOUT).minusSeconds(1), 3)).isFalse();
+        assertThat(attempts(CODE)).isZero(); // a refused attempt is not counted
+
+        assertThat(store.reserveAttempt(CODE, NOW.plus(LOCKOUT), 3)).isTrue();
+    }
+
+    @Test
+    void guessesSentInParallelGetNoMoreAttemptsThanTheLimit() {
+        // three codes are being checked and none has an answer yet: a fourth is refused
+        assertThat(store.reserveAttempt(CODE, NOW, 3)).isTrue();
+        assertThat(store.reserveAttempt(CODE, NOW, 3)).isTrue();
+        assertThat(store.reserveAttempt(CODE, NOW, 3)).isTrue();
+
+        assertThat(store.reserveAttempt(CODE, NOW, 3)).isFalse();
+        assertThat(attempts(CODE)).isEqualTo(3);
+    }
+
+    @Test
+    void anAttemptWhoseCodeWasNotCheckedIsGivenBack() {
+        store.reserveAttempt(CODE, NOW, 3);
+        store.reserveAttempt(CODE, NOW, 3);
+
+        store.releaseAttempt(CODE);
+
+        assertThat(attempts(CODE)).isEqualTo(1);
+        store.releaseAttempt(CODE);
+        store.releaseAttempt(CODE); // never below zero
+        assertThat(attempts(CODE)).isZero();
+        store.releaseAttempt("1000000044"); // an unknown customer is fine
     }
 
     @Test
     void theCountBelongsToTheCustomerNotToTheirCodes() {
-        store.recordWrong(CODE, NOW, 3, LOCKOUT);
-        store.recordWrong("1000000028", NOW, 3, LOCKOUT);
+        wrongCode(CODE);
+        wrongCode("1000000028");
 
-        assertThat(jdbc.sql("SELECT wrong_attempts FROM otp_lockout WHERE national_code = :c")
-                .param("c", CODE).query(Integer.class).single()).isEqualTo(1);
+        assertThat(attempts(CODE)).isEqualTo(1);
         assertThat(store.isLocked("1000000028", NOW)).isFalse();
     }
 
     @Test
     void aRightCodeEndsTheCount() {
-        store.recordWrong(CODE, NOW, 3, LOCKOUT);
-        store.recordWrong(CODE, NOW, 3, LOCKOUT);
+        wrongCode(CODE);
+        wrongCode(CODE);
 
         store.clearWrong(CODE);
 
-        assertThat(store.recordWrong(CODE, NOW, 3, LOCKOUT)).isFalse();
-        assertThat(store.recordWrong(CODE, NOW, 3, LOCKOUT)).isFalse();
+        assertThat(wrongCode(CODE)).isFalse();
+        assertThat(wrongCode(CODE)).isFalse();
     }
-
     @Test
     void anUnknownCustomerIsNotLockedAndClearingThemIsFine() {
         assertThat(store.isLocked("1000000044", NOW)).isFalse();

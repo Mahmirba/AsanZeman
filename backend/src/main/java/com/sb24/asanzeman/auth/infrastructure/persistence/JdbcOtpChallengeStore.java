@@ -82,15 +82,35 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
     }
 
     @Override
-    public boolean recordWrong(String nationalCode, Instant now, int maxAttempts, Duration lockout) {
-        if (countUp(nationalCode) == 0) {
-            try {
-                jdbc.sql("INSERT INTO otp_lockout (national_code, wrong_attempts) VALUES (:nationalCode, 1)")
-                        .param("nationalCode", nationalCode, Types.VARCHAR).update();
-            } catch (DuplicateKeyException e) {
-                countUp(nationalCode); // another wrong code created the row first
-            }
+    public boolean reserveAttempt(String nationalCode, Instant now, int maxAttempts) {
+        if (countUp(nationalCode, now, maxAttempts)) {
+            return true;
         }
+        boolean known = jdbc.sql("SELECT COUNT(*) FROM otp_lockout WHERE national_code = :nationalCode")
+                .param("nationalCode", nationalCode, Types.VARCHAR).query(Long.class).single() > 0;
+        if (known) {
+            return false; // locked, or every attempt is in use
+        }
+        try {
+            jdbc.sql("INSERT INTO otp_lockout (national_code, wrong_attempts) VALUES (:nationalCode, 1)")
+                    .param("nationalCode", nationalCode, Types.VARCHAR).update();
+            return true;
+        } catch (DuplicateKeyException e) {
+            return countUp(nationalCode, now, maxAttempts); // another attempt created the row first
+        }
+    }
+
+    @Override
+    public void releaseAttempt(String nationalCode) {
+        jdbc.sql("""
+                UPDATE otp_lockout SET wrong_attempts = wrong_attempts - 1
+                 WHERE national_code = :nationalCode AND wrong_attempts > 0
+                """)
+                .param("nationalCode", nationalCode, Types.VARCHAR).update();
+    }
+
+    @Override
+    public boolean lockIfReached(String nationalCode, Instant now, int maxAttempts, Duration lockout) {
         return jdbc.sql("""
                 UPDATE otp_lockout SET locked_until = :until, wrong_attempts = 0
                  WHERE national_code = :nationalCode AND wrong_attempts >= :max
@@ -101,12 +121,17 @@ public class JdbcOtpChallengeStore implements OtpChallengeStorePort {
                 .update() > 0;
     }
 
-    private int countUp(String nationalCode) {
+    /** One more attempt, unless the customer is locked or every attempt is in use; one statement, so races are safe. */
+    private boolean countUp(String nationalCode, Instant now, int maxAttempts) {
         return jdbc.sql("""
                 UPDATE otp_lockout SET wrong_attempts = wrong_attempts + 1
-                 WHERE national_code = :nationalCode
+                 WHERE national_code = :nationalCode AND wrong_attempts < :max
+                   AND (locked_until IS NULL OR locked_until <= :now)
                 """)
-                .param("nationalCode", nationalCode, Types.VARCHAR).update();
+                .param("nationalCode", nationalCode, Types.VARCHAR)
+                .param("max", maxAttempts, Types.INTEGER)
+                .param("now", DbTime.toDb(now), Types.TIMESTAMP)
+                .update() == 1;
     }
 
     @Override

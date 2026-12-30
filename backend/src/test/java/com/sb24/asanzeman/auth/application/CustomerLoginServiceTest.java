@@ -72,6 +72,8 @@ class CustomerLoginServiceTest {
     void setUp() {
         service = new CustomerLoginService(captcha, customers, gateway, challenges, sessions, new MutableClock(NOW),
                 SETTINGS, metrics);
+        // a customer with attempts left, unless a test says otherwise
+        Mockito.lenient().when(challenges.reserveAttempt(CODE, NOW, 3)).thenReturn(true);
     }
 
     // ---- step 1 ---------------------------------------------------------------------------------------------
@@ -232,6 +234,7 @@ class CustomerLoginServiceTest {
 
         assertThatThrownBy(() -> service.verifyOtp(c.id(), "1234", CLIENT)).isInstanceOf(OtpExpiredException.class);
         verifyNoInteractions(gateway, sessions);
+        verify(challenges, never()).reserveAttempt(any(), any(), Mockito.anyInt()); // no attempt is used up
     }
 
     @Test
@@ -250,10 +253,24 @@ class CustomerLoginServiceTest {
     void aLockedCustomerCannotCheckAnyCode() {
         OtpChallenge c = challenge(NOW, false);
         when(challenges.find(c.id())).thenReturn(Optional.of(c));
-        when(challenges.isLocked(CODE, NOW)).thenReturn(true);
+        when(challenges.reserveAttempt(CODE, NOW, 3)).thenReturn(false); // locked, or every attempt is in use
 
         assertThatThrownBy(() -> service.verifyOtp(c.id(), "1234", CLIENT)).isInstanceOf(OtpLockedException.class);
         verifyNoInteractions(gateway, sessions);
+    }
+
+    @Test
+    void anSmsCentreThatCannotBeReachedGivesTheAttemptBack() {
+        OtpChallenge c = challenge(NOW, false);
+        when(challenges.find(c.id())).thenReturn(Optional.of(c));
+        var down = new TemporarilyUnavailableException("Notifier", null);
+        when(gateway.validate("09121234567", "otp-1", "1234")).thenThrow(down);
+
+        assertThatThrownBy(() -> service.verifyOtp(c.id(), "1234", CLIENT)).isSameAs(down);
+
+        verify(challenges).releaseAttempt(CODE);
+        verify(challenges, never()).lockIfReached(any(), any(), Mockito.anyInt(), any());
+        verifyNoInteractions(sessions);
     }
 
     @Test
@@ -261,7 +278,7 @@ class CustomerLoginServiceTest {
         OtpChallenge c = challenge(NOW, false);
         when(challenges.find(c.id())).thenReturn(Optional.of(c));
         when(gateway.validate("09121234567", "otp-1", "0000")).thenReturn(false);
-        when(challenges.recordWrong(CODE, NOW, 3, Duration.ofMinutes(15))).thenReturn(false);
+        when(challenges.lockIfReached(CODE, NOW, 3, Duration.ofMinutes(15))).thenReturn(false);
 
         assertThatThrownBy(() -> service.verifyOtp(c.id(), "0000", CLIENT)).isInstanceOf(OtpWrongException.class);
         verify(challenges, never()).markVerified(any());
@@ -273,7 +290,7 @@ class CustomerLoginServiceTest {
         OtpChallenge c = challenge(NOW, false);
         when(challenges.find(c.id())).thenReturn(Optional.of(c));
         when(gateway.validate("09121234567", "otp-1", "0000")).thenReturn(false);
-        when(challenges.recordWrong(CODE, NOW, 3, Duration.ofMinutes(15))).thenReturn(true);
+        when(challenges.lockIfReached(CODE, NOW, 3, Duration.ofMinutes(15))).thenReturn(true);
 
         assertThatThrownBy(() -> service.verifyOtp(c.id(), "0000", CLIENT)).isInstanceOf(OtpLockedException.class);
     }
@@ -288,6 +305,7 @@ class CustomerLoginServiceTest {
         assertThatThrownBy(() -> service.verifyOtp(c.id(), "1234", CLIENT)).isInstanceOf(OtpExpiredException.class);
         verifyNoInteractions(sessions);
         verify(challenges, never()).clearWrong(any());
+        verify(challenges).releaseAttempt(CODE);
     }
 
     @Test

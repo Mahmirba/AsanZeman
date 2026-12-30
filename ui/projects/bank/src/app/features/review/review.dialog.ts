@@ -136,10 +136,15 @@ export class ReviewDialog {
     this.state.set('loading');
     this.api.details(id).subscribe({
       next: (details) => {
+        // the answer for a request the dialog no longer shows is dropped
+        if (this.requestId() !== id) return;
         this.details.set(details);
         this.state.set('ready');
       },
-      error: (error: unknown) => this.state.set(error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error'),
+      error: (error: unknown) => {
+        if (this.requestId() !== id) return;
+        this.state.set(error instanceof HttpErrorResponse && error.status === 404 ? 'not-found' : 'error');
+      },
     });
   }
 
@@ -160,6 +165,7 @@ export class ReviewDialog {
     this.pending.set(action);
     if (action === 'reject') {
       const kind = inRevocation(this.request()?.status) ? 'REVOCATION' : 'ISSUANCE';
+      this.reasonOptions.set([]); // the list of an earlier request may be of the other kind
       this.api.reasons(kind).subscribe({
         next: (reasons) => this.reasonOptions.set(reasons.map((reason) => ({ label: reason.text, value: reason.id }))),
         error: () => this.formError.set('دریافت دلایل رد ممکن نشد. بعداً دوباره تلاش کنید.'),
