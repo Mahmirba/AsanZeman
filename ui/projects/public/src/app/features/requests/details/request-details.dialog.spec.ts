@@ -140,7 +140,7 @@ describe('RequestDetailsDialog cancel and revoke', () => {
     dialog.changed.subscribe(changed);
     dialog.ask();
     dialog.confirm();
-    expect(cancel).toHaveBeenCalledWith('r1');
+    expect(cancel).toHaveBeenCalledWith('r1', 'cancel');
     expect(dialog.outcome()?.outcome).toBe('CANCELLED');
     expect(dialog.confirmOpen()).toBe(false);
     expect(dialog.working()).toBe(false);
@@ -153,7 +153,7 @@ describe('RequestDetailsDialog cancel and revoke', () => {
     const cancel = vi.fn().mockReturnValue(of({ requestId: 'r1', outcome: 'REVOCATION_REQUESTED', status: 'REVOCATION_PENDING' }));
     const { dialog } = setup({ details: () => of(issued), cancel });
     dialog.confirm();
-    expect(cancel).toHaveBeenCalledWith('r1');
+    expect(cancel).toHaveBeenCalledWith('r1', 'revoke');
     expect(dialog.outcome()).toEqual({ requestId: 'r1', outcome: 'REVOCATION_REQUESTED', status: 'REVOCATION_PENDING' });
   });
 
@@ -191,6 +191,26 @@ describe('RequestDetailsDialog cancel and revoke', () => {
     expect(dialog.working()).toBe(true);
     expect(dialog.confirmOpen()).toBe(true);
     expect(closed).not.toHaveBeenCalled();
+  });
+
+  it('shows the new status when the branch changed it after the user confirmed (D86)', () => {
+    const changedMeanwhile = 'وضعیت درخواست تغییر کرده است. لطفاً وضعیت فعلی درخواست را بررسی و دوباره اقدام کنید.';
+    const details = vi.fn().mockReturnValueOnce(of(pending)).mockReturnValue(of(issued));
+    const cancel = vi.fn().mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409, error: { code: 'request.action-changed', detail: changedMeanwhile } })));
+    const { dialog } = setup({ details, cancel });
+    dialog.ask();
+    dialog.confirm();
+    expect(cancel).toHaveBeenCalledWith('r1', 'cancel');
+    expect(dialog.problem()).toBe(changedMeanwhile);
+    expect(dialog.outcome()).toBeNull();
+    // reloaded: now the button is the revocation, and nothing was done in the user's name
+    expect(dialog.texts()?.button).toBe('ثبت درخواست ابطال');
+  });
+
+  it('does nothing when the request has no action left', () => {
+    const cancel = vi.fn();
+    setup({ details: () => of({ ...issued, request: { ...issued.request, status: 'REVOKED' } }), cancel }).dialog.confirm();
+    expect(cancel).not.toHaveBeenCalled();
   });
 
   it('does nothing without a request id', () => {

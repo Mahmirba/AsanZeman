@@ -3,7 +3,9 @@ package com.sb24.asanzeman.integration.gateway;
 import com.sb24.asanzeman.shared.model.TemporarilyUnavailableException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +34,10 @@ import org.springframework.web.client.RestClient;
  * request, keeps the token in memory and renews it {@code refreshBefore} the expiry. This class only adds what the
  * library does not do: one request at a time (a {@link ReentrantLock}, which suits virtual threads), retries with
  * backoff for technical failures, and no retry when the gateway refuses our credentials.
+ *
+ * <p>D87: a caller waits at most {@link #LOCK_WAIT} for another caller's request, and stops waiting when it is
+ * interrupted (an inquiry stage reaching its deadline). A failed request is remembered for {@link #FAILURE_HOLD}: the
+ * callers that waited for it, and those arriving meanwhile, fail at once instead of each repeating the retries.
  */
 public class GatewayTokenProvider {
 
@@ -44,6 +50,10 @@ public class GatewayTokenProvider {
     public static final String REGISTRATION_ID = "bank-gateway";
     static final String PRINCIPAL_NAME = "azs-core";
     static final String SERVICE = "Bank API gateway";
+    /** How long a caller waits for another caller's token request before giving up (D87). */
+    static final Duration LOCK_WAIT = Duration.ofSeconds(10);
+    /** How long a failed token request is remembered, so nobody asks the failing gateway again meanwhile (D87). */
+    static final Duration FAILURE_HOLD = Duration.ofSeconds(5);
     /** Errors that retrying cannot fix: our client id, secret or request is wrong (an ops problem). */
     static final Set<String> CONFIGURATION_ERRORS = Set.of(OAuth2ErrorCodes.INVALID_CLIENT,
             OAuth2ErrorCodes.INVALID_REQUEST, OAuth2ErrorCodes.INVALID_GRANT, OAuth2ErrorCodes.UNAUTHORIZED_CLIENT,
@@ -56,16 +66,23 @@ public class GatewayTokenProvider {
     private final int retries;
     private final Duration backoff;
     private final Sleeper sleeper;
+    private final Clock clock;
+    private final Duration lockWait;
     private final ReentrantLock lock = new ReentrantLock();
     private final OAuth2AuthorizeRequest authorizeRequest;
+    /** The last failure and until when it is given to callers without a new request; guarded by {@link #lock}. */
+    private TemporarilyUnavailableException failure;
+    private Instant failedUntil = Instant.MIN;
 
     GatewayTokenProvider(OAuth2AuthorizedClientManager manager, OAuth2AuthorizedClientService clients, int retries,
-            Duration backoff, Sleeper sleeper) {
+            Duration backoff, Sleeper sleeper, Clock clock, Duration lockWait) {
         this.manager = manager;
         this.clients = clients;
         this.retries = retries;
         this.backoff = backoff;
         this.sleeper = sleeper;
+        this.clock = clock;
+        this.lockWait = lockWait;
         Authentication principal = new AnonymousAuthenticationToken("azs-core-key", PRINCIPAL_NAME,
                 AuthorityUtils.createAuthorityList("ROLE_ANONYMOUS"));
         this.authorizeRequest = OAuth2AuthorizeRequest.withClientRegistrationId(REGISTRATION_ID)
@@ -96,16 +113,41 @@ public class GatewayTokenProvider {
         provider.setClock(clock);
         var manager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(repository, clients);
         manager.setAuthorizedClientProvider(provider);
-        return new GatewayTokenProvider(manager, clients, retries, backoff, sleeper);
+        return new GatewayTokenProvider(manager, clients, retries, backoff, sleeper, clock, LOCK_WAIT);
     }
 
-    /** @throws TemporarilyUnavailableException when the gateway cannot give a token (after the retries) */
+    /**
+     * @throws TemporarilyUnavailableException when the gateway cannot give a token (after the retries), a request
+     *         failed less than {@link #FAILURE_HOLD} ago, another caller's request took longer than the wait, or the
+     *         caller was interrupted while waiting
+     */
     public String token() {
-        lock.lock();
+        acquire();
         try {
-            return request();
+            if (clock.instant().isBefore(failedUntil)) {
+                throw new TemporarilyUnavailableException(SERVICE, failure);
+            }
+            try {
+                return request();
+            } catch (TemporarilyUnavailableException e) {
+                failure = e;
+                failedUntil = clock.instant().plus(FAILURE_HOLD);
+                throw e;
+            }
         } finally {
             lock.unlock();
+        }
+    }
+
+    private void acquire() {
+        try {
+            if (!lock.tryLock(lockWait.toMillis(), TimeUnit.MILLISECONDS)) {
+                log.warn("gave up waiting {} for another caller's gateway token request", lockWait);
+                throw new TemporarilyUnavailableException(SERVICE, null);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new TemporarilyUnavailableException(SERVICE, e);
         }
     }
 

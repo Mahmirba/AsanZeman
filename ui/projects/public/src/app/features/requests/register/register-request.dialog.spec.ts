@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { AgencyRegistrationApi } from '../../../api/agency-registration.api';
 import { RegisterRequestDialog, fieldError } from './register-request.dialog';
 
@@ -71,6 +71,29 @@ describe('RegisterRequestDialog lookup', () => {
     page.lookup();
     expect(lookupCustomer).toHaveBeenCalledWith('1000000011');
     expect(page.customer()?.fullName).toBe('Ali Rezaei');
+    expect(page.lookingUp()).toBe(false);
+  });
+
+  it('drops an answer for a national code that was changed while the lookup ran', () => {
+    const answer = new Subject<typeof customer>();
+    const page = setup({ lookupCustomer: () => answer });
+    page.form.controls.nationalCode.setValue('1000000011');
+    page.lookup();
+    page.form.controls.nationalCode.setValue('0012345679');
+    answer.next(customer);
+    answer.complete();
+    expect(page.customer()).toBeNull();
+    expect(page.lookingUp()).toBe(false);
+  });
+
+  it('drops a failure for a national code that was changed while the lookup ran', () => {
+    const answer = new Subject<typeof customer>();
+    const page = setup({ lookupCustomer: () => answer });
+    page.form.controls.nationalCode.setValue('1000000011');
+    page.lookup();
+    page.form.controls.nationalCode.setValue('0012345679');
+    answer.error(problem(400, 'not a customer'));
+    expect(page.lookupProblem()).toBe('');
     expect(page.lookingUp()).toBe(false);
   });
 

@@ -100,10 +100,12 @@ export class RequestDetailsDialog {
 
   confirm(): void {
     const id = this.requestId();
-    if (this.working() || id === null) return;
+    const action = this.action();
+    if (this.working() || id === null || action === null) return;
     this.working.set(true);
     this.problem.set('');
-    this.api.cancel(id).subscribe({
+    // the action the user confirmed: if the branch changed the status meanwhile, the server refuses (D86)
+    this.api.cancel(id, action).subscribe({
       next: (result) => {
         this.outcome.set(result);
         this.working.set(false);

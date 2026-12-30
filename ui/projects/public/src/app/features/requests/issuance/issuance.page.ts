@@ -140,7 +140,7 @@ export class IssuancePage {
     const row = this.asking();
     if (!row?.id || this.working()) return;
     this.working.set(true);
-    this.details.cancel(row.id).subscribe({
+    this.details.cancel(row.id, 'cancel').subscribe({
       next: () => {
         this.working.set(false);
         this.asking.set(null);

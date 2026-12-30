@@ -4,7 +4,7 @@ import { Observable } from 'rxjs';
 import { API_URL } from '../features/authentication/current-user.store';
 import { pickedDay } from '@asanzeman/shared/day';
 import { isoToJalali, normalizeDigits } from '@asanzeman/shared/jalali';
-import type { components } from '@asanzeman/shared/api/schema';
+import type { components, paths } from '@asanzeman/shared/api/schema';
 import type { MultiselectOption } from '@sbui/forms';
 
 export type RequestSummary = components['schemas']['RequestSummary'];
@@ -107,6 +107,7 @@ export class AgencyRequestsApi {
 /** The agency's request: details, companions and, read-only, the latest run's inquiries. */
 export type RequestDetails = components['schemas']['AgencyRequestDetails'];
 export type CancelResult = components['schemas']['CancelResult'];
+type CancelBody = paths['/agency/requests/{id}/cancel']['post']['requestBody']['content']['application/json'];
 
 @Injectable({ providedIn: 'root' })
 export class AgencyRequestDetailsApi {
@@ -117,8 +118,12 @@ export class AgencyRequestDetailsApi {
     return this.http.get<RequestDetails>(`${this.api}/agency/requests/${encodeURIComponent(id)}`);
   }
 
-  /** Cancel before the branch acts, or ask for a revocation after (D11); the server decides which. */
-  cancel(id: string): Observable<CancelResult> {
-    return this.http.post<CancelResult>(`${this.api}/agency/requests/${encodeURIComponent(id)}/cancel`, {});
+  /**
+   * Cancel before the branch acts, or ask for a revocation after (D11, D73). `action` is what the user confirmed;
+   * if the status changed since, the server answers 409 `request.action-changed` and changes nothing (D86).
+   */
+  cancel(id: string, action: 'cancel' | 'revoke'): Observable<CancelResult> {
+    const body: CancelBody = { action: action === 'cancel' ? 'CANCEL' : 'REVOKE' };
+    return this.http.post<CancelResult>(`${this.api}/agency/requests/${encodeURIComponent(id)}/cancel`, body);
   }
 }

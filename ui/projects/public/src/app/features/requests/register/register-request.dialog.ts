@@ -146,14 +146,18 @@ export class RegisterRequestDialog {
     if (control.invalid || this.lookingUp()) return;
     this.lookupProblem.set('');
     this.lookingUp.set(true);
-    this.api.lookupCustomer(normalizeDigits(control.value.trim())).subscribe({
+    // The field stays editable while the lookup runs: an answer for a code that is no longer in the field is dropped,
+    // so the customer shown (and later previewed) is always the one for the code that will be registered.
+    const searched = normalizeDigits(control.value.trim());
+    const stillSearched = () => normalizeDigits(control.value.trim()) === searched;
+    this.api.lookupCustomer(searched).subscribe({
       next: (customer) => {
-        this.customer.set({ ...customer, nationalCode: normalizeDigits(control.value.trim()) });
+        if (stillSearched()) this.customer.set({ ...customer, nationalCode: searched });
         this.lookingUp.set(false);
       },
       error: (error: unknown) => {
         this.customer.set(null);
-        this.lookupProblem.set(problemDetail(error) ?? 'جستجوی مشتری ممکن نشد. بعداً دوباره تلاش کنید.');
+        if (stillSearched()) this.lookupProblem.set(problemDetail(error) ?? 'جستجوی مشتری ممکن نشد. بعداً دوباره تلاش کنید.');
         this.lookingUp.set(false);
       },
     });

@@ -212,4 +212,105 @@ class YaghutSessionManagerTest {
 
         assertThat(logins.get()).isEqualTo(1);
     }
+
+    // --- D87: a Yaghut that keeps failing ---
+
+    @Test
+    void aFailedLoginIsGivenToTheNextCallersWithoutLoggingInAgain() {
+        var down = new TemporarilyUnavailableException("Yaghut", new RuntimeException("timeout"));
+        when(client.thirdpartyLogin("svc", "pw")).thenThrow(down).thenReturn(login("S1", null));
+        assertThatThrownBy(() -> manager.withTechnicalSession(YaghutSession::jsessionId)).isSameAs(down);
+
+        clock.advance(YaghutSessionManager.FAILURE_HOLD.minusMillis(1));
+        assertThatThrownBy(() -> manager.withTechnicalSession(YaghutSession::jsessionId))
+                .isInstanceOfSatisfying(TemporarilyUnavailableException.class,
+                        ex -> assertThat(ex.getCause()).isSameAs(down));
+        verify(client, times(1)).thirdpartyLogin("svc", "pw");
+
+        clock.advance(Duration.ofMillis(1));
+        assertThat(manager.withTechnicalSession(YaghutSession::jsessionId)).isEqualTo("S1");
+    }
+
+    @Test
+    void aRefusedAccountIsHeldTooSoItIsNotTriedOverAndOver() {
+        when(client.thirdpartyLogin("svc", "pw")).thenThrow(fault(YaghutException.Fault.INVALID_CREDENTIALS));
+        assertThatThrownBy(() -> manager.withTechnicalSession(YaghutSession::jsessionId))
+                .isInstanceOf(TemporarilyUnavailableException.class);
+
+        assertThatThrownBy(() -> manager.withTechnicalSession(YaghutSession::jsessionId))
+                .isInstanceOf(TemporarilyUnavailableException.class);
+
+        verify(client, times(1)).thirdpartyLogin("svc", "pw");
+    }
+
+    @Test
+    void callersWaitingForAFailingLoginShareItsFailure() throws Exception {
+        AtomicInteger logins = new AtomicInteger();
+        when(client.thirdpartyLogin("svc", "pw")).thenAnswer(invocation -> {
+            logins.incrementAndGet();
+            Thread.sleep(150);
+            throw new TemporarilyUnavailableException("Yaghut", new RuntimeException("timeout"));
+        });
+        int callers = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        try {
+            List<Future<String>> results = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return manager.withTechnicalSession(YaghutSession::jsessionId);
+                }));
+            }
+            start.countDown();
+            for (Future<String> result : results) {
+                assertThatThrownBy(result::get).hasCauseInstanceOf(TemporarilyUnavailableException.class);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        assertThat(logins.get()).isEqualTo(1); // not one login per waiting caller
+    }
+
+    @Test
+    void aCallerGivesUpWaitingForASlowLogin() throws Exception {
+        var waiting = new YaghutSessionManager(client, "svc", "pw", clock, Duration.ofMillis(50));
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(client.thirdpartyLogin("svc", "pw")).thenAnswer(invocation -> {
+            entered.countDown();
+            release.await();
+            return login("SLOW", null);
+        });
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> slow = pool.submit(() -> waiting.withTechnicalSession(YaghutSession::jsessionId));
+            entered.await();
+
+            assertThatThrownBy(() -> waiting.withTechnicalSession(YaghutSession::jsessionId))
+                    .isInstanceOfSatisfying(TemporarilyUnavailableException.class,
+                            ex -> assertThat(ex.getCause()).isNull());
+
+            release.countDown();
+            assertThat(slow.get()).isEqualTo("SLOW");
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void anInterruptedCallerStopsWaitingAndKeepsItsInterrupt() {
+        Thread.currentThread().interrupt();
+        try {
+            assertThatThrownBy(() -> manager.withTechnicalSession(YaghutSession::jsessionId))
+                    .isInstanceOfSatisfying(TemporarilyUnavailableException.class,
+                            ex -> assertThat(ex.getCause()).isInstanceOf(InterruptedException.class));
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+        verify(client, times(0)).thirdpartyLogin("svc", "pw");
+    }
 }

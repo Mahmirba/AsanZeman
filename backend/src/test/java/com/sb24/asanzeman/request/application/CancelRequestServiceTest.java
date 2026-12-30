@@ -9,10 +9,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.sb24.asanzeman.request.domain.model.AgencyAction;
 import com.sb24.asanzeman.request.domain.model.AgencyInfo;
 import com.sb24.asanzeman.request.domain.model.AgencyNotActiveException;
 import com.sb24.asanzeman.request.domain.model.CancelOutcome;
 import com.sb24.asanzeman.request.domain.model.Request;
+import com.sb24.asanzeman.request.domain.model.RequestActionChangedException;
 import com.sb24.asanzeman.request.domain.model.RequestBusyException;
 import com.sb24.asanzeman.request.domain.model.RequestNotCancellableException;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
@@ -78,7 +80,11 @@ class CancelRequestServiceTest {
     }
 
     private static CancelRequestCommand command(Request request) {
-        return new CancelRequestCommand(AGENCY, "Sky Travel", request.id(), "10.0.0.5", "Firefox");
+        return command(request, request.status() == RequestStatus.ISSUED ? AgencyAction.REVOKE : AgencyAction.CANCEL);
+    }
+
+    private static CancelRequestCommand command(Request request, AgencyAction action) {
+        return new CancelRequestCommand(AGENCY, "Sky Travel", request.id(), action, "10.0.0.5", "Firefox");
     }
 
     private Review found(Request request, ReviewLock lock) {
@@ -127,7 +133,7 @@ class CancelRequestServiceTest {
         UUID id = UUID.randomUUID();
         when(reviews.findForUpdate(id)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.cancel(new CancelRequestCommand(AGENCY, "Sky", id, null, null)))
+        assertThatThrownBy(() -> service.cancel(new CancelRequestCommand(AGENCY, "Sky", id, AgencyAction.CANCEL, null, null)))
                 .isInstanceOf(RequestNotFoundException.class);
     }
 
@@ -136,7 +142,7 @@ class CancelRequestServiceTest {
         UUID id = UUID.randomUUID();
         doThrow(new RequestBusyException()).when(reviews).findForUpdate(id);
 
-        assertThatThrownBy(() -> service.cancel(new CancelRequestCommand(AGENCY, "Sky", id, null, null)))
+        assertThatThrownBy(() -> service.cancel(new CancelRequestCommand(AGENCY, "Sky", id, AgencyAction.CANCEL, null, null)))
                 .isInstanceOf(RequestBusyException.class);
         verifyNoInteractions(notifier, audit);
     }
@@ -200,8 +206,10 @@ class CancelRequestServiceTest {
         found(issued, null);
         agencyIsActive();
 
-        service.cancel(new CancelRequestCommand(AGENCY, "Sky Travel", cancelled.id(), "10.0.0.5", "Firefox", "ali.sky"));
-        service.cancel(new CancelRequestCommand(AGENCY, "Sky Travel", issued.id(), "10.0.0.5", "Firefox", "ali.sky"));
+        service.cancel(new CancelRequestCommand(AGENCY, "Sky Travel", cancelled.id(), AgencyAction.CANCEL, "10.0.0.5", "Firefox",
+                "ali.sky"));
+        service.cancel(new CancelRequestCommand(AGENCY, "Sky Travel", issued.id(), AgencyAction.REVOKE, "10.0.0.5", "Firefox",
+                "ali.sky"));
 
         verify(notifier).requestCancelled(cancelled.id(), "09121234567", "Sky Travel", "1405/08/30");
         var entries = ArgumentCaptor.forClass(AuditEntry.class);
@@ -232,6 +240,60 @@ class CancelRequestServiceTest {
         verify(reviews, never()).save(any(), any(), any(), any());
         verify(reviews, never()).recordRevocationRequest(any(), any(), any());
     }
+
+    // ---- D86: the action the agency confirmed ----------------------------------------------------------------
+
+    @Test
+    void aWithdrawalConfirmedBeforeTheBranchIssuedTheGuaranteeDoesNotBecomeARevocation() {
+        Request request = request(AGENCY, RequestStatus.ISSUED);
+        found(request, null);
+
+        assertThatThrownBy(() -> service.cancel(command(request, AgencyAction.CANCEL)))
+                .isInstanceOf(RequestActionChangedException.class)
+                .extracting("code").isEqualTo("request.action-changed");
+        verify(reviews, never()).save(any(), any(), any(), any());
+        verify(reviews, never()).recordRevocationRequest(any(), any(), any());
+        verifyNoInteractions(notifier, audit, agencies);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = RequestStatus.class, names = {"REGISTERED_AT_AGENCY", "PENDING_BRANCH_REVIEW"})
+    void aRevocationOfARequestThatIsNotIssuedDoesNotBecomeAWithdrawal(RequestStatus status) {
+        Request request = request(AGENCY, status);
+        found(request, null);
+
+        assertThatThrownBy(() -> service.cancel(command(request, AgencyAction.REVOKE)))
+                .isInstanceOf(RequestActionChangedException.class);
+        verify(reviews, never()).save(any(), any(), any(), any());
+        verifyNoInteractions(notifier, audit, agencies);
+    }
+
+    @ParameterizedTest
+    @EnumSource(AgencyAction.class)
+    void theOtherRefusalsAreTheSameWhicheverActionWasConfirmed(AgencyAction action) {
+        Request underAction = request(AGENCY, RequestStatus.UNDER_ACTION);
+        Request revocationOpen = request(AGENCY, RequestStatus.REVOCATION_PENDING);
+        Request finished = request(AGENCY, RequestStatus.REVOKED);
+        found(underAction, null);
+        found(revocationOpen, null);
+        found(finished, null);
+
+        assertThatThrownBy(() -> service.cancel(command(underAction, action)))
+                .isInstanceOf(RevocationNotAvailableException.class);
+        assertThatThrownBy(() -> service.cancel(command(revocationOpen, action)))
+                .isInstanceOf(RevocationAlreadyRequestedException.class);
+        assertThatThrownBy(() -> service.cancel(command(finished, action)))
+                .isInstanceOf(RequestNotCancellableException.class);
+        verify(reviews, never()).save(any(), any(), any(), any());
+        verifyNoInteractions(notifier, audit);
+    }
+
+    @Test
+    void aCommandAlwaysNamesTheConfirmedAction() {
+        assertThatThrownBy(() -> new CancelRequestCommand(AGENCY, "Sky", UUID.randomUUID(), null, null, null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
     @Test
     void theWholeActionIsOneTransaction() {
         assertThat(CancelRequestService.class.getAnnotation(Transactional.class)).isNotNull();

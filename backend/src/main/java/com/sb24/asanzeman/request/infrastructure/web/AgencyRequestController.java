@@ -123,12 +123,15 @@ public class AgencyRequestController {
         return AgencyRequestDetailsResponse.from(get.get(agency(jwt), id), messages);
     }
 
-    /** The agency's one action (4.2, D73): «انصراف» before «اقدام», «ثبت درخواست ابطال» once the guarantee is issued. */
+    /**
+     * The agency's one action (4.2, D73): «انصراف» before «اقدام», «ثبت درخواست ابطال» once the guarantee is issued.
+     * The body names the action the agency confirmed (D86); a status that no longer allows it is a 409.
+     */
     @PostMapping("/{id}/cancel")
     public CancelRequestResult cancel(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
-            HttpServletRequest http) {
-        return cancel.cancel(new CancelRequestCommand(agency(jwt), jwt.getSubject(), id, http.getRemoteAddr(),
-                http.getHeader(HttpHeaders.USER_AGENT), actor(jwt)));
+            @Valid @RequestBody CancelRequestBody body, HttpServletRequest http) {
+        return cancel.cancel(new CancelRequestCommand(agency(jwt), jwt.getSubject(), id, body.action(),
+                http.getRemoteAddr(), http.getHeader(HttpHeaders.USER_AGENT), actor(jwt)));
     }
 
     static UUID agency(Jwt jwt) {

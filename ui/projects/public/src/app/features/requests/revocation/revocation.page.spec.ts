@@ -17,7 +17,7 @@ function setup(cancel: (id: string) => unknown = () => of({ requestId: 'v1', out
   TestBed.configureTestingModule({
     providers: [
       { provide: AgencyRequestsApi, useValue: { list: (f: AgencyRequestFilters) => (sent.push(f), of({ items: [issued], total: 1 })) } },
-      { provide: AgencyRequestDetailsApi, useValue: { cancel: (id: string) => (cancelled.push(id), cancel(id)) } },
+      { provide: AgencyRequestDetailsApi, useValue: { cancel: (id: string, act: string) => (cancelled.push(`${id}:${act}`), cancel(id)) } },
     ],
   });
   TestBed.overrideComponent(RevocationPage, { set: { template: '' } });
@@ -61,7 +61,7 @@ describe('RevocationPage (UC-AZS-11, D69, D73)', () => {
     expect(cancelled).toEqual([]);
     page.ask(issued);
     page.confirm();
-    expect(cancelled).toEqual(['r1']);
+    expect(cancelled).toEqual(['r1:revoke']);
     expect(page.done()).toContain('در انتظار بررسی شعبه');
     expect(page.asking()).toBeNull();
   });

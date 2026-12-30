@@ -2,6 +2,9 @@ package com.sb24.asanzeman.integration.yaghut;
 
 import com.sb24.asanzeman.shared.model.TemporarilyUnavailableException;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
 import org.slf4j.Logger;
@@ -21,9 +24,17 @@ import org.slf4j.LoggerFactory;
  *       repeated once.</li>
  *   <li>A refused login of this account is a configuration error: ops is alerted and nothing is retried, so the
  *       account is not locked by repeated wrong passwords.</li>
+ *   <li>D87: a caller waits at most {@link #LOCK_WAIT} for another caller's login and stops waiting when it is
+ *       interrupted. A failed login is remembered for {@link #FAILURE_HOLD}: the callers that waited for it, and
+ *       those arriving meanwhile, fail at once instead of each sending its own login to a Yaghut that is down.</li>
  * </ul>
  */
 public class YaghutSessionManager {
+
+    /** How long a caller waits for another caller's login before giving up (D87). */
+    static final Duration LOCK_WAIT = Duration.ofSeconds(10);
+    /** How long a failed login is remembered, so nobody logs in to the failing Yaghut again meanwhile (D87). */
+    static final Duration FAILURE_HOLD = Duration.ofSeconds(5);
 
     private static final Logger log = LoggerFactory.getLogger(YaghutSessionManager.class);
 
@@ -31,14 +42,23 @@ public class YaghutSessionManager {
     private final String username;
     private final String password;
     private final Clock clock;
+    private final Duration lockWait;
     private final ReentrantLock lock = new ReentrantLock();
     private volatile YaghutSession session;
+    /** The last failed login and until when it is given to callers without a new login; guarded by {@link #lock}. */
+    private RuntimeException failure;
+    private Instant failedUntil = Instant.MIN;
 
     public YaghutSessionManager(YaghutClient client, String username, String password, Clock clock) {
+        this(client, username, password, clock, LOCK_WAIT);
+    }
+
+    YaghutSessionManager(YaghutClient client, String username, String password, Clock clock, Duration lockWait) {
         this.client = client;
         this.username = username;
         this.password = password;
         this.clock = clock;
+        this.lockWait = lockWait;
     }
 
     /**
@@ -77,17 +97,39 @@ public class YaghutSessionManager {
         if (current != null && !current.expired(clock)) {
             return current;
         }
-        lock.lock();
+        acquire();
         try {
             current = session;
             if (current != null && !current.expired(clock)) {
                 return current;
             }
-            YaghutSession fresh = login();
+            if (clock.instant().isBefore(failedUntil)) {
+                throw new TemporarilyUnavailableException(YaghutClient.SERVICE, failure);
+            }
+            YaghutSession fresh;
+            try {
+                fresh = login();
+            } catch (RuntimeException e) {
+                failure = e;
+                failedUntil = clock.instant().plus(FAILURE_HOLD);
+                throw e;
+            }
             session = fresh;
             return fresh;
         } finally {
             lock.unlock();
+        }
+    }
+
+    private void acquire() {
+        try {
+            if (!lock.tryLock(lockWait.toMillis(), TimeUnit.MILLISECONDS)) {
+                log.warn("gave up waiting {} for another caller's Yaghut technical login", lockWait);
+                throw new TemporarilyUnavailableException(YaghutClient.SERVICE, null);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new TemporarilyUnavailableException(YaghutClient.SERVICE, e);
         }
     }
 
@@ -103,7 +145,7 @@ public class YaghutSessionManager {
 
     /** Drops {@code used} only if it is still the current session, so a newer one made by another caller stays. */
     private void discard(YaghutSession used) {
-        lock.lock();
+        acquire();
         try {
             if (session == used) {
                 session = null;

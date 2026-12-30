@@ -264,7 +264,7 @@ check('the report is requested and answered 200 as text/csv', !!report && report
   report ? `${report.status()} ${report.headers()['content-type']}` : 'no response');
 
 // --- revocation (UC-AZS-12, D73): the agency asks to revoke the issued request; the same request joins the revocation queue
-const revoked = await api(`/agency/requests/${toIssue.id}/cancel`, { token: agency, method: 'POST' });
+const revoked = await api(`/agency/requests/${toIssue.id}/cancel`, { token: agency, body: { action: 'REVOKE' } });
 check('the agency asks for the revocation of the issued request', revoked.status === 200 && revoked.body.outcome === 'REVOCATION_REQUESTED'
   && revoked.body.requestId === toIssue.id && revoked.body.status === 'REVOCATION_PENDING', JSON.stringify(revoked.body));
 const revocation = (await api(`/agency/requests/${toIssue.id}`, { token: agency })).body.request ?? {};

@@ -51,7 +51,7 @@
               <table class="details__table">
                 <thead><tr><th>نام و نام خانوادگی</th><th>کد ملی</th><th>تاریخ تولد</th><th>شمارهٔ گذرنامه</th></tr></thead>
                 <tbody>
-                  @for (c of p.body.companions; track c.nationalCode) {
+                  @for (c of p.body.companions; track $index) {
                     <tr>
                       <td>{{ c.fullName }}</td>
                       <td><bdi>{{ c.nationalCode }}</bdi></td>

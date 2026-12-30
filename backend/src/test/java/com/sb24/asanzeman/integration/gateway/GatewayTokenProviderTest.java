@@ -50,6 +50,8 @@ class GatewayTokenProviderTest {
     private static final String URL = "https://gw.test/connect/token";
     private static final Duration REFRESH_BEFORE = Duration.ofMinutes(5);
     private static final Duration BACKOFF = Duration.ofMillis(500);
+    private static final Clock FIXED = Clock.fixed(Instant.parse("2026-12-29T10:00:00Z"), ZoneOffset.UTC);
+    private static final Duration WAIT = Duration.ofSeconds(10);
 
     /**
      * A clock the test moves by hand. It starts at the real "now" because the OAuth2 client stamps a token's expiry
@@ -209,7 +211,104 @@ class GatewayTokenProviderTest {
 
         assertThatThrownBy(provider::token).isInstanceOf(TemporarilyUnavailableException.class);
 
+        clock.advance(GatewayTokenProvider.FAILURE_HOLD);
         assertThat(provider.token()).isEqualTo("t1");
+    }
+
+    // --- D87: a gateway that keeps failing ---
+
+    @Test
+    void aFailureIsGivenToTheNextCallersWithoutAskingTheGatewayAgain() {
+        server.expect(ExpectedCount.times(3), requestTo(URL)).andRespond(withServerError());
+        expectToken("t1", 7200);
+        assertThatThrownBy(provider::token).isInstanceOf(TemporarilyUnavailableException.class);
+
+        clock.advance(GatewayTokenProvider.FAILURE_HOLD.minusMillis(1));
+        assertThatThrownBy(provider::token).isInstanceOfSatisfying(TemporarilyUnavailableException.class,
+                ex -> assertThat(ex.getCause()).isInstanceOf(TemporarilyUnavailableException.class));
+        assertThat(pauses).hasSize(2); // the held failure sent nothing and paused for nothing
+
+        clock.advance(Duration.ofMillis(1));
+        assertThat(provider.token()).isEqualTo("t1");
+        server.verify();
+    }
+
+    @Test
+    void callersWaitingForAFailingRequestShareItsFailure() throws Exception {
+        var manager = mock(OAuth2AuthorizedClientManager.class);
+        var service = mock(OAuth2AuthorizedClientService.class);
+        when(manager.authorize(ArgumentMatchers.any())).thenAnswer(invocation -> {
+            Thread.sleep(150);
+            throw new OAuth2AuthorizationException(new OAuth2Error("server_error"));
+        });
+        var provider = new GatewayTokenProvider(manager, service, 0, BACKOFF, pauses::add, FIXED, WAIT);
+        int callers = 8;
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(callers);
+        try {
+            List<Future<String>> results = new ArrayList<>();
+            for (int i = 0; i < callers; i++) {
+                results.add(pool.submit(() -> {
+                    start.await();
+                    return provider.token();
+                }));
+            }
+            start.countDown();
+            for (Future<String> result : results) {
+                assertThatThrownBy(result::get).hasCauseInstanceOf(TemporarilyUnavailableException.class);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        verify(manager, times(1)).authorize(ArgumentMatchers.any()); // not one full retry sequence per caller
+    }
+
+    @Test
+    void aCallerGivesUpWaitingForASlowRequest() throws Exception {
+        var manager = mock(OAuth2AuthorizedClientManager.class);
+        var service = mock(OAuth2AuthorizedClientService.class);
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        when(manager.authorize(ArgumentMatchers.any())).thenAnswer(invocation -> {
+            entered.countDown();
+            release.await();
+            throw new OAuth2AuthorizationException(new OAuth2Error("server_error"));
+        });
+        var provider = new GatewayTokenProvider(manager, service, 0, BACKOFF, pauses::add, FIXED,
+                Duration.ofMillis(50));
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<String> slow = pool.submit(provider::token);
+            entered.await();
+
+            assertThatThrownBy(provider::token).isInstanceOfSatisfying(TemporarilyUnavailableException.class,
+                    ex -> assertThat(ex.getCause()).isNull());
+
+            release.countDown();
+            assertThatThrownBy(slow::get).hasCauseInstanceOf(TemporarilyUnavailableException.class);
+        } finally {
+            release.countDown();
+            pool.shutdownNow();
+        }
+        verify(manager, times(1)).authorize(ArgumentMatchers.any());
+    }
+
+    @Test
+    void anInterruptedCallerStopsWaitingAndKeepsItsInterrupt() {
+        var manager = mock(OAuth2AuthorizedClientManager.class);
+        var service = mock(OAuth2AuthorizedClientService.class);
+        var provider = new GatewayTokenProvider(manager, service, 2, BACKOFF, pauses::add, FIXED, WAIT);
+
+        Thread.currentThread().interrupt(); // an inquiry stage that reached its deadline
+        try {
+            assertThatThrownBy(provider::token).isInstanceOfSatisfying(TemporarilyUnavailableException.class,
+                    ex -> assertThat(ex.getCause()).isInstanceOf(InterruptedException.class));
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+        verify(manager, times(0)).authorize(ArgumentMatchers.any());
     }
 
     @Test
@@ -244,7 +343,7 @@ class GatewayTokenProviderTest {
         var manager = mock(OAuth2AuthorizedClientManager.class);
         var service = mock(OAuth2AuthorizedClientService.class);
         when(manager.authorize(ArgumentMatchers.any())).thenReturn(null);
-        var provider = new GatewayTokenProvider(manager, service, 1, BACKOFF, pauses::add);
+        var provider = new GatewayTokenProvider(manager, service, 1, BACKOFF, pauses::add, FIXED, WAIT);
 
         assertThatThrownBy(provider::token).isInstanceOf(TemporarilyUnavailableException.class);
 
@@ -260,7 +359,7 @@ class GatewayTokenProviderTest {
         when(manager.authorize(ArgumentMatchers.any())).thenThrow(failure);
         var provider = new GatewayTokenProvider(manager, service, 2, BACKOFF, d -> {
             throw new InterruptedException("stop");
-        });
+        }, FIXED, WAIT);
 
         try {
             assertThatThrownBy(provider::token).isInstanceOfSatisfying(TemporarilyUnavailableException.class,
@@ -277,7 +376,7 @@ class GatewayTokenProviderTest {
         var manager = mock(OAuth2AuthorizedClientManager.class);
         var service = mock(OAuth2AuthorizedClientService.class);
 
-        new GatewayTokenProvider(manager, service, 0, BACKOFF, pauses::add).invalidate();
+        new GatewayTokenProvider(manager, service, 0, BACKOFF, pauses::add, FIXED, WAIT).invalidate();
 
         verify(service).removeAuthorizedClient("bank-gateway", "azs-core");
     }

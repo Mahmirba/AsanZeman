@@ -11,11 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.sb24.asanzeman.auth.domain.model.YaghutSessionExpiredException;
+import com.sb24.asanzeman.request.domain.model.AgencyAction;
 import com.sb24.asanzeman.request.domain.model.CancelOutcome;
 import com.sb24.asanzeman.request.domain.model.Companion;
 import com.sb24.asanzeman.request.domain.model.CustomerUnderageException;
 import com.sb24.asanzeman.request.domain.model.DuplicateRegistrationException;
 import com.sb24.asanzeman.request.domain.model.PageResult;
+import com.sb24.asanzeman.request.domain.model.RequestActionChangedException;
 import com.sb24.asanzeman.request.domain.model.RequestBusyException;
 import com.sb24.asanzeman.request.domain.model.AgencyRequestDetails;
 import com.sb24.asanzeman.request.domain.model.RequestDetails;
@@ -104,6 +106,11 @@ class AgencyRequestControllerTest {
         return "{\"nationalCode\":\"" + NATIONAL_CODE + "\",\"branchCode\":\"0123\",\"amount\":" + amount
                 + ",\"dueDate\":\"" + dueDate + "\"" + (companions == null ? "" : ",\"companions\":" + companions)
                 + "}";
+    }
+
+    private static MockHttpServletRequestBuilder cancelling(String action) {
+        return post("/api/agency/requests/" + ROW.id() + "/cancel").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"action\":\"" + action + "\"}");
     }
 
     private ResultActions send(String json) throws Exception {
@@ -351,7 +358,7 @@ class AgencyRequestControllerTest {
         when(cancel.cancel(any())).thenReturn(new CancelRequestResult(
                 ROW.id(), CancelOutcome.CANCELLED, RequestStatus.CANCELLED));
 
-        mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel").header("User-Agent", "Firefox")
+        mvc.perform(cancelling("CANCEL").header("User-Agent", "Firefox")
                         .with(request -> {
                             request.setRemoteAddr("10.0.0.5");
                             return request;
@@ -361,7 +368,7 @@ class AgencyRequestControllerTest {
                 .andExpect(jsonPath("$.status").value("CANCELLED"));
 
         verify(cancel).cancel(new CancelRequestCommand(AGENCY,
-                "Sky Travel", ROW.id(), "10.0.0.5", "Firefox"));
+                "Sky Travel", ROW.id(), AgencyAction.CANCEL, "10.0.0.5", "Firefox"));
     }
 
     @Test
@@ -375,7 +382,7 @@ class AgencyRequestControllerTest {
                 ROW.id(), CancelOutcome.CANCELLED, RequestStatus.CANCELLED));
 
         send(body("100000000", "1405/11/01", null)).andExpect(status().isCreated());
-        mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isOk());
+        mvc.perform(cancelling("CANCEL")).andExpect(status().isOk());
 
         ArgumentCaptor<RegisterRequestCommand> registered = ArgumentCaptor.forClass(RegisterRequestCommand.class);
         verify(register).register(registered.capture());
@@ -391,17 +398,50 @@ class AgencyRequestControllerTest {
     void cancelRefusalsAreConflictsWithPersianTexts() throws Exception {
         doThrow(new RevocationNotAvailableException()).when(cancel)
                 .cancel(any());
-        mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
+        mvc.perform(cancelling("CANCEL")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.revocation-not-available"))
                 .andExpect(jsonPath("$.detail").value("شعبه در حال اقدام روی این درخواست است؛ تا پایان کار شعبه امکان ثبت درخواست انصراف یا ابطال نیست."));
 
         doThrow(new RequestBusyException()).when(cancel).cancel(any());
-        mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
+        mvc.perform(cancelling("CANCEL")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.busy"));
 
         doThrow(new RequestNotCancellableException()).when(cancel)
                 .cancel(any());
-        mvc.perform(post("/api/agency/requests/" + ROW.id() + "/cancel")).andExpect(status().isConflict())
+        mvc.perform(cancelling("CANCEL")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("request.not-cancellable"));
+
+        doThrow(new RequestActionChangedException()).when(cancel).cancel(any());
+        mvc.perform(cancelling("CANCEL")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("request.action-changed"))
+                .andExpect(jsonPath("$.detail").value(
+                        "وضعیت درخواست تغییر کرده است. لطفاً وضعیت فعلی درخواست را بررسی و دوباره اقدام کنید."));
+    }
+
+    @Test
+    void theConfirmedActionReachesTheService() throws Exception {
+        when(cancel.cancel(any())).thenReturn(new CancelRequestResult(
+                ROW.id(), CancelOutcome.REVOCATION_REQUESTED, RequestStatus.REVOCATION_PENDING));
+
+        mvc.perform(cancelling("REVOKE")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.outcome").value("REVOCATION_REQUESTED"));
+
+        ArgumentCaptor<CancelRequestCommand> command = ArgumentCaptor.forClass(CancelRequestCommand.class);
+        verify(cancel).cancel(command.capture());
+        assertThat(command.getValue().action()).isEqualTo(AgencyAction.REVOKE);
+    }
+
+    @Test
+    void aCancelWithoutAKnownActionIsA400AndNothingRuns() throws Exception {
+        String path = "/api/agency/requests/" + ROW.id() + "/cancel";
+        mvc.perform(post(path)).andExpect(status().isBadRequest());
+        mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("validation.failed"))
+                .andExpect(jsonPath("$.violations.action").exists());
+        mvc.perform(cancelling("DELETE")).andExpect(status().isBadRequest());
+        mvc.perform(cancelling("cancel")).andExpect(status().isBadRequest());
+
+        Mockito.verifyNoInteractions(cancel);
     }
 }

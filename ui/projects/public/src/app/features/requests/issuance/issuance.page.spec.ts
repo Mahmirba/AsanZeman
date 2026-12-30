@@ -16,7 +16,7 @@ function setup(cancel: (id: string) => unknown = () => of({ requestId: 'r2', out
   TestBed.configureTestingModule({
     providers: [
       { provide: AgencyRequestsApi, useValue: { list: (f: AgencyRequestFilters) => (sent.push(f), of({ items: [issued], total: 1 })) } },
-      { provide: AgencyRequestDetailsApi, useValue: { cancel: (id: string) => (cancelled.push(id), cancel(id)) } },
+      { provide: AgencyRequestDetailsApi, useValue: { cancel: (id: string, act: string) => (cancelled.push(`${id}:${act}`), cancel(id)) } },
     ],
   });
   TestBed.overrideComponent(IssuancePage, { set: { template: '' } });
@@ -74,7 +74,7 @@ describe('IssuancePage (UC-AZS-8, D66, D69, D71)', () => {
     page.ask(waiting);
     expect(page.cancelTexts.title).toBe('ثبت درخواست انصراف');
     page.confirm();
-    expect(cancelled).toEqual(['r2']);
+    expect(cancelled).toEqual(['r2:cancel']);
     expect(page.done()).toContain('T-2 لغو شد');
     expect(page.asking()).toBeNull();
   });

@@ -63,7 +63,15 @@ class RequestCancelTest {
         assertThat(new RequestBusyException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
         assertThat(new RequestNotCancellableException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
         assertThat(new RevocationNotAvailableException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
+        assertThat(new RequestActionChangedException().kind()).isEqualTo(DomainException.Kind.CONFLICT);
         assertThat(CancelOutcome.valueOf("REVOCATION_REQUESTED")).isNotNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(RequestStatus.class)
+    void onlyARequestNobodyAtTheBranchHasTakenIsWithdrawable(RequestStatus status) {
+        assertThat(request(status).withdrawable()).isEqualTo(
+                status == RequestStatus.REGISTERED_AT_AGENCY || status == RequestStatus.PENDING_BRANCH_REVIEW);
     }
 
     @Test

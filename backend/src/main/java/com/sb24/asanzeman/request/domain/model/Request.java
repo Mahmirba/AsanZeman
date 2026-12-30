@@ -101,6 +101,11 @@ public record Request(
         return status == RequestStatus.ISSUED;
     }
 
+    /** No branch user has taken it yet, so the agency's action is «انصراف» (4.2, D73). */
+    public boolean withdrawable() {
+        return status == RequestStatus.REGISTERED_AT_AGENCY || status == RequestStatus.PENDING_BRANCH_REVIEW;
+    }
+
     /**
      * «ثبت درخواست ابطال»: the issued guarantee waits for the branch to revoke it, «در انتظار بررسی درخواست ابطال
      * ضمانت‌نامه» (D65, D73).

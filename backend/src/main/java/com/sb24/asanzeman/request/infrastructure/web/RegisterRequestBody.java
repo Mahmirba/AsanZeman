@@ -4,6 +4,7 @@ import com.sb24.asanzeman.shared.validation.IranianNationalCode;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
@@ -17,7 +18,7 @@ public record RegisterRequestBody(
         @NotBlank String branchCode,
         @Positive @Max(9_999_999_999_999_999L) long amount,
         @NotBlank String dueDate,
-        @Size(max = 5) @Valid List<CompanionBody> companions) {
+        @Size(max = 5) List<@Valid @NotNull CompanionBody> companions) {
 
     /** A companion: every field is required. */
     public record CompanionBody(

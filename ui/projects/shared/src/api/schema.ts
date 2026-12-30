@@ -759,6 +759,9 @@ export interface paths {
          *     same request, with the same id and tracking code (D73). 409s: `request.revocation-not-available` (a branch
          *     user is working on it, `UNDER_ACTION`), `request.revocation-duplicate` (its revocation is already open),
          *     `request.busy`, `request.not-cancellable` (finished). 404 for an unknown or foreign request.
+         *     D86: the body names the action the agency confirmed. `CANCEL` on a request that is `ISSUED` meanwhile, or
+         *     `REVOKE` on one that is `REGISTERED_AT_AGENCY` or `PENDING_BRANCH_REVIEW`, is a 409
+         *     `request.action-changed` and nothing changes. A missing or unknown action is a 400.
          */
         post: {
             parameters: {
@@ -769,7 +772,17 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description `CANCEL` for «ثبت درخواست انصراف», `REVOKE` for «ثبت درخواست ابطال»
+                         * @enum {string}
+                         */
+                        action: "CANCEL" | "REVOKE";
+                    };
+                };
+            };
             responses: {
                 /** @description What happened. */
                 200: {
@@ -780,6 +793,7 @@ export interface paths {
                         "application/json": components["schemas"]["CancelResult"];
                     };
                 };
+                400: components["responses"]["Problem"];
                 404: components["responses"]["Problem"];
                 409: components["responses"]["Problem"];
             };
@@ -1923,6 +1937,8 @@ export interface components {
             violations?: {
                 [key: string]: string;
             };
+            /** @description The request's X-Correlation-Id; also on every server log line of the request (D80) */
+            correlationId?: string;
         };
         BankLoginRequest: {
             /** @description As typed, with or without @sb24.ir */

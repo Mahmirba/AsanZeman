@@ -1,9 +1,11 @@
 package com.sb24.asanzeman.request.application;
 
+import com.sb24.asanzeman.request.domain.model.AgencyAction;
 import com.sb24.asanzeman.request.domain.model.AgencyInfo;
 import com.sb24.asanzeman.request.domain.model.AgencyNotActiveException;
 import com.sb24.asanzeman.request.domain.model.CancelOutcome;
 import com.sb24.asanzeman.request.domain.model.Request;
+import com.sb24.asanzeman.request.domain.model.RequestActionChangedException;
 import com.sb24.asanzeman.request.domain.model.RequestNotFoundException;
 import com.sb24.asanzeman.request.domain.model.Review;
 import com.sb24.asanzeman.request.domain.port.in.CancelRequestCommand;
@@ -32,6 +34,9 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>A branch user is working on it («در حال اقدام»): nothing, until they finish: 409.</li>
  *   <li>Anything finished has nothing to cancel: 409.</li>
  * </ul>
+ *
+ * <p>D86: the command names the action the agency confirmed. «انصراف» on a request issued meanwhile, or «ابطال» on one
+ * not issued, is a 409 {@code request.action-changed} and nothing changes.
  */
 @Service
 @Transactional
@@ -61,8 +66,16 @@ public class CancelRequestService implements CancelRequestUseCase {
                 .orElseThrow(RequestNotFoundException::new);
         Request request = review.request();
         Instant now = clock.instant();
+        // D86: the agency confirmed one action; if the status changed since, nothing happens
+        boolean revoke = command.action() == AgencyAction.REVOKE;
         if (request.needsRevocation()) {
+            if (!revoke) {
+                throw new RequestActionChangedException();
+            }
             return requestRevocation(command, request, now);
+        }
+        if (revoke && request.withdrawable()) {
+            throw new RequestActionChangedException();
         }
         Request cancelled = request.cancelByAgency();
         reviews.save(request.id(), cancelled.status(), null, now);

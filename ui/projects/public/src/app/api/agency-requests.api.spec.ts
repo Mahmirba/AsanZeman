@@ -105,15 +105,24 @@ describe('AgencyRequestDetailsApi', () => {
     backend.verify();
   });
 
-  it('cancels (or revokes) a request with an empty body', () => {
+  it('cancels a request, naming the action the user confirmed (D86)', () => {
     const { api, backend } = setup();
     let result: unknown;
-    api.cancel('r1').subscribe((value) => (result = value));
+    api.cancel('r1', 'cancel').subscribe((value) => (result = value));
     const request = backend.expectOne('/api/agency/requests/r1/cancel');
     expect(request.request.method).toBe('POST');
-    expect(request.request.body).toEqual({});
+    expect(request.request.body).toEqual({ action: 'CANCEL' });
     request.flush({ requestId: 'r1', outcome: 'CANCELLED', status: 'CANCELLED' });
     expect(result).toEqual({ requestId: 'r1', outcome: 'CANCELLED', status: 'CANCELLED' });
+    backend.verify();
+  });
+
+  it('asks for a revocation with the REVOKE action', () => {
+    const { api, backend } = setup();
+    api.cancel('r1', 'revoke').subscribe();
+    const request = backend.expectOne('/api/agency/requests/r1/cancel');
+    expect(request.request.body).toEqual({ action: 'REVOKE' });
+    request.flush({ requestId: 'r1', outcome: 'REVOCATION_REQUESTED', status: 'REVOCATION_PENDING' });
     backend.verify();
   });
 });
